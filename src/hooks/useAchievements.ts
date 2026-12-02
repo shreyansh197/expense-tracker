@@ -118,7 +118,7 @@ export function useAchievements(
       consecutiveMonthsUnderBudget: consecutiveUnderBudget,
       hasBudget: (settings.salary ?? 0) > 0,
     };
-  }, [allExpenses, currentMonthExpenses, streak, settings.goals, settings.recurringExpenses, consecutiveUnderBudget]);
+  }, [allExpenses, currentMonthExpenses, streak, settings.goals, settings.recurringExpenses, settings.salary, consecutiveUnderBudget]);
 
   // Evaluate all achievement defs — timestamps are assigned at persist time, not during render
   const { statuses, newlyUnlocked } = useMemo(() => {

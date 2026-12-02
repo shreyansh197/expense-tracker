@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Sora, Plus_Jakarta_Sans, DM_Mono } from "next/font/google";
 import Script from "next/script";
+import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
@@ -62,17 +63,15 @@ export const viewport: Viewport = {
   //   address-bar animations, causing scroll jank.
   // Keyboard awareness is handled entirely by the Visual Viewport API
   // (useVisualViewport hook) without changing the viewport model at all.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF7F2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0A0A0F" },
-  ],
+  themeColor: "#FAF7F2",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning className={`${sora.variable} ${jakarta.variable} ${mono.variable}`}>
       <head>
@@ -84,6 +83,7 @@ export default function RootLayout({
         )}
         <Script
           id="pwa-install-listener"
+          nonce={nonce}
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `window.__pwaInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__pwaInstallPrompt=e;});`,

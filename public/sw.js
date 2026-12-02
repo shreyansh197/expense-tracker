@@ -34,15 +34,28 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   const keepCaches = new Set([CACHE_NAME, SHELL_CACHE, FONT_CACHE]);
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => !keepCaches.has(key))
-            .map((key) => caches.delete(key)),
+    Promise.all([
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => !keepCaches.has(key))
+              .map((key) => caches.delete(key)),
+          ),
         ),
+      // Earlier versions cached authenticated /api/ responses (sync data, the
+      // workspace encryption key) — purge them from the surviving caches.
+      ...[...keepCaches].map((name) =>
+        caches.open(name).then(async (cache) => {
+          for (const request of await cache.keys()) {
+            if (new URL(request.url).pathname.startsWith("/api/")) {
+              await cache.delete(request);
+            }
+          }
+        }),
       ),
+    ]),
   );
   self.clients.claim();
 });
@@ -56,6 +69,12 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
+  // Never cache or replay API responses: they are per-user, authenticated, and
+  // include sync data and the workspace encryption key. Cache keys ignore the
+  // Authorization header, so a cached copy could be served to another user.
+  if (url.pathname.startsWith("/api/")) {
+    return;
+  }
   // Stale-while-revalidate for icons, favicon, and manifest:
   // Serve from cache immediately (versioned URLs guarantee freshness),
   // fetch an update in the background so the next load gets the latest.

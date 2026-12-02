@@ -113,8 +113,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Sidebar />
             <main
               id="main-content"
-              className="flex-1 overflow-y-auto pb-24 lg:pb-0"
-              style={{ background: 'linear-gradient(180deg, var(--surface-secondary), transparent 200px)' }}
+              className="app-shell-content flex-1 overflow-y-auto pb-24 lg:pb-0"
               onTouchStart={onTouchStart}
               onTouchEnd={onTouchEnd}
             >
@@ -137,7 +136,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { updateSettings, markOnboarded, isFirstVisit } = useSettings();
+  const { updateSettings, markOnboarded } = useSettings();
   const { isAuthenticated } = useAuth();
   const [hydrated, setHydrated] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -211,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col" style={{ background: 'var(--background)' }}>
+    <div className="app-shell fixed inset-0 flex flex-col">
       <AppShellInner>{children}</AppShellInner>
       {pinLock.isLocked && (
         <PinLock

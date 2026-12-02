@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Bell, BellOff, Clock, TrendingUp, Target, Sparkles, MoonStar } from "lucide-react";
+import { Clock, TrendingUp, Target, Sparkles, MoonStar } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
-import { useToast } from "@/components/ui/Toast";
-import { subscribeToPush, unsubscribeFromPush } from "@/lib/pushSubscription";
 import type { NotificationPrefs } from "@/types";
 
 const DEFAULT_QUIET_HOURS_START = "22:00";
@@ -25,7 +23,6 @@ function getPrefs(settingsNotifications?: Partial<NotificationPrefs>): Notificat
 
 export function NotificationSettings() {
   const { settings, updateSettings } = useSettings();
-  const { toast } = useToast();
   const [permission, setPermission] = useState<NotificationPermission>("default");
 
   const prefs = getPrefs(settings.notificationPrefs as Partial<NotificationPrefs> | undefined);
@@ -36,42 +33,10 @@ export function NotificationSettings() {
     }
   }, []);
 
-  const requestPermission = useCallback(async () => {
-    if (typeof Notification === "undefined") {
-      toast("Notifications are not supported in this browser", "error");
-      return false;
-    }
-    const result = await Notification.requestPermission();
-    setPermission(result);
-    if (result === "denied") {
-      toast("Notification permission denied. You can change this in browser settings.", "error");
-      return false;
-    }
-    return result === "granted";
-  }, [toast]);
-
   const updatePrefs = useCallback((update: Partial<NotificationPrefs>) => {
     const newPrefs = { ...prefs, ...update };
     updateSettings({ notificationPrefs: newPrefs });
   }, [prefs, updateSettings]);
-
-  const handleToggleEnabled = useCallback(async () => {
-    if (!prefs.enabled) {
-      const granted = await requestPermission();
-      if (!granted) return;
-      const subscribed = await subscribeToPush();
-      if (!subscribed) {
-        toast("Could not set up push notifications. Try again later.", "error");
-        return;
-      }
-      updatePrefs({ enabled: true, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      toast("Notifications enabled", "success");
-    } else {
-      await unsubscribeFromPush();
-      updatePrefs({ enabled: false });
-      toast("Notifications disabled", "success");
-    }
-  }, [prefs.enabled, requestPermission, updatePrefs, toast]);
 
   const handleToggleQuietHours = useCallback(() => {
     const turningOn = !(prefs.quietHoursEnabled ?? false);

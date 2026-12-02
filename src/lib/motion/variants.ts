@@ -60,7 +60,7 @@ export const scaleIn: Variants = {
   exit: {
     opacity: 0,
     scale: scale.modalEnter,
-    transition: { duration: duration.exit, ease: "easeIn" },
+    transition: { duration: duration.exit, ease: ease.in },
   },
 };
 
@@ -127,7 +127,7 @@ export const modalContent: Variants = {
     opacity: 0,
     y: distance.md,
     scale: scale.modalEnter,
-    transition: { duration: duration.exit, ease: "easeIn" },
+    transition: { duration: duration.exit, ease: ease.in },
   },
 };
 
@@ -164,7 +164,7 @@ export const slideFromRight: Variants = {
   exit: {
     opacity: 0,
     x: distance.lg,
-    transition: { duration: duration.exit, ease: "easeIn" },
+    transition: { duration: duration.exit, ease: ease.in },
   },
 };
 
@@ -182,7 +182,7 @@ export const expandCollapse: Variants = {
     height: 0,
     opacity: 0,
     overflow: "hidden",
-    transition: { duration: duration.exit, ease: "easeIn" },
+    transition: { duration: duration.exit, ease: ease.in },
   },
 };
 

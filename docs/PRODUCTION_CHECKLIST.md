@@ -51,12 +51,14 @@ Verified against [ARCHITECTURE.md — Appendix A](ARCHITECTURE.md) and [`.env.ex
 
 ## 3. Authentication & security
 
-- [ ] `[P0]` `middleware.ts` fast-fails protected `/api/*` routes without an `Authorization: Bearer` header.
+- [ ] `[P0]` `src/proxy.ts` fast-fails protected `/api/*` routes without an `Authorization: Bearer` header.
 - [ ] `[P0]` Every mutation route calls `requireAuth → requireWorkspaceMember → checkRateLimit` (audit: grep for handlers under `src/app/api/**` that don't).
 - [ ] `[P0]` `firestore.rules` file is **not** referenced by any code path — kept only as a legacy artifact per [ADR-0001](adr/0001-postgres-over-firestore.md).
 - [ ] `[P0]` WebAuthn (passkey) `rpID` and `origin` derived from the request host — verify on the actual production host (see fix commit `b63d894`).
 - [ ] `[P0]` TOTP secrets are workspace-encrypted at rest (migration `008_workspace_encryption_key.sql` applied).
-- [ ] `[P1]` Content-Security-Policy header present in `next.config.ts`. (TD-6: `'unsafe-eval'` scheduled to drop in [Sprint 5.3](IMPLEMENTATION_QUEUE.md#sprint-53).)
+- [ ] `[P1]` Production Content-Security-Policy has per-request script nonces and `strict-dynamic`; no script `unsafe-inline`, `unsafe-eval`, or CDN allow-list. Validate authenticated navigation and OCR, not just the sign-in page.
+- [ ] `[P0]` Password and Google login both require enabled 2FA. Challenges and recovery codes cannot be reused; in-flight challenges issued before this deployment require a fresh login.
+- [ ] `[P0]` PostgreSQL rate-limit storage works across instances. Database failures intentionally throttle production requests until storage recovers.
 - [ ] `[P0]` HTTPS enforced end-to-end. HSTS header served on the production host.
 - [ ] `[P0]` Cookies: refresh token cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, scoped to production domain.
 
@@ -96,7 +98,7 @@ Verified against [ARCHITECTURE.md — Appendix A](ARCHITECTURE.md) and [`.env.ex
 - [x] `[P0]` `npm run contracts:check` green — every component has a contract test; CI (`.github/workflows/ci.yml`) enforces it on every PR (M4, [CONTRACT_TESTS.md](CONTRACT_TESTS.md)).
 - [x] `[P0]` Every chart exposes a keyboard-reachable data-table alternative (`DataTableView`, M4 T-4.2.1).
 - [x] `[P0]` [Accessibility audit](a11y/2026-audit.md) of `/`, `/analytics`, `/business`, `/settings`, `/expenses` — zero open P0 findings.
-- [x] `[P0]` App-wide `MotionConfig reducedMotion="user"`; JS-driven animations (`AnimatedNumber`, `Confetti`) honour `prefers-reduced-motion`.
+- [x] `[P0]` App-wide `MotionConfig reducedMotion="user"`; JS-driven animations (`AnimatedNumber`) honour `prefers-reduced-motion`.
 - [ ] `[P0]` `src/__tests__/touchTargets.test.ts` green — every interactive element ≥ 44×44 px.
 - [ ] `[P0]` `src/__tests__/motionTokens.test.ts` and `motionVariants.test.ts` green — `prefers-reduced-motion` respected everywhere.
 - [ ] `[P1]` Full keyboard tab-through of primary flows: login → dashboard → add expense → analytics → settings.
@@ -143,7 +145,7 @@ Every release must have a **written** rollback plan before deploy. At minimum:
 - [ ] `[P0]` Add-expense mutation round-trips: create → appears on dashboard → survives page reload (proves DB write + sync pull).
 - [ ] `[P0]` Sentry error rate does not spike above baseline within the first 30 minutes.
 - [ ] `[P1]` Web Push send from an admin console reaches at least one test device.
-- [ ] `[P1]` `GET /api/admin/push/health` (with `CRON_SECRET` or an admin session) returns `200` with a sane `deliveredRatio`; wire it into an uptime monitor per the thresholds in [docs/ops/push.md](ops/push.md).
+- [ ] `[P1]` `GET /api/admin/push/health` (with `CRON_SECRET`) returns `200` with a sane `deliveredRatio`; wire it into an uptime monitor per the thresholds in [docs/ops/push.md](ops/push.md).
 
 ---
 

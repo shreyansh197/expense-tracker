@@ -5,6 +5,7 @@ import { generateTotpSecret, verifyTotp } from "@/lib/server/totp";
 import { audit } from "@/lib/server/audit";
 import { hashIp } from "@/lib/server/tokens";
 import { totpVerifySchema } from "@/lib/validators";
+import { rateLimit } from "@/lib/server/rateLimit";
 
 /** GET — retrieve TOTP setup info (secret + QR URI) */
 export async function GET(req: NextRequest) {
@@ -41,6 +42,15 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth) return jsonError("Unauthorized", 401);
+
+  // A stolen access token must not be able to brute-force the 6-digit code.
+  const rl = await rateLimit(`2fa-disable:${auth.userId}`, 5, 15 * 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter) } },
+    );
+  }
 
   let body: unknown;
   try {

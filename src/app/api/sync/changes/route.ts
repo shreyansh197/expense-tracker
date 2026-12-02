@@ -4,6 +4,13 @@ import { requireAuth, requireWorkspaceMember, jsonError , getClientIp} from "@/l
 import { ensureSyncColumns } from "@/lib/server/ensureSyncColumns";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { hashIp } from "@/lib/server/tokens";
+import { syncChangesSchema } from "@/lib/validators";
+import {
+  computeCursor,
+  EXPENSE_PAGE_SIZE,
+  LEDGER_PAGE_SIZE,
+  PAYMENT_PAGE_SIZE,
+} from "@/lib/server/syncCursor";
 
 /**
  * GET /api/sync/changes?workspaceId=...&since=ISO8601
@@ -26,10 +33,13 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const url = req.nextUrl;
-    const workspaceId = url.searchParams.get("workspaceId") ?? auth.workspaceId;
-    const sinceRaw = url.searchParams.get("since");
-    const since = sinceRaw ? new Date(sinceRaw) : new Date(0);
+    const query = syncChangesSchema.safeParse({
+      workspaceId: req.nextUrl.searchParams.get("workspaceId") ?? auth.workspaceId,
+      since: req.nextUrl.searchParams.get("since") ?? undefined,
+    });
+    if (!query.success) return jsonError("Invalid workspaceId or since", 400);
+    const { workspaceId } = query.data;
+    const since = query.data.since ? new Date(query.data.since) : new Date(0);
 
     // Verify membership
     const member = await requireWorkspaceMember(auth.userId, workspaceId);
@@ -43,6 +53,7 @@ export async function GET(req: NextRequest) {
       prisma.expense.findMany({
         where: { workspaceId, updatedAt: { gt: since } },
         orderBy: { updatedAt: "asc" },
+        take: EXPENSE_PAGE_SIZE,
       }),
       prisma.workspaceSettings.findFirst({
         where: { workspaceId, updatedAt: { gt: since } },
@@ -50,35 +61,21 @@ export async function GET(req: NextRequest) {
       prisma.businessLedger.findMany({
         where: { workspaceId, updatedAt: { gt: since } },
         orderBy: { updatedAt: "asc" },
-        take: 200,
+        take: LEDGER_PAGE_SIZE,
       }),
       prisma.businessPayment.findMany({
         where: { workspaceId, updatedAt: { gt: since } },
         orderBy: { updatedAt: "asc" },
-        take: 500,
+        take: PAYMENT_PAGE_SIZE,
       }),
     ]);
 
-    // Compute new cursor (max updatedAt across all rows)
-    const allDates = [
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...expenses.map((e: any) => e.updatedAt),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...ledgers.map((l: any) => l.updatedAt),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...payments.map((p: any) => p.updatedAt),
-      ...(settings ? [settings.updatedAt] : []),
-    ];
-    const cursor =
-      allDates.length > 0
-        ? new Date(Math.max(...allDates.map((d) => d.getTime()))).toISOString()
-        : since.toISOString();
-
-    // Expenses are returned fully so cursor never skips older expense rows.
-    // Keep pagination flags for business tables only.
-    const hasMore =
-      ledgers.length === 200 ||
-      payments.length === 500;
+    const { cursor, hasMore } = computeCursor(since, [
+      { rows: expenses, pageSize: EXPENSE_PAGE_SIZE },
+      { rows: ledgers, pageSize: LEDGER_PAGE_SIZE },
+      { rows: payments, pageSize: PAYMENT_PAGE_SIZE },
+      { rows: settings ? [settings] : [], pageSize: Infinity },
+    ]);
 
     console.log(`[sync/changes] workspace=${workspaceId.slice(0,8)}… since=${since.toISOString()} → ${expenses.length} expenses, ${settings ? 1 : 0} settings, ${ledgers.length} ledgers, ${payments.length} payments`);
 

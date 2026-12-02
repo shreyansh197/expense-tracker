@@ -10,6 +10,8 @@
 import { parseCSV, autoMapHeaders, convertRow } from "../components/expenses/CSVImportWizard";
 import type { MappedField } from "../components/expenses/CSVImportWizard";
 import type { RecurringFrequency } from "../types";
+import * as fs from "fs";
+import * as path from "path";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. parseCSV
@@ -230,9 +232,7 @@ describe("RecurringFrequency", () => {
 // accidental regressions without needing to run the hook in a browser.
 
 describe('PIN storage migration: sessionStorage for ephemeral keys', () => {
-  const fsNode = require('fs');
-  const pathNode = require('path');
-  const hookSrc = fsNode.readFileSync(pathNode.resolve(__dirname, '../hooks/usePinLock.ts'), 'utf8');
+  const hookSrc = fs.readFileSync(path.resolve(__dirname, '../hooks/usePinLock.ts'), 'utf8');
 
   // Constants whose storage API calls must use sessionStorage
   const sessionConsts = ['PIN_LAST_ACTIVE_KEY', 'PIN_ATTEMPTS_KEY', 'PIN_LOCKOUT_UNTIL_KEY'];
@@ -242,7 +242,7 @@ describe('PIN storage migration: sessionStorage for ephemeral keys', () => {
   for (const name of sessionConsts) {
     it(name + ' storage calls use sessionStorage', () => {
       const apiLines = hookSrc.split('\n').filter(
-        (l) => l.includes(name) && /Storage[.(]/.test(l),
+        (l: string) => l.includes(name) && /Storage[.(]/.test(l),
       );
       expect(apiLines.length).toBeGreaterThan(0);
       for (const line of apiLines) {
@@ -255,7 +255,7 @@ describe('PIN storage migration: sessionStorage for ephemeral keys', () => {
   for (const name of persistConsts) {
     it(name + ' storage calls use localStorage', () => {
       const apiLines = hookSrc.split('\n').filter(
-        (l) => l.includes(name) && /Storage[.(]/.test(l),
+        (l: string) => l.includes(name) && /Storage[.(]/.test(l),
       );
       expect(apiLines.length).toBeGreaterThan(0);
       for (const line of apiLines) {

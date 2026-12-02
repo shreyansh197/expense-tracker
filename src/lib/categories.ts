@@ -74,6 +74,13 @@ export const CATEGORY_MAP: Record<string, CategoryMeta> = Object.fromEntries(
 
 export const DEFAULT_CATEGORIES: CategoryId[] = DEFAULT_CATEGORIES_META.map((c) => c.id);
 
+export const QUICK_CATEGORY_COLORS = [
+  "#6366F1", "#8B5CF6", "#EC4899", "#EF4444",
+  "#F59E0B", "#10B981", "#06B6D4", "#3B82F6",
+];
+
+export const GOAL_COLORS = ["#F59E0B", "#10B981", "#6366F1", "#EC4899", "#3B82F6", "#EF4444"];
+
 export const PRESET_COLORS = [
   // Purples & Violets
   "#7C3AED", "#8B5CF6", "#A78BFA", "#C4B5FD", "#6366F1", "#818CF8",

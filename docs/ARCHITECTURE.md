@@ -42,7 +42,7 @@ ExpenStream is a **Next.js 15 App Router** application deployed as a **PWA**. It
 └─────────────────────────────────────────────┼───────────────────────────────────────┘
                                               ▼
 ┌─────────────────────────────────── Edge / Node runtime ────────────────────────────┐
-│  middleware.ts  ── fast-fail for missing Bearer on protected /api/*                │
+│  proxy.ts  ── fast-fail for missing Bearer on protected /api/*                     │
 │  /api/**        ── Route Handlers (App Router)                                     │
 │  requireAuth ─▶ requireWorkspaceMember ─▶ rateLimit ─▶ Zod ─▶ handler ─▶ Prisma    │
 └─────────────────────────────────────────────┬──────────────────────────────────────┘
@@ -77,7 +77,7 @@ expense-tracker/
 ├── scripts/                        # Build / DB helpers (db-push.js, gen-icons.js) + contract-test tooling (gen-contract-test.js, check-contract-tests.js)
 ├── sprint-reports/                 # Sprint retros
 ├── src/
-│   ├── middleware.ts               # Edge middleware — Bearer gate for /api/*
+│   ├── proxy.ts                    # API Bearer gate and page CSP nonces
 │   ├── app/                        # Next.js App Router
 │   │   ├── layout.tsx, providers.tsx, globals.css
 │   │   ├── page.tsx                # Dashboard entry
@@ -112,7 +112,7 @@ expense-tracker/
 │   ├── hooks/                      # 30+ custom hooks (see §11)
 │   ├── lib/                        # Client-safe libs + server-only under lib/server
 │   │   ├── server/                 # Node-only: prisma, guards, rateLimit, tokens, email, …
-│   │   ├── motion/, firebase/      # Namespaced helpers
+│   │   ├── motion/                 # Namespaced helpers
 │   │   ├── db.ts                   # Dexie schema
 │   │   ├── syncEngine.ts           # Delta pull + mutation queue
 │   │   ├── authClient.ts           # Token storage, authFetch wrapper
@@ -189,7 +189,7 @@ The backend is a set of **Next.js Route Handlers** running on the Node runtime, 
 ### 4.1 Request lifecycle
 
 1. Browser calls a `/api/*` route through `authFetch` (attaches Bearer + optional `x-workspace-id`).
-2. **Edge middleware** (`src/middleware.ts`) fast-fails any protected route missing the `Authorization: Bearer …` header. Publicly-listed routes (login, register, invite preview, VAPID key, cron push) pass through.
+2. **Next.js proxy** (`src/proxy.ts`) fast-fails any protected route missing the `Authorization: Bearer …` header. Publicly-listed routes (login, register, invite preview, VAPID key, cron push) pass through. Page requests receive unique CSP nonces; the root layout reads the nonce and renders dynamically.
 3. The Route Handler runs on Node: `requireAuth()` → `requireWorkspaceMember()` → `checkRateLimit()` → Zod `parse()` → business logic → Prisma → typed JSON response.
 4. Errors return via `jsonError()` with a consistent shape; unexpected errors bubble to Sentry with PII/money stripped.
 
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
 
 - **Prisma client** is a lazily-initialized singleton in `src/lib/server/prisma.ts` using `@prisma/adapter-pg` on top of `pg`.
 - **Server-only modules** live under `src/lib/server/**` and use `"server-only"` imports where needed.
-- **Cron / scheduled jobs** call `/api/push/send` every minute (see [vercel.json](../vercel.json)), guarded by a `CRON_SECRET` (whitelisted in middleware) and rate-limited. The route enqueues `push_deliveries` rows and delegates to the push dispatcher (`src/lib/server/pushDispatcher.ts`), which sends due deliveries, retries transient failures on a `30s → 5min → 30min → dead` backoff (±20% jitter, dead-lettered after 4 attempts), holds any delivery inside its recipient's quiet-hours window (rescheduled to the exact window-end instant, no attempt spent — Sprint 3.2), and prunes stale subscriptions on `404`/`410`. `GET /api/admin/push/health` (Sprint 3.2, `CRON_SECRET` or admin session) surfaces 24h delivery counters for ops. See [docs/ops/push.md](ops/push.md).
+- **Cron / scheduled jobs** call `/api/push/send` every minute (see [vercel.json](../vercel.json)), guarded by a `CRON_SECRET` (whitelisted in middleware) and rate-limited. The route enqueues `push_deliveries` rows and delegates to the push dispatcher (`src/lib/server/pushDispatcher.ts`), which sends due deliveries, retries transient failures on a `30s → 5min → 30min → dead` backoff (±20% jitter, dead-lettered after 4 attempts), holds any delivery inside its recipient's quiet-hours window (rescheduled to the exact window-end instant, no attempt spent — Sprint 3.2), and prunes stale subscriptions on `404`/`410`. `GET /api/admin/push/health` (Sprint 3.2, `CRON_SECRET` only) surfaces 24h delivery counters for ops. See [docs/ops/push.md](ops/push.md).
 - **Bundle analyzer** available via `ANALYZE=true npm run build` (`@next/bundle-analyzer`).
 
 ---
@@ -260,7 +260,7 @@ All server capabilities are exposed as HTTP JSON endpoints under `/api/**`. Grou
 | **Sync**       | `GET /api/sync/changes?since=…`                                                                           | Delta pull for expenses/settings/ledgers/payments     |
 |                | `POST /api/sync/commit`                                                                                   | Server-side idempotent write of queued mutations      |
 | **Push**       | `GET /api/push/vapid-key`, `POST/DELETE /api/push/subscribe`, `POST /api/push/send`                       | VAPID key, subscription CRUD, per-minute cron dispatch with retry/dead-letter (`{ sent, failed, dead }`) and quiet-hours gating |
-| **Admin**      | `GET /api/admin/push/health`                                                                               | Push delivery health (24h counts, `deliveredRatio`, top dead-letters); `CRON_SECRET` or admin session, rate-limited |
+| **Admin**      | `GET /api/admin/push/health`                                                                               | Push delivery health (24h counts, `deliveredRatio`, top dead-letters); `CRON_SECRET` only, rate-limited |
 
 Conventions enforced across every route:
 
@@ -418,7 +418,9 @@ Reusable server-side and client-side services, all in `src/lib/**`:
 - `webauthn.ts` — passkey registration + assertion (`@simplewebauthn/server`).
 - `email.ts` — transactional email (Resend).
 - `cookies.ts` — HttpOnly refresh cookie helpers.
-- `withValidation.ts` — Zod wrapper for handlers.
+- `secrets.ts` — constant-time secret comparison and `CRON_SECRET` header check.
+- `pushEndpoint.ts` — allow-list of push-service hosts (blocks SSRF via subscription endpoints).
+- `syncCursor.ts` — pull-cursor/pagination math for `/api/sync/changes`.
 - `audit.ts` — write-only audit-log service.
 - `ensureSyncColumns.ts` — startup guard that verifies expected columns exist.
 - `captcha.ts` — placeholder for captcha verification hooks.
@@ -462,7 +464,7 @@ Custom hooks in `src/hooks/` are the primary client API. Naming is `useX`; each 
 
 **UI / interaction**
 
-- `useToast`, `useConfirm`, `useFocusTrap`, `useKeyboardShortcuts`, `useDragDismiss`, `useSwipeGesture`, `usePullToRefresh`, `useHoldReveal`, `useVisualViewport`, `useSpeechRecognition`, `useEcho`, `useViewTransition`, `useSunsetTheme`.
+- `useToast`, `useConfirm`, `useFocusTrap`, `useKeyboardShortcuts`, `usePullToRefresh`, `useVisualViewport`, `useSpeechRecognition`, `useEcho`, `useSunsetTheme`.
 
 **Auth / lock**
 
@@ -574,7 +576,7 @@ Targets in `AI_CONTEXT.md` §11: Lighthouse Performance ≥ 90, LCP ≤ 2.5 s, I
 - **React Compiler** enabled (`babel-plugin-react-compiler`) — auto-memoization reduces manual `useMemo` / `useCallback`.
 - **RSC where safe** — layout + non-interactive shells are server-rendered.
 - **`optimizePackageImports`** in `next.config.ts` for `lucide-react`, `@visx/*`, `date-fns` — smaller client bundles.
-- **Code-splitting** — analytics charts and settings zones are lazy-loaded; heavy modules (`tesseract.js`, `xlsx`) load on demand.
+- **Code-splitting** — analytics charts and settings zones are lazy-loaded; OCR (`tesseract.js`) and the write-only spreadsheet exporter (`write-excel-file`) load on demand.
 - **`next/font`** for zero layout shift; `next/image` for images.
 - **Framer variants** honor `prefers-reduced-motion`.
 - **Service worker** pre-caches shell + hashed assets → sub-second repeat-visit paint.
@@ -638,7 +640,7 @@ Prioritized backlog. Each item is scoped so it can land as one PR, with tests an
 
 18. **Session anomaly alerts.** Surface unusual-IP / new-country logins in-app and via email (audit log already captures the raw signal).
 19. **Automated dependency updates.** Enable Renovate/Dependabot with a Critical/High CVE SLA of 24 h, gated by the existing test suite.
-20. **CSP tightening.** Remove `'unsafe-eval'` and inline scripts where possible (Next.js supports strict-CSP with nonces). Reduces XSS blast radius.
+20. **CSP validation.** Production now uses nonce-based script CSP in `src/proxy.ts` without `unsafe-eval` or `unsafe-inline`. Exercise authenticated navigation and OCR on real browsers before release.
 21. **Encryption key rotation.** Add a rotation path for the per-workspace AES-256-GCM key with re-encryption of at-rest sensitive fields.
 
 ### 18.7 Data lifecycle
@@ -672,7 +674,7 @@ Secrets are **never** committed and **never** shipped in the client bundle. Only
 
 Quick jumps for reviewers:
 
-- Middleware: [src/middleware.ts](../src/middleware.ts)
+- Proxy: [src/proxy.ts](../src/proxy.ts)
 - Guards + rate limit: [src/lib/server/guards.ts](../src/lib/server/guards.ts), [src/lib/server/rateLimit.ts](../src/lib/server/rateLimit.ts)
 - Sync engine: [src/lib/syncEngine.ts](../src/lib/syncEngine.ts)
 - Auth client: [src/lib/authClient.ts](../src/lib/authClient.ts)

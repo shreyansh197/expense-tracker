@@ -99,8 +99,8 @@ class VirtualServer {
     return new Date(this.clock).toISOString();
   }
 
-  commit(mutations: Array<{ id: string; data: Record<string, unknown>; operation: string }>) {
-    const results: Array<{ id: string; status: string }> = [];
+  commit(mutations: Array<{ id: string; data: Record<string, unknown>; operation: string; idempotencyKey?: string }>) {
+    const results: Array<{ id: string; status: string; idempotencyKey?: string }> = [];
     for (const m of mutations) {
       if (m.operation === "upsert" && m.id === this.row.id) {
         this.row = {
@@ -109,7 +109,7 @@ class VirtualServer {
           updatedAt: this.tick(),
         };
       }
-      results.push({ id: m.id, status: "applied" });
+      results.push({ id: m.id, status: "applied", idempotencyKey: m.idempotencyKey });
     }
     return { results };
   }
@@ -142,7 +142,7 @@ function installFetch() {
     }
     if (url.startsWith("/api/sync/commit")) {
       const parsed = JSON.parse(String(init?.body ?? "{}")) as {
-        mutations: Array<{ id: string; data: Record<string, unknown>; operation: string }>;
+        mutations: Array<{ id: string; data: Record<string, unknown>; operation: string; idempotencyKey: string }>;
       };
       return new Response(JSON.stringify(server.commit(parsed.mutations)), {
         status: 200,

@@ -6,20 +6,72 @@ import { Upload, X, Check, AlertTriangle, ChevronDown } from "lucide-react";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { getAllCategories } from "@/lib/categories";
+import { fromMinor, toMinor } from "@/lib/money";
 import type { ExpenseInput } from "@/types";
+import { parse } from "date-fns";
 
 // ── CSV parsing ────────────────────────────────────────────────────────────────
 
+/**
+ * RFC 4180 tokenizer: quoted fields (with embedded commas, quotes and newlines),
+ * empty fields, CRLF/CR/LF line endings and a leading BOM. Blank lines are dropped.
+ */
+function tokenizeCSV(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  let closedQuote = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch !== '"') field += ch;
+      else if (src[i + 1] === '"') { field += '"'; i++; }
+      else { inQuotes = false; closedQuote = true; }
+    } else if (ch === '"' && field === "") {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+      closedQuote = false;
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+      closedQuote = false;
+    } else {
+      if (closedQuote) {
+        if (ch === " " || ch === "\t") continue;
+        throw new Error("Unexpected text after a quoted CSV field");
+      }
+      if (ch === '"') throw new Error("Unexpected quote in a CSV field");
+      field += ch;
+    }
+  }
+  if (inQuotes) throw new Error("Unterminated quoted CSV field");
+  row.push(field);
+  rows.push(row);
+  return rows.filter((r) => r.some((f) => f.trim() !== ""));
+}
+
 /** @internal exported for testing only */
 export function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter((l) => l.trim());
+  const lines = tokenizeCSV(text);
   if (lines.length < 2) return [];
-  const headers = lines[0].split(",").map((h) => h.replace(/^"|"$/g, "").trim().toLowerCase());
-  return lines.slice(1).map((line) => {
-    const vals = line.match(/(?:"[^"]*"|[^,])+/g) ?? line.split(",");
-    const row: Record<string, string> = {};
+  const headers = lines[0].map((h) => h.trim().toLowerCase());
+  if (headers.some((h) => !h) || new Set(headers).size !== headers.length) {
+    throw new Error("CSV headers must be non-empty and unique");
+  }
+  return lines.slice(1).map((vals, index) => {
+    if (vals.length !== headers.length) {
+      throw new Error(`CSV row ${index + 2} has ${vals.length} columns; expected ${headers.length}`);
+    }
+    const row: Record<string, string> = Object.create(null);
     headers.forEach((h, i) => {
-      row[h] = (vals[i] ?? "").replace(/^"|"$/g, "").trim();
+      row[h] = (vals[i] ?? "").trim();
     });
     return row;
   });
@@ -40,7 +92,7 @@ const FIELD_OPTIONS: { value: MappedField; label: string }[] = [
 
 /** @internal exported for testing only */
 export function autoMapHeaders(headers: string[]): Record<string, MappedField> {
-  const map: Record<string, MappedField> = {};
+  const map: Record<string, MappedField> = Object.create(null);
   for (const h of headers) {
     const lower = h.toLowerCase();
     if (lower.includes("date") || lower === "day") map[h] = "date";
@@ -65,6 +117,19 @@ interface ParsedRow {
   error?: string;
 }
 
+// Limits mirror what the sync server accepts (see syncCommitSchema); anything
+// outside them would be saved locally but rejected on every sync attempt.
+const MAX_AMOUNT = 10_000_000;
+const MAX_REMARK_LENGTH = 255;
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
+
+function isRealDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < MIN_YEAR || year > MAX_YEAR || month < 1 || month > 12 || day < 1) return false;
+  return day <= new Date(year, month, 0).getDate();
+}
+
 /** @internal exported for testing only */
 export function convertRow(raw: Record<string, string>, mapping: Record<string, MappedField>, categoryMap: Record<string, string>): ParsedRow {
   const result: ParsedRow = { raw };
@@ -74,13 +139,21 @@ export function convertRow(raw: Record<string, string>, mapping: Record<string, 
   if (dateVal && raw[dateVal]) {
     const str = raw[dateVal];
     const parts = str.split(/[-/]/).map(Number);
-    if (parts.length === 3 && !parts.some(isNaN)) {
-      const [y, m, d] = parts[0] > 999 ? parts : [parts[2], parts[1], parts[0]];
-      if (y && m && d) result.date = { day: d, month: m, year: y };
-    }
-    if (!result.date) {
-      const dt = new Date(str);
-      if (!isNaN(dt.getTime())) result.date = { day: dt.getDate(), month: dt.getMonth() + 1, year: dt.getFullYear() };
+    if (/^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}$/.test(str) && !parts.some(isNaN)) {
+      // Numeric formats: YYYY-MM-DD, then DD/MM/YYYY, then MM/DD/YYYY. Never fall back
+      // to the Date constructor here — it silently rolls Feb 30 over into March.
+      const candidates: [number, number, number][] =
+        parts[0] > 999 ? [[parts[0], parts[1], parts[2]]] : [[parts[2], parts[1], parts[0]], [parts[2], parts[0], parts[1]]];
+      const match = candidates.find(([y, m, d]) => isRealDate(y, m, d));
+      if (match) result.date = { day: match[2], month: match[1], year: match[0] };
+    } else {
+      const text = str.replace(/,/g, "");
+      const date = ["MMMM d yyyy", "MMM d yyyy", "d MMMM yyyy", "d MMM yyyy"]
+        .map((format) => parse(text, format, new Date(2000, 0, 1)))
+        .find((candidate) => !isNaN(candidate.getTime()));
+      if (date && isRealDate(date.getFullYear(), date.getMonth() + 1, date.getDate())) {
+        result.date = { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
+      }
     }
     if (!result.date) result.error = `Invalid date: "${str}"`;
   }
@@ -88,10 +161,16 @@ export function convertRow(raw: Record<string, string>, mapping: Record<string, 
   // Amount
   const amtKey = Object.entries(mapping).find(([, v]) => v === "amount")?.[0];
   if (amtKey && raw[amtKey]) {
-    const n = parseFloat(raw[amtKey].replace(/[^0-9.]/g, ""));
-    if (!isNaN(n) && n > 0) result.amount = n;
-    else result.error = (result.error ?? "") + ` Invalid amount: "${raw[amtKey]}"`;
-  }
+    const text = raw[amtKey];
+    const amountText = text.trim().replace(/^[\p{Sc}]\s*/u, "");
+    const validFormat = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amountText);
+    const cleaned = amountText.replace(/,/g, "");
+    const parsed = parseFloat(cleaned);
+    const n = Number.isFinite(parsed) ? fromMinor(toMinor(parsed)) : NaN; // round to whole minor units
+    const valid = validFormat && n > 0 && n <= MAX_AMOUNT;
+    if (valid) result.amount = n;
+    else result.error = (result.error ?? "") + ` Invalid amount: "${text}"`;
+  } else result.error = (result.error ?? "") + " Amount is required";
 
   // Category — try to match by label (case-insensitive)
   const catKey = Object.entries(mapping).find(([, v]) => v === "category")?.[0];
@@ -106,11 +185,18 @@ export function convertRow(raw: Record<string, string>, mapping: Record<string, 
 
   // Remark
   const remKey = Object.entries(mapping).find(([, v]) => v === "remark")?.[0];
-  if (remKey && raw[remKey]) result.remark = raw[remKey];
+  if (remKey && raw[remKey]) {
+    if (raw[remKey].length > MAX_REMARK_LENGTH) {
+      result.error = (result.error ?? "") + ` Remark exceeds ${MAX_REMARK_LENGTH} characters`;
+    } else result.remark = raw[remKey];
+  }
 
-  // Currency
+  // An absent currency uses the default; an invalid supplied value is an error.
   const curKey = Object.entries(mapping).find(([, v]) => v === "currency")?.[0];
-  if (curKey && raw[curKey]) result.currency = raw[curKey].toUpperCase();
+  if (curKey && raw[curKey]) {
+    if (/^[A-Za-z]{3}$/.test(raw[curKey])) result.currency = raw[curKey].toUpperCase();
+    else result.error = (result.error ?? "") + ` Invalid currency: "${raw[curKey]}"`;
+  }
 
   return result;
 }
@@ -138,20 +224,31 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
   const [parsedRows, setParsedRows] = useState<ParsedRow[]>([]);
   const [importing, setImporting] = useState(false);
   const [importedCount, setImportedCount] = useState(0);
+  const [importError, setImportError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleFile = useCallback((file: File) => {
+    setImportError("");
+    if (file.size > 10 * 1024 * 1024) {
+      setImportError("CSV files must be 10 MB or smaller.");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
-      const text = e.target?.result as string;
-      const rows = parseCSV(text);
-      if (!rows.length) return;
-      const hdrs = Object.keys(rows[0]);
-      setRawRows(rows);
-      setHeaders(hdrs);
-      setMapping(autoMapHeaders(hdrs));
-      setStep("map");
+      try {
+        if (typeof e.target?.result !== "string") throw new Error("Could not read the CSV file.");
+        const rows = parseCSV(e.target.result);
+        if (!rows.length) throw new Error("The CSV file has no expense rows.");
+        const hdrs = Object.keys(rows[0]);
+        setRawRows(rows);
+        setHeaders(hdrs);
+        setMapping(autoMapHeaders(hdrs));
+        setStep("map");
+      } catch (err) {
+        setImportError(err instanceof Error ? err.message : "Could not parse the CSV file.");
+      }
     };
+    reader.onerror = () => setImportError("Could not read the CSV file. Please try again.");
     reader.readAsText(file);
   }, []);
 
@@ -169,27 +266,39 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
 
   const handleImport = async () => {
     setImporting(true);
-    let count = 0;
+    setImportError("");
+    let count = importedCount;
+    let index = 0;
     const defaultDate = { day: 1, month, year };
-    for (const row of parsedRows) {
-      if (!row.amount) continue;
-      const d = row.date ?? defaultDate;
-      const input: ExpenseInput = {
-        category: (row.category as string) ?? "miscellaneous",
-        amount: row.amount,
-        currency: row.currency ?? settings.currency,
-        day: d.day,
-        month: d.month,
-        year: d.year,
-        remark: row.remark,
-        isRecurring: false,
-      };
-      await addExpense(input);
-      count++;
+    try {
+      for (;index < parsedRows.length;index++) {
+        const row = parsedRows[index];
+        // Same rule the preview uses: rows flagged as errors are skipped, not guessed at.
+        if (!row.amount || row.error) continue;
+        const d = row.date ?? defaultDate;
+        const input: ExpenseInput = {
+          category: (row.category as string) ?? "miscellaneous",
+          amount: row.amount,
+          currency: row.currency ?? settings.currency,
+          day: d.day,
+          month: d.month,
+          year: d.year,
+          remark: row.remark,
+          isRecurring: false,
+        };
+        await addExpense(input);
+        count++;
+      }
+      setImportedCount(count);
+      setStep("done");
+    } catch (err) {
+      console.error("[csv-import] Import failed", err);
+      setImportedCount(count);
+      setParsedRows(parsedRows.slice(index));
+      setImportError(`Import stopped after ${count} expenses. Saved rows will not be imported again. Please retry the remaining rows.`);
+    } finally {
+      setImporting(false);
     }
-    setImportedCount(count);
-    setImporting(false);
-    setStep("done");
   };
 
   const validRows = parsedRows.filter((r) => r.amount && !r.error);
@@ -215,6 +324,7 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
         </div>
 
         <div className="p-5 space-y-5">
+          {importError && <p role="alert" className="text-sm" style={{ color: "var(--danger-text)" }}>{importError}</p>}
           {/* Step indicator */}
           <div className="flex items-center gap-1">
             {(["upload", "map", "preview", "done"] as Step[]).map((s, i) => (

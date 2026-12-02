@@ -28,8 +28,8 @@ export function ThemeToggle() {
         className="relative h-14 w-14 rounded-2xl flex items-center justify-center transition-colors duration-500 overflow-hidden"
         style={{
           background: isDark
-            ? "linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)"
-            : "linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)",
+            ? "linear-gradient(135deg, var(--theme-preview-night-start) 0%, var(--theme-preview-night-end) 100%)"
+            : "linear-gradient(135deg, var(--theme-preview-day-start) 0%, var(--theme-preview-day-end) 100%)",
         }}
       >
         {/* Stars (visible in dark mode) */}
@@ -48,7 +48,7 @@ export function ThemeToggle() {
           <div
             className="absolute inset-0 rounded-full transition-all duration-500 ease-in-out"
             style={{
-              background: isDark ? "#e2e8f0" : "#f59e0b",
+              background: isDark ? "var(--theme-preview-moon)" : "var(--theme-preview-sun)",
               transform: isDark ? "scale(0.85)" : "scale(1)",
               boxShadow: isDark ? "none" : "0 0 12px 2px rgba(245,158,11,0.4)",
             }}
@@ -63,7 +63,7 @@ export function ThemeToggle() {
               top: "1px",
               right: "0px",
               background: isDark
-                ? "linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)"
+                ? "linear-gradient(135deg, var(--theme-preview-night-start) 0%, var(--theme-preview-night-end) 100%)"
                 : "transparent",
               transform: isDark ? "translateX(0)" : "translateX(10px)",
               opacity: isDark ? 1 : 0,
@@ -78,7 +78,7 @@ export function ThemeToggle() {
               style={{
                 width: "2px",
                 height: isDark ? "0px" : "5px",
-                background: "#f59e0b",
+                background: "var(--theme-preview-sun)",
                 transformOrigin: "center -3px",
                 transform: `translate(-50%, -50%) rotate(${i * 45}deg) translateY(${isDark ? "0px" : "-12px"})`,
                 opacity: isDark ? 0 : 0.9,

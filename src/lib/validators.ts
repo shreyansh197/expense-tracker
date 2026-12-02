@@ -85,9 +85,6 @@ export const acceptDeviceLinkSchema = z.object({
 export const syncChangesSchema = z.object({
   workspaceId: z.string().uuid(),
   since: z.string().datetime().optional(),
-  tables: z
-    .array(z.enum(["expenses", "workspace_settings", "business_ledgers", "business_payments"]))
-    .optional(),
 });
 
 // Per-table data schemas for sync mutations
@@ -208,6 +205,12 @@ const mutationConflictMeta = z.object({
   choice: z.enum(["mine", "theirs"]),
 });
 
+const deleteNeedsId = {
+  check: (m: { operation: string; id?: string }) => m.operation !== "delete" || m.id !== undefined,
+  // A delete with no id would otherwise match every row in the workspace.
+  params: { message: "A delete mutation requires an id", path: ["id"] },
+};
+
 const expenseMutation = z.object({
   table: z.literal("expenses"),
   operation: z.enum(["upsert", "delete"]),
@@ -216,7 +219,7 @@ const expenseMutation = z.object({
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),
-});
+}).refine(deleteNeedsId.check, deleteNeedsId.params);
 
 const settingsMutation = z.object({
   table: z.literal("workspace_settings"),
@@ -236,7 +239,7 @@ const ledgerMutation = z.object({
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),
-});
+}).refine(deleteNeedsId.check, deleteNeedsId.params);
 
 const paymentMutation = z.object({
   table: z.literal("business_payments"),
@@ -246,7 +249,7 @@ const paymentMutation = z.object({
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),
-});
+}).refine(deleteNeedsId.check, deleteNeedsId.params);
 
 const mutationSchema = z.discriminatedUnion("table", [
   expenseMutation,

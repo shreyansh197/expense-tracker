@@ -66,9 +66,11 @@ describe("NotificationSettings component contract", () => {
     expect(src).toContain("updateSettings");
   });
 
-  test("TC-SETTINGS-001-10: calls subscribeToPush / unsubscribeFromPush", () => {
-    expect(src).toContain("subscribeToPush");
-    expect(src).toContain("unsubscribeFromPush");
+  test("TC-SETTINGS-001-10: leaves the master subscribe/unsubscribe to the settings page header", () => {
+    // The permission prompt + push (un)subscription live in app/settings/page.tsx
+    // (TC-SETTINGS-002-05); this component only edits preferences.
+    expect(src).not.toContain("subscribeToPush");
+    expect(src).not.toContain("Notification.requestPermission");
   });
 });
 
@@ -283,7 +285,7 @@ describe("Push API route contracts", () => {
   });
 
   test("TC-SETTINGS-005-06: send route validates cron secret", () => {
-    expect(sendRoute).toContain("x-cron-secret");
+    expect(sendRoute).toContain("hasValidCronSecret");
   });
 
   test("TC-SETTINGS-005-07: dispatcher uses webpush.sendNotification; route delegates", () => {
@@ -320,24 +322,24 @@ describe("Push API route contracts", () => {
 
 describe("Admin push health route contract", () => {
   const healthRoute = readComponent("app/api/admin/push/health/route.ts");
-  const middleware = readComponent("middleware.ts");
+  const middleware = readComponent("proxy.ts");
 
   test("TC-SETTINGS-010-01: exports a GET handler", () => {
     expect(healthRoute).toMatch(/export\s+(async\s+)?function\s+GET/);
   });
 
-  test("TC-SETTINGS-010-02: accepts CRON_SECRET as one auth path", () => {
-    expect(healthRoute).toContain("CRON_SECRET");
-    expect(healthRoute).toContain("x-cron-secret");
+  test("TC-SETTINGS-010-02: is gated by the shared CRON_SECRET", () => {
+    expect(healthRoute).toContain("hasValidCronSecret");
   });
 
-  test("TC-SETTINGS-010-03: accepts an authenticated workspace admin as the other auth path", () => {
-    expect(healthRoute).toContain("requireAuth");
-    expect(healthRoute).toContain("requireWorkspaceAdmin");
+  test("TC-SETTINGS-010-03: is NOT reachable by ordinary workspace owners/admins", () => {
+    // Every registered user owns a workspace, and this data is platform-wide.
+    expect(healthRoute).not.toContain("requireWorkspaceAdmin");
+    expect(healthRoute).not.toContain("requireAuth");
   });
 
-  test("TC-SETTINGS-010-04: rejects when neither auth path succeeds", () => {
-    expect(healthRoute).toMatch(/!isCronAuthed && !isAdminAuthed/);
+  test("TC-SETTINGS-010-04: rejects callers without the secret", () => {
+    expect(healthRoute).toMatch(/!hasValidCronSecret/);
     expect(healthRoute).toContain("401");
   });
 

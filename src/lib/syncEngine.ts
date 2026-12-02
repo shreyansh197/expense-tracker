@@ -458,8 +458,6 @@ export function generateUUID(): string {
 
 // ── Enqueue a mutation to IDB ──
 
-const MAX_MUTATION_QUEUE_SIZE = 500;
-
 /**
  * After this many consecutive push failures a mutation is considered
  * "dead-lettered" — it stays in the queue but is skipped by the drain
@@ -499,18 +497,8 @@ export async function enqueueMutation(
   mutation: Omit<IDBMutation, "localId" | "createdAt" | "workspaceId" | "attempts" | "nextRetryAt" | "lastError">,
   workspaceId: string,
 ): Promise<void> {
-  // Cap the mutation queue to prevent unbounded growth while offline
-  const count = await db.mutations.where("workspaceId").equals(workspaceId).count();
-  if (count >= MAX_MUTATION_QUEUE_SIZE) {
-    syncErr("enqueue", `Mutation queue full (${count}/${MAX_MUTATION_QUEUE_SIZE}). Dropping oldest entries.`);
-    // Remove oldest 10% to make room
-    const oldest = await db.mutations
-      .where("workspaceId")
-      .equals(workspaceId)
-      .sortBy("createdAt");
-    const toRemove = oldest.slice(0, Math.ceil(MAX_MUTATION_QUEUE_SIZE * 0.1));
-    await db.mutations.bulkDelete(toRemove.map((m) => m.localId!));
-  }
+  // Never evict queued mutations: each one is an unsynced user change, so dropping
+  // any (e.g. during a large import or a long offline spell) is permanent data loss.
 
   syncLog("enqueue", `${mutation.table}:${mutation.operation} id=${mutation.id?.slice(0,8)}… key=${mutation.idempotencyKey}`);
 
@@ -882,8 +870,9 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
         syncLog("pull", "No data changes — skipping notification");
       }
 
-      // If server indicated more data is available, pull again
-      if (data.hasMore) {
+      // If server indicated more data is available, pull again — but only when
+      // the cursor advanced, so a stuck cursor can never cause an endless loop.
+      if (data.hasMore && cursor && cursor !== syncMeta?.cursor) {
         // Release the inflight lock first so the recursive call can proceed
         _pullInFlight.delete(wid);
         await pullChanges(wid);
@@ -933,16 +922,19 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
       if (typeof m.lastError === "undefined") m.lastError = null;
     }
 
-    // Purge mutations with non-UUID ids — they will always fail Zod validation
-    const invalidMutations = allMutations.filter(m => m.id && !UUID_RE.test(m.id));
+    // Purge mutations the server will always reject (non-UUID id, or a delete with
+    // no target) — one of them would otherwise fail the whole batch of 100.
+    const isUnsendable = (m: IDBMutation) =>
+      (m.id ? !UUID_RE.test(m.id) : m.operation === "delete" && m.table !== "workspace_settings");
+    const invalidMutations = allMutations.filter(isUnsendable);
     if (invalidMutations.length > 0) {
-      syncWarn("push", `Purging ${invalidMutations.length} mutations with non-UUID ids`);
+      syncWarn("push", `Purging ${invalidMutations.length} unsendable mutations`);
       await db.mutations.bulkDelete(invalidMutations.map(m => m.localId!).filter(Boolean));
     }
 
     const now = Date.now();
     const eligible = allMutations.filter(m => {
-      if (m.id && !UUID_RE.test(m.id)) return false;
+      if (isUnsendable(m)) return false;
       // Dead-lettered mutations — skip until user retries them explicitly.
       if ((m.attempts ?? 0) >= MAX_MUTATION_ATTEMPTS) return false;
       // Backoff — not yet time to retry.
@@ -1008,18 +1000,38 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
         const rtt = Date.now() - pushStart;
         _measuredRtt = _measuredRtt > 0 ? _measuredRtt * 0.7 + rtt * 0.3 : rtt;
         if (res.ok) {
-          const body = await res.json();
-          syncLog("push", `Server response:`, body.results.map((r: { status: string; id?: string; error?: string }) => `${r.status}${r.error ? ':'+r.error : ''}`));
-          // Delete ALL processed mutations from queue
-          const processedLocalIds = batch.map(m => m.localId!).filter(Boolean);
+          const body: unknown = await res.json();
+          const results = typeof body === "object" && body !== null && "results" in body
+            && Array.isArray(body.results) ? body.results : [];
+          const acknowledgements = new Map<string, string[]>();
+          for (const result of results) {
+            if (typeof result !== "object" || result === null ||
+                typeof result.idempotencyKey !== "string" || typeof result.status !== "string") continue;
+            const statuses = acknowledgements.get(result.idempotencyKey) ?? [];
+            statuses.push(result.status);
+            acknowledgements.set(result.idempotencyKey, statuses);
+          }
+          const succeeded = batch.filter(m => {
+            const statuses = acknowledgements.get(m.idempotencyKey);
+            return statuses?.length === 1 && (statuses[0] === "applied" || statuses[0] === "skipped");
+          });
+          const succeededKeys = new Set(succeeded.map(m => m.idempotencyKey));
+          const failed = batch.filter(m => !succeededKeys.has(m.idempotencyKey));
+          const processedLocalIds = succeeded.map(m => m.localId!).filter(Boolean);
           if (processedLocalIds.length > 0) {
             await db.mutations.bulkDelete(processedLocalIds);
           }
-          applied += body.results.filter(
-            (r: { status: string }) => r.status === "applied"
-          ).length;
+          applied += succeeded.length;
           _counters = { ..._counters, pushBatches: _counters.pushBatches + 1, lastPushAt: Date.now() };
           _emitCounters();
+          if (failed.length > 0) {
+            syncErr("push", `${failed.length} mutations were rejected or not acknowledged`);
+            _recordFailure("push", "Mutation rejected or not acknowledged");
+            const error = new Error("Mutation rejected or not acknowledged");
+            error.name = "SyncResultError";
+            await _recordBatchFailure(failed, undefined, error);
+            break;
+          }
         } else {
           const bodyText = await res.text().catch(() => "");
           syncErr("push", `HTTP ${res.status} from /api/sync/commit:`, bodyText);

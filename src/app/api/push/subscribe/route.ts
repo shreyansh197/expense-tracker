@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
 import { requireAuth, requireWorkspaceMember, jsonError } from "@/lib/server/guards";
 import { z } from "zod";
+import { isAllowedPushEndpoint } from "@/lib/server/pushEndpoint";
 
 const subscribeSchema = z.object({
   workspaceId: z.string().uuid(),
   subscription: z.object({
-    endpoint: z.string().url(),
+    endpoint: z.string().url().refine(isAllowedPushEndpoint, "Unsupported push service"),
     keys: z.object({
-      p256dh: z.string().min(1),
-      auth: z.string().min(1),
+      p256dh: z.string().min(1).max(256),
+      auth: z.string().min(1).max(256),
     }),
   }),
 });

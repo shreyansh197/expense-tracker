@@ -30,15 +30,19 @@ export const ease = {
   inOut: [0.4, 0, 0.2, 1] as readonly [number, number, number, number],
   /** Snappy ease-in for exits */
   in: [0.55, 0, 1, 0.45] as readonly [number, number, number, number],
+  /** Asymmetric: near-instant attack, long soft landing. Sheets, dialogs, meters. */
+  settle: [0.05, 0.7, 0.1, 1] as readonly [number, number, number, number],
+  /** Press-down: commits immediately, no ramp. Pair with `settle` on release. */
+  press: [0.2, 0, 0, 1] as readonly [number, number, number, number],
 } as const;
 
 // ── Spring presets (for framer-motion `transition: { type: "spring", ... }`) ──
 
 export const spring = {
-  /** Modals, overlays, dropdowns */
-  default: { type: "spring" as const, stiffness: 400, damping: 28 },
-  /** Tab indicators, layout shifts */
-  stiff: { type: "spring" as const, stiffness: 500, damping: 30 },
+  /** Modals, overlays, dropdowns — damping ratio ≈ 0.93, lands without overshoot */
+  default: { type: "spring" as const, stiffness: 420, damping: 38 },
+  /** Tab indicators, layout shifts — damping ratio ≈ 0.88 */
+  stiff: { type: "spring" as const, stiffness: 520, damping: 40 },
   /** Bouncy — FAB press, celebrations, delight moments */
   bouncy: { type: "spring" as const, stiffness: 600, damping: 15 },
   /** Gentle — slow reveals, background elements */

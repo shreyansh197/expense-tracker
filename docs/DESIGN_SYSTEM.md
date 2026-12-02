@@ -189,6 +189,10 @@ Every scrollable page reserves **`88px + env(safe-area-inset-bottom)`** of botto
 **Good:** `pb-[calc(88px+env(safe-area-inset-bottom))]` on the scroll container.
 **Bad:** letting the FAB overlap the last row of content or hard-coding `pb-24`.
 
+The mobile app shell and browser theme color follow `--page-bg`, including
+light/dark mode and budget-health changes. Keep the viewport's default safe-area
+insetting; the iOS standalone status bar uses the translucent style.
+
 ---
 
 ## 4. Colors
@@ -432,13 +436,19 @@ Tokens live in `src/lib/motion/tokens.ts` and are the only source of durations, 
 - `ease.out` — `[0.22, 1, 0.36, 1]` — **the signature curve**. Default for entrances.
 - `ease.inOut` — `[0.4, 0, 0.2, 1]` — expand / collapse, layout shifts.
 - `ease.in` — `[0.55, 0, 1, 0.45]` — snappy exits only.
+- `ease.settle` — `[0.05, 0.7, 0.1, 1]` — asymmetric: near-instant attack, long soft landing. Sheets, dialogs, progress meters, press **release**.
+- `ease.press` — `[0.2, 0, 0, 1]` — press **down** (`duration.instant`). Never ramps; the control commits immediately.
+
+CSS mirrors: `--ease-settle`, `--ease-press` (alongside `--ease-out`, `--ease-in-out`, `--ease-in`).
 
 ### 8.3 Springs
 
+Presets are tuned to a damping ratio of ≈ 0.9 or higher (except `bouncy`/`water`): they land without visible overshoot, so bottom-anchored sheets never expose their lower edge.
+
 | Preset    | Config                        | Use                                            |
 | --------- | ----------------------------- | ---------------------------------------------- |
-| `default` | `stiffness: 400, damping: 28` | Modals, overlays, dropdowns.                   |
-| `stiff`   | `stiffness: 500, damping: 30` | Tab indicators, layout shifts.                 |
+| `default` | `stiffness: 420, damping: 38` | Modals, overlays, dropdowns.                   |
+| `stiff`   | `stiffness: 520, damping: 40` | Tab indicators, sliding thumbs, layout shifts. |
 | `bouncy`  | `stiffness: 600, damping: 15` | FAB press, celebrations. Use sparingly.        |
 | `gentle`  | `stiffness: 200, damping: 20` | Slow reveals, background elements.             |
 | `water`   | `stiffness: 120, damping: 14` | Bottom sheet, spending stream, liquid effects. |
@@ -469,6 +479,9 @@ Every Framer variant must honor `prefers-reduced-motion`:
 - Never author durations, easings, or springs inline — always import from `@/lib/motion/tokens`.
 - No decorative loops. If it moves without a state change, it does not ship.
 - No parallax on data. Amounts do not bob.
+- **Composited properties only.** Animate `transform`, `opacity`, and `clip-path`. Progress bars use `.meter-track` / `.meter-fill` (`transform: scaleX(var(--fill))`), never `width`. Toast timers use `.toast-timer`. The one accepted exception is list-row delete, where siblings must close the gap.
+- **Press is asymmetric.** Down is `duration.instant` on `ease.press`; release is ~200 ms on `ease.settle`. Buttons and interactive cards seat 1 px (`translateY(1px)`) on press; they do not lift on hover.
+- **No glass.** No `backdrop-filter` on cards, nav, or scrims. Depth is border + one shadow step.
 
 ---
 
@@ -502,8 +515,8 @@ Minimum tap target: **44 × 44 px** (`md` size or larger for anything the thumb 
 
 ### 9.3 States
 
-- **Hover:** `--accent-hover`, transition `duration.fast` `ease.out`.
-- **Press:** `scale.tapButton` (`0.96`), `duration.instant` `ease.out`.
+- **Hover:** darken fill ~10 % (`color-mix` with black), transition `duration.fast` `ease.out`. No lift, no glow.
+- **Press:** `translateY(1px)` + inset shadow, `duration.instant` `ease.press`; release ~200 ms `ease.settle`. (Framer-driven controls such as the FAB use `scale: 0.94`.)
 - **Focus-visible:** 2 px `--border-focus` outline + 4 px `--focus-ring` glow. Never `outline: none`.
 - **Loading:** replace label with a `Loader2` spinner (`--icon-sm`), keep width via `min-width`.
 - **Disabled:** `opacity: var(--disabled-opacity)`, `cursor: not-allowed`, pointer-events off, `aria-disabled`.

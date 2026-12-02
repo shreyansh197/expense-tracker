@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { createHash, randomBytes } from "node:crypto";
+import { prisma } from "@/lib/server/prisma";
 
 // ── Env ──────────────────────────────────────────────────────
 
@@ -72,12 +73,22 @@ export function generateSecureToken(): string {
 const TWO_FA_CHALLENGE_TTL = "5m";
 
 export async function sign2FAChallenge(userId: string): Promise<string> {
-  return new SignJWT({ sub: userId, purpose: "2fa-challenge" })
+  const token = await new SignJWT({ sub: userId, purpose: "2fa-challenge" })
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(generateSecureToken())
     .setIssuedAt()
     .setExpirationTime(TWO_FA_CHALLENGE_TTL)
     .setIssuer("expenstream")
     .sign(getSecret());
+  await prisma.verificationToken.create({
+    data: {
+      userId,
+      tokenHash: hashToken(token),
+      type: "2fa_challenge",
+      expiresAt: new Date(Date.now() + 5 * 60_000),
+    },
+  });
+  return token;
 }
 
 export async function verify2FAChallenge(token: string): Promise<string> {

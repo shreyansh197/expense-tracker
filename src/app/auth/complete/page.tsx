@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { setAuthState } from "@/lib/authClient";
 import { switchSettingsUser } from "@/hooks/useSettings";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 /**
  * /auth/complete
@@ -14,6 +15,11 @@ import { switchSettingsUser } from "@/hooks/useSettings";
 export default function AuthCompletePage() {
   const router = useRouter();
   const called = useRef(false);
+  const { loginWith2FA } = useAuth();
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
     if (called.current) return;
@@ -27,6 +33,10 @@ export default function AuthCompletePage() {
           return;
         }
         const data = await res.json();
+        if (data.requires2FA && typeof data.challengeToken === "string") {
+          setChallengeToken(data.challengeToken);
+          return;
+        }
         setAuthState({
           user: data.user,
           tokens: {
@@ -44,6 +54,40 @@ export default function AuthCompletePage() {
       }
     })();
   }, [router]);
+
+  if (challengeToken) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-6" style={{ background: "var(--surface)" }}>
+        <form className="w-full max-w-sm space-y-4" onSubmit={async (event) => {
+          event.preventDefault();
+          if (verifying) return;
+          setVerifying(true);
+          setError("");
+          try {
+            const result = await loginWith2FA(challengeToken, code.trim());
+            if (result.error) setError(result.error);
+            else router.replace("/");
+          } catch {
+            setError("Could not verify the code. Please try again.");
+          } finally {
+            setVerifying(false);
+          }
+        }}>
+          <h1 className="text-xl font-semibold">Two-factor verification</h1>
+          <label className="block" htmlFor="oauth-2fa-code">Authenticator or recovery code</label>
+          <input id="oauth-2fa-code" autoComplete="one-time-code" required value={code}
+            onChange={(event) => setCode(event.target.value)}
+            className="w-full rounded-xl border p-3" />
+          {error && <p role="alert" style={{ color: "var(--danger-text)" }}>{error}</p>}
+          <button type="submit" disabled={verifying} className="w-full rounded-xl p-3"
+            style={{ background: "var(--accent)", color: "var(--text-inverse)" }}>
+            {verifying ? "Verifying…" : "Verify"}
+          </button>
+          <button type="button" className="w-full p-3" onClick={() => router.replace("/")}>Back to sign in</button>
+        </form>
+      </main>
+    );
+  }
 
   return (
     <div

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import Dexie from "dexie";
 import { getActiveWorkspaceId, subscribeAuth } from "@/lib/authClient";
 import { db } from "@/lib/db";
 import {
@@ -14,8 +15,8 @@ import { toExpense } from "@/lib/mappers";
 import type { Expense, ExpenseInput, SyncStatus } from "@/types";
 
 /** Invalidate the calc cache entry for a given month/year. */
-function invalidateCalcCache(wid: string, month: number, year: number) {
-  db.calcCache.delete(`${wid}-${month}-${year}`).catch(() => {});
+async function invalidateCalcCache(wid: string, month: number, year: number) {
+  await db.calcCache.delete(`${wid}-${month}-${year}`);
 }
 
 const EMPTY: Expense[] = [];
@@ -47,128 +48,133 @@ export function useExpenses(month: number, year: number) {
 
   const addExpense = useCallback(async (input: ExpenseInput) => {
     const workspace = getActiveWorkspaceId();
-    if (!workspace) return;
+    if (!workspace) throw new Error("Sign in before adding an expense.");
 
     const id = generateUUID();
 
-    // Write directly to IDB — useDexieQuery auto-updates
-    await db.expenses.put({
-      id,
-      workspaceId: workspace,
-      category: input.category,
-      amount: input.amount,
-      currency: input.currency,
-      day: input.day,
-      month: input.month,
-      year: input.year,
-      remark: input.remark,
-      isRecurring: input.isRecurring ?? false,
-      recurringId: input.recurringId,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      deletedAt: null,
-    });
-
-    // Enqueue mutation for server sync
-    await enqueueMutation({
-      table: "expenses",
-      operation: "upsert",
-      id,
-      data: {
+    await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
+      await db.expenses.put({
+        id,
+        workspaceId: workspace,
         category: input.category,
         amount: input.amount,
-        currency: input.currency || null,
+        currency: input.currency,
         day: input.day,
         month: input.month,
         year: input.year,
-        remark: input.remark || null,
+        remark: input.remark,
         isRecurring: input.isRecurring ?? false,
-        recurringId: input.recurringId || null,
-      },
-      idempotencyKey: makeIdempotencyKey(),
-    }, workspace);
+        recurringId: input.recurringId,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        deletedAt: null,
+      });
 
-    invalidateCalcCache(workspace, input.month, input.year);
+      // Enqueue mutation for server sync
+      await Dexie.waitFor(enqueueMutation({
+        table: "expenses",
+        operation: "upsert",
+        id,
+        data: {
+          category: input.category,
+          amount: input.amount,
+          currency: input.currency || null,
+          day: input.day,
+          month: input.month,
+          year: input.year,
+          remark: input.remark || null,
+          isRecurring: input.isRecurring ?? false,
+          recurringId: input.recurringId || null,
+        },
+        idempotencyKey: makeIdempotencyKey(),
+      }, workspace));
+
+      await invalidateCalcCache(workspace, input.month, input.year);
+    });
     trySyncPush(workspace, true);
   }, []);
 
   const updateExpense = useCallback(async (id: string, updates: Partial<ExpenseInput>) => {
     const workspace = getActiveWorkspaceId();
-    if (!workspace) return;
+    if (!workspace) throw new Error("Sign in before updating an expense.");
 
-    // Optimistic IDB update
-    const existing = await db.expenses.get(id);
-    if (existing) {
-      invalidateCalcCache(workspace, existing.month, existing.year);
+    await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
+      const existing = await db.expenses.get(id);
+      if (!existing || existing.workspaceId !== workspace) throw new Error("Expense not found in the active workspace.");
+      await invalidateCalcCache(workspace, existing.month, existing.year);
       await db.expenses.put({ ...existing, ...updates, updatedAt: Date.now() });
       if (updates.month || updates.year) {
-        invalidateCalcCache(workspace, updates.month ?? existing.month, updates.year ?? existing.year);
+        await invalidateCalcCache(workspace, updates.month ?? existing.month, updates.year ?? existing.year);
       }
-    }
 
-    await enqueueMutation({
-      table: "expenses",
-      operation: "upsert",
-      id,
-      data: { ...updates },
-      idempotencyKey: makeIdempotencyKey(),
-    }, workspace);
+      await Dexie.waitFor(enqueueMutation({
+        table: "expenses",
+        operation: "upsert",
+        id,
+        data: { ...updates },
+        idempotencyKey: makeIdempotencyKey(),
+      }, workspace));
+    });
 
     trySyncPush(workspace, true);
   }, []);
 
   const deleteExpense = useCallback(async (id: string) => {
     const workspace = getActiveWorkspaceId();
-    if (!workspace) return;
+    if (!workspace) throw new Error("Sign in before deleting an expense.");
 
-    // Read the expense before deleting to get its month/year for cache invalidation
-    const existing = await db.expenses.get(id);
+    await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
+      const existing = await db.expenses.get(id);
+      if (existing && existing.workspaceId !== workspace) throw new Error("Expense not found in the active workspace.");
 
-    // Optimistic IDB delete
-    await db.expenses.delete(id);
+      // Optimistic IDB delete
+      await db.expenses.delete(id);
 
-    if (existing) invalidateCalcCache(workspace, existing.month, existing.year);
+      if (existing) await invalidateCalcCache(workspace, existing.month, existing.year);
 
-    await enqueueMutation({
-      table: "expenses",
-      operation: "delete",
-      id,
-      data: {},
-      idempotencyKey: makeIdempotencyKey(),
-    }, workspace);
+      await Dexie.waitFor(enqueueMutation({
+        table: "expenses",
+        operation: "delete",
+        id,
+        data: {},
+        idempotencyKey: makeIdempotencyKey(),
+      }, workspace));
+    });
 
     trySyncPush(workspace, true);
   }, []);
 
   const deleteExpenses = useCallback(async (ids: string[]) => {
     const workspace = getActiveWorkspaceId();
-    if (!workspace) return;
+    if (!workspace) throw new Error("Sign in before deleting expenses.");
 
-    // Read expenses before deleting for cache invalidation
-    const existing = await db.expenses.bulkGet(ids);
-    const invalidated = new Set<string>();
-    for (const e of existing) {
-      if (e) {
-        const key = `${e.month}-${e.year}`;
-        if (!invalidated.has(key)) {
-          invalidated.add(key);
-          invalidateCalcCache(workspace, e.month, e.year);
+    await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
+      const existing = await db.expenses.bulkGet(ids);
+      const invalidated = new Set<string>();
+      for (const e of existing) {
+        if (e) {
+          if (e.workspaceId !== workspace) throw new Error("Expense not found in the active workspace.");
+          const key = `${e.month}-${e.year}`;
+          if (!invalidated.has(key)) {
+            invalidated.add(key);
+            await invalidateCalcCache(workspace, e.month, e.year);
+          }
         }
       }
-    }
 
-    // Optimistic IDB delete
-    await db.expenses.bulkDelete(ids);
+      // Optimistic IDB delete
+      await db.expenses.bulkDelete(ids);
 
-    for (const id of ids) {
-      await enqueueMutation({
-        table: "expenses",
-        operation: "delete",
-        id,
-        data: {},
-        idempotencyKey: makeIdempotencyKey(),
-      }, workspace);
-    }
+      for (const id of ids) {
+        await Dexie.waitFor(enqueueMutation({
+          table: "expenses",
+          operation: "delete",
+          id,
+          data: {},
+          idempotencyKey: makeIdempotencyKey(),
+        }, workspace));
+      }
+    });
 
     trySyncPush(workspace, true);
   }, []);

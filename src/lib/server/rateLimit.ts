@@ -1,7 +1,7 @@
 /**
  * Sliding-window rate limiter with two backends:
  *   1. PostgreSQL (preferred) — safe for multi-instance deployments.
- *   2. In-memory Map (fallback) — used when DB is unavailable.
+ *   2. In-memory Map (development fallback); production fails closed on DB errors.
  *
  * The DB backend uses an UPSERT on the `rate_limits` table created by
  * migration 013_rate_limit_table.sql.
@@ -17,15 +17,21 @@ interface Window {
 
 const store = new Map<string, Window>();
 
+/** Hard cap so a flood of unique keys cannot grow the fallback store without bound. */
+const MAX_STORE_ENTRIES = 10_000;
+
 const CLEANUP_INTERVAL = 5 * 60 * 1000;
 let lastCleanup = Date.now();
+let earliestReset = Infinity;
 
 function cleanup() {
   const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL) return;
+  if (now - lastCleanup < CLEANUP_INTERVAL && now < earliestReset) return;
   lastCleanup = now;
+  earliestReset = Infinity;
   for (const [key, win] of store) {
     if (now > win.resetAt) store.delete(key);
+    else earliestReset = Math.min(earliestReset, win.resetAt);
   }
 }
 
@@ -39,7 +45,11 @@ function inMemoryRateLimit(
   const win = store.get(key);
 
   if (!win || now > win.resetAt) {
+    if (!win && store.size >= MAX_STORE_ENTRIES) {
+      return { ok: false, retryAfter: Math.max(1, Math.ceil((earliestReset - now) / 1000)) };
+    }
     store.set(key, { count: 1, resetAt: now + windowMs });
+    earliestReset = Math.min(earliestReset, now + windowMs);
     return { ok: true };
   }
 
@@ -58,27 +68,27 @@ function inMemoryRateLimit(
 // migration runner. Without this, every request paid for a failing DB round-trip before
 // falling back to in-memory — ensure the table exists here instead, once per process
 // lifetime, mirroring the pattern in ensureSyncColumns.ts.
-let _tableEnsured = false;
+let tableReady: Promise<void> | null = null;
 
-async function ensureRateLimitTable(): Promise<void> {
-  if (_tableEnsured) return;
-  _tableEnsured = true;
-  try {
-    await prisma.$executeRawUnsafe(`
+function ensureRateLimitTable(): Promise<void> {
+  if (!tableReady) {
+    tableReady = (async () => {
+      await prisma.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS rate_limits (
         "key"      VARCHAR(255) NOT NULL,
         "count"    INTEGER      NOT NULL DEFAULT 1,
         "reset_at" TIMESTAMPTZ  NOT NULL,
         PRIMARY KEY ("key")
-      );
-      CREATE INDEX IF NOT EXISTS rate_limits_reset_at_idx ON rate_limits ("reset_at");
-      ALTER TABLE rate_limits ENABLE ROW LEVEL SECURITY;
-    `);
-  } catch (err) {
-    // Table creation failed (e.g. transient DB issue) — retry on next call.
-    _tableEnsured = false;
-    throw err;
+      )
+      `);
+      await prisma.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS rate_limits_reset_at_idx ON rate_limits ("reset_at")');
+      await prisma.$executeRawUnsafe("ALTER TABLE rate_limits ENABLE ROW LEVEL SECURITY");
+    })().catch((err) => {
+      tableReady = null;
+      throw err;
+    });
   }
+  return tableReady;
 }
 
 async function dbRateLimit(
@@ -105,7 +115,7 @@ async function dbRateLimit(
   `;
 
   const row = rows[0];
-  if (!row) return { ok: true };
+  if (!row) throw new Error("Rate-limit query returned no row");
 
   if (row.count <= max) return { ok: true };
 
@@ -117,18 +127,26 @@ async function dbRateLimit(
 
 /**
  * Check and consume a rate limit token.
- * Uses the PostgreSQL backend when available, in-memory as fallback.
+ * Uses PostgreSQL; only non-production environments may fall back to memory.
  * @returns `{ ok: true }` if allowed, `{ ok: false, retryAfter }` if blocked.
  */
+let fallbackWarned = false;
+
 export async function rateLimit(
   key: string,
   max: number,
   windowMs: number,
 ): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
   try {
-    return await dbRateLimit(key, max, windowMs);
+    const result = await dbRateLimit(key, max, windowMs);
+    fallbackWarned = false;
+    return result;
   } catch {
-    // Prisma not available or table missing — fall back to in-memory
+    if (!fallbackWarned) {
+      console.warn("[rate-limit] Database backend unavailable; production requests are blocked until it recovers.");
+      fallbackWarned = true;
+    }
+    if (process.env.NODE_ENV === "production") return { ok: false, retryAfter: 60 };
     return inMemoryRateLimit(key, max, windowMs);
   }
 }

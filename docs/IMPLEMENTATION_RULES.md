@@ -111,11 +111,10 @@ src/
   lib/           Framework-agnostic logic. The heart of the app.
     server/      Server-only helpers (Prisma, guards, crypto secrets).
     motion/      Motion tokens + variants.
-    firebase/    FCM helpers.
   stores/        Zustand stores.
   types/         Shared TypeScript types (no runtime code).
   __tests__/     Jest specs. One spec per module or contract.
-  middleware.ts  Next.js middleware.
+  proxy.ts       Next.js API gate and page CSP nonces.
 ```
 
 **Rules**

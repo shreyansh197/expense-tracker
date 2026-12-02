@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSyncExternalStore } from "react";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId, subscribeAuth } from "@/lib/authClient";

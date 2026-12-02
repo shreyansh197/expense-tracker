@@ -10,8 +10,6 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { buildCategoryMap } from "@/lib/categories";
 import { DataTableView, type DataTableColumn } from "@/components/ui/DataTableView";
 
-const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export function CategorySeasons() {
   const { currentMonth, currentYear } = useUIStore();
   const { settings } = useSettings();
@@ -165,7 +163,7 @@ export function CategorySeasons() {
       <ChartWithTooltip
         W={W} H={H}
         PADDING_LEFT={PADDING_LEFT} PADDING_RIGHT={PADDING_RIGHT}
-        PADDING_TOP={PADDING_TOP} PADDING_BOTTOM={PADDING_BOTTOM}
+        PADDING_TOP={PADDING_TOP}
         chartW={chartW} chartH={chartH}
         yTicks={yTicks}
         xScale={xScale} yScale={yScale}
@@ -208,13 +206,13 @@ export function CategorySeasons() {
 
 /** Interactive SVG chart with hover tooltip */
 function ChartWithTooltip({
-  W, H, PADDING_LEFT, PADDING_RIGHT, PADDING_TOP, PADDING_BOTTOM,
+  W, H, PADDING_LEFT, PADDING_RIGHT, PADDING_TOP,
   chartW, chartH, yTicks, xScale, yScale, maxTotal,
   stackedData, stacks, topCats, catColors, catMap, formatCurrencyCompact,
 }: {
   W: number; H: number;
   PADDING_LEFT: number; PADDING_RIGHT: number;
-  PADDING_TOP: number; PADDING_BOTTOM: number;
+  PADDING_TOP: number;
   chartW: number; chartH: number;
   yTicks: number[];
   xScale: (i: number) => number;

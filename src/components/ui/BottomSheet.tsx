@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState, useEffect } from "react";
 import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { spring, duration } from "@/lib/motion/tokens";
+import { spring, duration, ease } from "@/lib/motion/tokens";
 
 const DISMISS_THRESHOLD = 100;
 
@@ -107,12 +107,12 @@ export function BottomSheet({ open, onClose, children, label, className, springP
     <AnimatePresence>
       {open && (
         <m.div
-          className="fixed inset-0 z-[200] flex items-end justify-center backdrop-blur-sm md:items-center"
+          className="fixed inset-0 z-[200] flex items-end justify-center md:items-center"
           onClick={handleBackdropClick}
           initial={{ backgroundColor: "rgba(0,0,0,0)" }}
           animate={{ backgroundColor: "rgba(0,0,0,0.4)" }}
           exit={{ backgroundColor: "rgba(0,0,0,0)" }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: duration.fast, ease: ease.out }}
         >
           <m.div
             ref={trapRef}
@@ -136,7 +136,7 @@ export function BottomSheet({ open, onClose, children, label, className, springP
               : { opacity: 1, y: 0, scale: 1, transition: springPreset ?? spring.default }}
             exit={shouldReduceMotion
               ? { opacity: 0, transition: { duration: 0.1 } }
-              : { opacity: 0, y: 20, scale: 0.97, transition: { duration: duration.exit, ease: "easeIn" } }}
+              : { opacity: 0, y: 20, scale: 0.97, transition: { duration: duration.exit, ease: ease.in } }}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

@@ -13,6 +13,8 @@
  */
 
 import type { NotificationPrefs, UserSettings } from "../types";
+import * as fs from "fs";
+import * as path from "path";
 
 // ── Helpers ──
 
@@ -56,7 +58,7 @@ describe("Sync pipeline — notificationPrefs round-trip", () => {
   });
 
   test("TC-SYNC-001-02: API response without notificationPrefs defaults to undefined", () => {
-    const apiResponse = { salary: 50000, currency: "INR" } as any;
+    const apiResponse: { salary: number; currency: string; notificationPrefs?: NotificationPrefs } = { salary: 50000, currency: "INR" };
     const prefs: NotificationPrefs | undefined = apiResponse.notificationPrefs ?? undefined;
     expect(prefs).toBeUndefined();
   });
@@ -99,7 +101,7 @@ describe("Sync pipeline — notificationPrefs round-trip", () => {
   });
 
   test("TC-SYNC-001-06: merging undefined remote prefs with local defaults", () => {
-    const remotePrefs: NotificationPrefs | undefined = undefined;
+    const remotePrefs = undefined as NotificationPrefs | undefined;
     const merged = { ...DEFAULT_PREFS, ...remotePrefs };
     expect(merged).toEqual(DEFAULT_PREFS);
   });
@@ -143,8 +145,6 @@ describe("Settings field completeness", () => {
 // =========================================================================
 
 describe("settingsSync source contracts", () => {
-  const fs = require("fs");
-  const path = require("path");
   let src: string;
 
   beforeAll(() => {
@@ -176,8 +176,6 @@ describe("settingsSync source contracts", () => {
 // =========================================================================
 
 describe("Sync commit route source contracts", () => {
-  const fs = require("fs");
-  const path = require("path");
   let src: string;
 
   beforeAll(() => {
@@ -208,8 +206,6 @@ describe("Sync commit route source contracts", () => {
 // =========================================================================
 
 describe("IDB settings schema contract", () => {
-  const fs = require("fs");
-  const path = require("path");
   let src: string;
 
   beforeAll(() => {
@@ -230,8 +226,6 @@ describe("IDB settings schema contract", () => {
 // =========================================================================
 
 describe("useSettings hook contract", () => {
-  const fs = require("fs");
-  const path = require("path");
   let src: string;
 
   beforeAll(() => {

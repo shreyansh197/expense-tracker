@@ -114,10 +114,10 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
         <X size={14} />
       </button>
       {toast.action && (
-        <div className="absolute bottom-0 left-0 right-0 h-[2px] opacity-40">
+        <div className="absolute bottom-0 left-0 right-0 h-[2px] overflow-hidden opacity-40">
           <div
-            className={cn("h-full rounded-full", progressColor)}
-            style={{ animation: `toast-countdown ${duration}ms linear forwards` }}
+            className={cn("toast-timer", progressColor)}
+            style={{ "--toast-ms": `${duration}ms` } as React.CSSProperties}
           />
         </div>
       )}

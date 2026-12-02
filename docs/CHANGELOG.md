@@ -23,6 +23,44 @@ Companion documents: [RELEASE_NOTES.md](RELEASE_NOTES.md) (user-facing highlight
 
 ## [Unreleased]
 
+### Fixed — Cross-device sync
+
+- **Rejected uploads are no longer silently dropped:** `pushMutations` deleted every mutation in a batch after any HTTP 200, even when the server answered `error` (or omitted a result) for individual items. It now removes only mutations acknowledged `applied`/`skipped` by idempotency key; the rest are retried with backoff and surface in the dead-letter banner.
+- **Signed-out devices no longer look signed in:** `POST /api/auth/refresh` returned `400` when the refresh cookie was missing; clients treat 400 as a transient network error, so an expired device kept the cached UI, held no access token, and silently skipped every push/pull. It now returns `401`, which prompts sign-in.
+- **Pull cursor could skip rows:** the cursor was the newest `updatedAt` across all tables while ledgers/payments were capped (200/500), permanently skipping capped rows. Pages are now computed per table (`src/lib/server/syncCursor.ts`), expenses are paginated (1000), `since`/`workspaceId` are validated (400, not 500), and the client stops if a cursor fails to advance.
+- **Offline queue no longer evicts changes:** at 500 queued mutations the oldest 10% were deleted (a CSV import of >500 rows lost data). Mutations are never evicted.
+- **Category merge now syncs:** merging categories rewrote expenses in IndexedDB only; other devices kept the old category. It now queues a mutation per expense (`src/lib/expenseOps.ts`).
+- Expense adds, edits, deletes, bulk deletes, and category reassignments persist local changes, queued mutations, and calculation-cache invalidation in one IndexedDB transaction. A queue failure rolls back the local change; edits cannot cross the active workspace boundary.
+- **`delete` mutations require an `id`:** a delete without one matched every row in the workspace. Rejected by the schema (400); the client purges such queued items.
+
+### Security
+
+- Service worker no longer caches `/api/*` (sync data, workspace key); old entries are purged on activation.
+- Push subscription endpoints are allow-listed to real push-service hosts (SSRF), also enforced at dispatch.
+- `/api/admin/push/health` accepts only `CRON_SECRET` (any registered user previously passed the workspace-admin check); secrets are compared in constant time and no longer accepted as `?secret=`.
+- Google sign-in requires a verified Google email and no longer links into an unverified password account.
+- Per-account limits on 2FA verification and 2FA disable. Challenges are persisted in the existing verification-token table and consumed once, in the session transaction. Recovery-code removal uses the current PostgreSQL array rather than a stale snapshot, preventing concurrently spent codes from being restored.
+- Google sign-in honors enabled 2FA and redirects to a code challenge without creating a new session or issuing access/refresh tokens first.
+- Login no longer reveals whether an email exists via response time; login/register no longer return internal error details; the sign-in screen no longer echoes URL-supplied text.
+- Password login also limits attempts by a hash of the normalized email, so rotating IPs cannot bypass the account cap; unknown and registered addresses follow the same limit.
+- PDF export HTML-escapes user text (stored XSS); CSV export neutralises spreadsheet formulas.
+- Commit endpoint rejects bodies over 1 MB. Production rate limiting fails closed when PostgreSQL is unavailable; the non-production memory fallback rejects new keys at capacity without evicting live limits. Concurrent callers wait for table initialization.
+- Upgraded Next.js and Sentry, using Sentry's dedicated configuration entry point. Replaced `xlsx` with the smaller, write-only `write-excel-file` package; generated workbook tests check numeric amounts and literal formula-like text. Production dependency audit reports zero findings.
+- Overrode Prisma configuration's pinned Effect dependency with a patched, same-major version to close the development-only TemplateLiteral ReDoS advisory without downgrading Prisma.
+- Production script CSP uses per-request nonces and `strict-dynamic`, without `unsafe-inline`, `unsafe-eval`, or a script CDN allow-list. OCR retains worker/connect permissions and `wasm-unsafe-eval`. Pages render dynamically to keep framework and install-listener nonces consistent. The API gate moved to the supported Next.js `src/proxy.ts` convention.
+
+### Fixed — Other
+
+- CSV import: RFC 4180 parser (empty fields misaligned columns), calendar-valid dates, negative/overflow amounts, server-side field limits; rows flagged as errors are no longer imported.
+- Malformed CSV quoting, duplicate/empty headers, and inconsistent column counts are reported instead of dropping values. Invalid supplied currencies and overlong remarks are flagged, not silently changed. Uploads are limited to 10 MB; interrupted imports retain only remaining rows for retry.
+- CSV dates use calendar-valid numeric or named-month date formats rather than permissive Date parsing; timestamps must be converted to date-only values before import. Missing amounts are shown as errors.
+- Color contracts follow the current theme-based auth screen and shared funding sheet. Category/goal swatches are centralized, and theme-preview tokens preserve the existing colors; canvas/standalone print colors are checked separately from CSS-rendered UI.
+- Type errors in test files that made `npm run build` fail; time-dependent and stale tests corrected.
+
+### Removed
+
+- Unused code: `useDragDismiss`, `useHoldReveal`, `useSwipeGesture`, `useViewTransition`, `Confetti`, `SuccessFlash`, `UpdateBanner`, `ObserverCharacter`, `withValidation`, `lib/server/index.ts`, `lib/firebase`, unused `NotificationSettings` toggle handler, and the deprecated `@simplewebauthn/types` dev dependency.
+
 ### Changed — Sync dead-letter recovery UI
 
 - **`SyncDeadLetterBanner` replaces the diagnostics panel's recovery UI:** Dead-lettered mutations (changes that failed to sync after `MAX_MUTATION_ATTEMPTS` retries, see [syncEngine.ts](../src/lib/syncEngine.ts)) were only recoverable from the `SyncDiagnosticsCard` accordion buried in Settings › Data & Automation. The accordion is removed and replaced with [src/components/sync/SyncDeadLetterBanner.tsx](../src/components/sync/SyncDeadLetterBanner.tsx), a small global "Sync needs attention" alert (mounted in `AppShell`, visible on every page) that appears only when the queue is non-empty and exposes the same Retry / Discard / Undo actions. Session-only observability counters (queue depth, pull/push counts, last error) were dropped along with the panel — the sync engine itself does not depend on them. Underlying dead-letter handling in `syncEngine.ts` is unchanged.

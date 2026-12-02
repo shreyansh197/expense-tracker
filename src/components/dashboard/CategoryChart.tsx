@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { m } from "framer-motion";
+import { spring } from "@/lib/motion/tokens";
 import { Table2, PieChart as PieChartIcon, BarChart3 } from "lucide-react";
 import { buildCategoryMap } from "@/lib/categories";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -21,6 +23,7 @@ interface CategoryChartProps {
 
 export function CategoryChart({ categoryTotals, onCategoryClick, categoryBudgets, expenses, headerLeft }: CategoryChartProps) {
   const [showTable, setShowTable] = useState(false);
+  const thumbId = useId();
   const { settings } = useSettings();
   const { formatCurrency } = useCurrency();
   const catMap = buildCategoryMap(settings.customCategories);
@@ -75,6 +78,7 @@ export function CategoryChart({ categoryTotals, onCategoryClick, categoryBudgets
             className="flex items-center gap-1"
             aria-pressed={!showTable}
           >
+            {!showTable && <m.span layoutId={thumbId} className="segmented-thumb" transition={spring.stiff} />}
             <PieChartIcon size={13} />
             Chart
           </button>
@@ -84,6 +88,7 @@ export function CategoryChart({ categoryTotals, onCategoryClick, categoryBudgets
             className="flex items-center gap-1"
             aria-pressed={showTable}
           >
+            {showTable && <m.span layoutId={thumbId} className="segmented-thumb" transition={spring.stiff} />}
             <Table2 size={13} />
             Table
           </button>
@@ -212,12 +217,12 @@ export function CategoryLegend({ categoryTotals, onCategoryClick, categoryBudget
               {budget ? (
                 <div className="ml-6 mt-1">
                   <div className="flex items-center gap-2">
-                    <div className="h-1.5 flex-1 rounded-full" style={{ background: 'var(--surface-secondary)' }}>
+                    <div className="meter-track h-1.5 flex-1" style={{ background: 'var(--surface-secondary)' }}>
                       <div
-                        className={`h-1.5 rounded-full transition-all duration-500 ${
+                        className={`meter-fill ${
                           isOverBudget ? "bg-err" : isNearBudget ? "bg-warn" : "bg-ok"
                         }`}
-                        style={{ width: `${Math.min(budgetPct, 100)}%` }}
+                        style={{ "--fill": Math.min(budgetPct, 100) / 100 } as React.CSSProperties}
                       />
                     </div>
                     <span className={`text-xs font-medium ${

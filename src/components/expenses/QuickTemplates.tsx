@@ -65,7 +65,6 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
     io.observe(sentinel);
     return () => io.disconnect();
     // re-run when sentinel mounts/unmounts (template count or form toggled)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templates.length, showCreate]);
   const onChipRowTouchStart = useCallback((e: React.TouchEvent) => {
     swipeStartX.current = e.touches[0].clientX;

@@ -11,7 +11,7 @@ import {
   DEFAULT_CATEGORIES_META,
 } from "@/lib/categories";
 import { useCurrency } from "@/hooks/useCurrency";
-import { db } from "@/lib/db";
+import { reassignExpenseCategory } from "@/lib/expenseOps";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import type { CategoryMeta, CategoryId } from "@/types";
 
@@ -97,20 +97,13 @@ export function CategoryManager() {
     const wid = getActiveWorkspaceId();
     if (!wid) { setMergingId(null); return; }
 
-    // Re-assign all IDB expenses from source → target
-    const expenses = await db.expenses
-      .where("workspaceId").equals(wid)
-      .filter((e) => e.category === sourceId && !e.deletedAt)
-      .toArray();
-
-    await Promise.all(
-      expenses.map((e) => db.expenses.update(e.id, { category: targetId, updatedAt: Date.now() }))
-    );
+    // Re-assign all expenses from source → target, queued so other devices get the change
+    const movedCount = await reassignExpenseCategory(wid, sourceId, targetId);
 
     // Remove the source category from settings
     deleteCategory(sourceId);
     setMergingId(null);
-    toast(`Merged ${expenses.length} expense${expenses.length !== 1 ? "s" : ""} into "${target.label}"`);
+    toast(`Merged ${movedCount} expense${movedCount !== 1 ? "s" : ""} into "${target.label}"`);
   };
 
   const LOCALE_PRESETS = [

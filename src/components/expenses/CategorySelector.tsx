@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
@@ -9,11 +9,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CategoryId } from "@/types";
-
-const QUICK_COLORS = [
-  "#6366F1", "#8B5CF6", "#EC4899", "#EF4444",
-  "#F59E0B", "#10B981", "#06B6D4", "#3B82F6",
-];
+import { QUICK_CATEGORY_COLORS as QUICK_COLORS } from "@/lib/categories";
 
 /** Map icon name strings from categories.ts to lucide components */
 const ICON_MAP: Record<string, LucideIcon> = {

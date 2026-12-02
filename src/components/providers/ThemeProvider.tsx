@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useCallback, useEffect, useState, type ReactNode } from "react";
+import { updateBrowserThemeColor } from "@/lib/browserThemeColor";
 
 type Theme = "light" | "dark" | "system";
 
@@ -35,6 +36,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const r = theme === "system" ? (mq.matches ? "dark" : "light") : theme;
       setResolved(r);
       document.documentElement.classList.toggle("dark", r === "dark");
+      updateBrowserThemeColor();
     };
     resolve();
     mq.addEventListener("change", resolve);

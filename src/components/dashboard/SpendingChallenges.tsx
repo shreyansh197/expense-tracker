@@ -22,7 +22,7 @@ export function SpendingChallenges() {
   const { toast } = useToast();
   const [showPicker, setShowPicker] = useState(false);
 
-  const activeChallenges = settings.activeChallenges ?? [];
+  const activeChallenges = useMemo(() => settings.activeChallenges ?? [], [settings.activeChallenges]);
 
   // Evaluate active challenges
   const evaluated = useMemo(

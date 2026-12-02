@@ -77,12 +77,6 @@ describe("z-index scale — value sanity", () => {
 // =========== Components use z-index tokens, not hardcoded values ===========
 
 describe("z-index scale — component usage", () => {
-  test("Confetti uses var(--z-confetti)", () => {
-    const src = readComponent("components/motion/Confetti.tsx");
-    expect(src).toContain("--z-confetti");
-    expect(src).not.toMatch(/zIndex:\s*9999/);
-  });
-
   test("SplashScreen uses var(--z-splash)", () => {
     const src = readComponent("components/app/SplashScreen.tsx");
     expect(src).toContain("--z-splash");

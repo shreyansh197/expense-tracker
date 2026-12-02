@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { contentSecurityPolicy } from "./lib/server/csp";
 
 // Routes that don't require authentication
 const PUBLIC_PATHS = new Set([
@@ -20,7 +21,7 @@ const PUBLIC_PATHS = new Set([
   "/api/migrate/sync-code", // POST – legacy migration
   "/api/push/vapid-key",    // GET — public VAPID key for push subscribe
   "/api/push/send",         // POST — cron-triggered, secured by CRON_SECRET
-  "/api/admin/push/health", // GET — cron/monitor OR admin session, secured in-route
+  "/api/admin/push/health", // GET — cron/monitor, secured in-route by CRON_SECRET
 ]);
 
 // Path prefixes that don't require auth
@@ -33,12 +34,19 @@ function isPublicApiRoute(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p) && pathname !== p);
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Only gate /api/* routes (let pages through — client-side auth handles UI)
   if (!pathname.startsWith("/api/")) {
-    return NextResponse.next();
+    const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+    const csp = contentSecurityPolicy(nonce);
+    const headers = new Headers(req.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("Content-Security-Policy", csp);
+    const response = NextResponse.next({ request: { headers } });
+    response.headers.set("Content-Security-Policy", csp);
+    return response;
   }
 
   // Public API routes pass through
@@ -61,5 +69,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*"],
+  matcher: ["/((?!_next/static|_next/image|icons/|favicon.ico|manifest.json|sw.js).*)"],
 };

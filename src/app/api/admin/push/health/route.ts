@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
 import { rateLimit } from "@/lib/server/rateLimit";
-import { requireAuth, requireWorkspaceAdmin, getClientIp } from "@/lib/server/guards";
+import { getClientIp } from "@/lib/server/guards";
+import { hasValidCronSecret } from "@/lib/server/secrets";
 
 /**
  * GET /api/admin/push/health
@@ -11,9 +12,9 @@ import { requireAuth, requireWorkspaceAdmin, getClientIp } from "@/lib/server/gu
  * so operators can spot an outage (dead-letter spike, no `sent` rows) before
  * users complain. See docs/ops/push.md for alert thresholds.
  *
- * Auth: either the shared `CRON_SECRET` (so an external monitor can poll it
- * the same way it triggers `/api/push/send`) or an authenticated session
- * belonging to an OWNER/ADMIN of their workspace. Rate-limited per caller.
+ * Auth: the shared `CRON_SECRET` only (header, constant-time compare). The data
+ * is platform-wide, and every user owns their own workspace, so a workspace
+ * OWNER/ADMIN check would let any registered user read it. Rate-limited.
  *
  * Privacy: the response never includes a raw push `endpoint` (which can
  * embed a push-service-specific token) or any user-identifying field —
@@ -21,24 +22,9 @@ import { requireAuth, requireWorkspaceAdmin, getClientIp } from "@/lib/server/gu
  * strings that already exclude PII/money (see pushDispatcher.ts).
  */
 export async function GET(req: NextRequest) {
-  // ── Auth: CRON_SECRET OR an authenticated workspace admin ──────────────
-  const bearer = req.headers.get("authorization")?.replace("Bearer ", "");
-  const suppliedSecret = bearer || req.headers.get("x-cron-secret") || req.nextUrl.searchParams.get("secret");
-  const cronSecret = process.env.CRON_SECRET;
-  const isCronAuthed = !!cronSecret && !!suppliedSecret && suppliedSecret === cronSecret;
-
-  let isAdminAuthed = false;
-  if (!isCronAuthed) {
-    const auth = await requireAuth(req);
-    if (auth) {
-      isAdminAuthed = await requireWorkspaceAdmin(auth.userId, auth.workspaceId);
-    }
-  }
-
-  if (!isCronAuthed && !isAdminAuthed) {
+  if (!hasValidCronSecret(req.headers)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
   // ── Rate limit ──────────────────────────────────────────────────────────
   // Keyed by caller IP since the CRON_SECRET path has no session identity.
   const limited = await rateLimit(`admin:push-health:${getClientIp(req)}`, 20, 60_000);

@@ -12,7 +12,7 @@ import { IconDashboard, IconAnalytics, IconSettings, IconBusiness } from "@/comp
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/uiStore";
 import { useSettings } from "@/hooks/useSettings";
-import { spring } from "@/lib/motion/tokens";
+import { spring, duration, ease } from "@/lib/motion/tokens";
 import { QuickAddSheet } from "@/components/layout/QuickAddSheet";
 import { useCalculationsContext } from "@/contexts/CalculationsContext";
 
@@ -107,26 +107,24 @@ export function BottomNav() {
           "fixed left-1/2 z-[150] flex h-[54px] w-[54px] -translate-x-1/2 items-center justify-center rounded-ui-full text-white transition-colors lg:hidden",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
           accentColor === "emerald"
-            ? "text-white shadow-lg"
-            : "bg-accent hover:bg-cta-hover focus-visible:ring-accent shadow-lg shadow-[var(--accent)]/20"
+            ? "text-white"
+            : "bg-accent hover:bg-cta-hover focus-visible:ring-accent"
         )}
         style={{
           bottom: `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px) + 12px)`,
-          ...(accentColor === "emerald"
-            ? { background: 'var(--biz-accent)', boxShadow: '0 10px 15px -3px var(--focus-ring-biz), inset 0 0 12px rgba(52,211,153,0.25)' }
-            : { background: 'var(--accent)', boxShadow: '0 8px 20px -4px var(--focus-ring), inset 0 0 12px var(--focus-ring)' }),
+          background: accentColor === "emerald" ? 'var(--biz-accent)' : 'var(--accent)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.20), 0 4px 10px -2px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.18)',
         }}
         initial={false}
-        whileHover={{ scale: 1.06, transition: { duration: 0.15 } }}
-        whileTap={{ scale: 0.88 }}
+        whileTap={{ scale: 0.94, transition: { duration: duration.instant, ease: ease.press } }}
+        transition={{ duration: duration.normal, ease: ease.settle }}
       >
         <AnimatePresence mode="wait" initial={false}>
           <m.span
             key={fabConfig.key}
-            initial={{ scale: 0.6, opacity: 0, rotate: -90 }}
-            animate={{ scale: 1, opacity: 1, rotate: 0 }}
-            exit={{ scale: 0.6, opacity: 0, rotate: 90 }}
-            transition={{ duration: 0.2 }}
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1, transition: { duration: duration.fast, ease: ease.settle } }}
+            exit={{ scale: 0.8, opacity: 0, transition: { duration: duration.instant, ease: ease.in } }}
             className="flex items-center justify-center"
           >
             <FabIcon size={24} strokeWidth={2.5} />
@@ -144,8 +142,6 @@ export function BottomNav() {
         style={{
           paddingBottom: "env(safe-area-inset-bottom)",
           background: 'color-mix(in srgb, var(--surface) 97%, transparent)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
           borderColor: 'var(--border)',
         }}
       >
@@ -193,7 +189,6 @@ export function BottomNav() {
                 <Icon
                   size={20}
                   strokeWidth={isActive ? 2.2 : 1.5}
-                  className="transition-all"
                 />
                 {isActive && (
                   <span className="text-[10px] font-medium leading-tight">

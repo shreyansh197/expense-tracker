@@ -39,9 +39,10 @@ Delivery is driven by a scheduler that hits `/api/push/send` **every minute**.
   `https://<production-host>/api/push/send` with method `POST`, schedule
   `* * * * *` (every minute), and the header
   `Authorization: Bearer <CRON_SECRET>`. Set `CRON_SECRET` in the Vercel
-  Production environment to the same secret. Alternative accepted carriers:
-  - `X-Cron-Secret: <CRON_SECRET>`, or
-  - `?secret=<CRON_SECRET>` query parameter.
+  Production environment to the same secret. Alternative accepted carrier:
+  - `X-Cron-Secret: <CRON_SECRET>`.
+
+  The secret is **not** accepted as a `?secret=` query parameter.
 
   Optional replay hardening: send `X-Cron-Timestamp` (Unix seconds; rejected if
   older than 5 minutes) and, when `CRON_SECRET_HMAC` is set, an
@@ -52,7 +53,7 @@ Delivery is driven by a scheduler that hits `/api/push/send` **every minute**.
   own secret only when testing push delivery there; do not point the production
   job at a preview URL.
 
-The route is whitelisted in [`src/middleware.ts`](../../src/middleware.ts) so the
+The route is whitelisted in [`src/proxy.ts`](../../src/proxy.ts) so the
 secret-bearing request bypasses the `Authorization: Bearer <JWT>` gate that
 protects other API routes.
 
@@ -115,14 +116,13 @@ Suggested alert thresholds:
 `GET /api/admin/push/health` gives operators a machine-readable snapshot of
 the last 24 hours without needing direct database access.
 
-**Auth** — either of:
+**Auth** — the shared `CRON_SECRET` only, sent as `Authorization: Bearer <CRON_SECRET>`
+or `X-Cron-Secret: <CRON_SECRET>` (compared in constant time). A logged-in
+workspace OWNER/ADMIN session is **not** accepted: every registered user owns
+a workspace and this data is platform-wide. The secret is not accepted as a
+`?secret=` query parameter (URLs end up in access logs).
 
-- The shared `CRON_SECRET`, via `Authorization: ****** `X-Cron-Secret`header, or`?secret=`query param (same carriers as`/api/push/send`) — lets
-  an external uptime monitor poll it.
-- A logged-in session (`Authorization: ****** whose user is an
-`OWNER`/`ADMIN` of their workspace.
-
-Both paths are rate-limited (20 requests/minute per caller IP).
+The endpoint is rate-limited (20 requests/minute per caller IP).
 
 **Response:**
 

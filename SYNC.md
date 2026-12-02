@@ -43,13 +43,13 @@ ExpenStream uses an **offline-first, optimistic sync** architecture. All writes 
 ### Mutation Enqueueing
 
 1. User creates/edits/deletes an expense
-2. Write to IDB immediately (optimistic)
-3. Call `enqueueMutation()` → inserts into `mutations` table with:
+2. For expense actions and category reassignments, open an IndexedDB transaction covering expenses, mutations, and calculation caches.
+3. Write the local change and call `enqueueMutation()` in that transaction; asynchronous encryption is awaited with `Dexie.waitFor()` so the transaction stays alive. A queue failure rolls back the local change. The mutation contains:
    - `idempotencyKey`: `${Date.now()}-${counter}-${Math.random()}`
    - `table`: "expenses" | "workspace_settings" | "business_ledgers" | "business_payments"
    - `operation`: "upsert" | "delete"
    - `data`: full row data
-4. Call `trySyncPush()` → non-blocking, switches to fast polling
+4. After the transaction commits, call `trySyncPush()` → non-blocking, switches to fast polling
 
 ### Push Execution (`pushMutations()`)
 
@@ -59,7 +59,7 @@ ExpenStream uses an **offline-first, optimistic sync** architecture. All writes 
 3. Filter: only mutations with valid UUID ids (skip temp- IDs)
 4. Batch: 100 mutations per POST request
 5. POST /api/sync/commit with batch
-6. On 200: delete processed mutations from IDB queue
+6. On 200: delete only mutations explicitly acknowledged as applied or skipped by idempotency key; retry rejected or missing acknowledgements with backoff and eventually surface them in the dead-letter banner
 7. On 400: log error, keep mutations (may be transient)
 8. On 401: authFetch already retried; give up for this cycle
 9. On 403: notify access denied listeners, stop
@@ -79,12 +79,17 @@ Each mutation has a unique `idempotencyKey`. The server checks for duplicates an
 
 ```
 1. Guard: _pullInFlight Map deduplicates concurrent pulls per workspace
-2. First pull after page load: ALWAYS full sync (ignore stored cursor)
+2. First pull for a workspace (no stored cursor): full sync
 3. Subsequent pulls: use stored cursor from `syncMeta` table
 4. GET /api/sync/changes?workspaceId=<wid>&since=<cursor>
+   - invalid `workspaceId` / `since` → 400 (not 500)
 5. Server returns: { cursor, changes, hasMore }
+   - each table is capped per page (expenses 1000, ledgers 200, payments 500)
+   - the cursor never advances past the last row of a capped table
+     (`src/lib/server/syncCursor.ts`), so rows beyond a cap are never skipped
 6. Timeout: 15s per request
 7. On 403: notify access denied, return false
+8. If hasMore, pull again — but only while the cursor actually advances
 ```
 
 ### Merge Logic

@@ -101,7 +101,7 @@ function DesktopAuthPage({ children }: { children: React.ReactNode }) {
       />
       <div className="relative z-10 flex min-h-full items-center justify-end pr-[6%] py-10 overflow-y-auto">
         <div className="w-full max-w-sm" style={{ animation: "sp-form-in 0.45s ease both" }}>
-          <div className="card-glass rounded-2xl p-8 shadow-2xl">
+          <div className="card-glass rounded-2xl p-8">
             {children}
           </div>
           <p className="mt-4 text-center text-xs font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>
@@ -219,7 +219,7 @@ function MobileAuthPage({ children }: { children: React.ReactNode }) {
       <div style={{ position: "relative", zIndex: 1, flex: 1, display: "flex", flexDirection: "column", overflowY: "auto" }}>
         <div style={{ flex: 1, minHeight: 8 }} />
         <div
-          className="card-terrain rounded-t-3xl px-6 pt-7 pb-8 shadow-2xl"
+          className="card-terrain rounded-t-3xl px-6 pt-7 pb-8 shadow-lg"
           style={{
             paddingBottom: "calc(32px + env(safe-area-inset-bottom, 0px))",
             animation: "sp-card-in 0.45s ease both",
@@ -277,7 +277,6 @@ export function AuthModal({
   // Surface OAuth error from URL params (e.g. /?error=oauth_state_mismatch)
   useEffect(() => {
     const oauthError = searchParams.get("error");
-    const detail = searchParams.get("detail");
     if (!oauthError) return;
     const messages: Record<string, string> = {
       google_not_configured: "Google sign-in is not configured. Please contact support.",
@@ -286,12 +285,13 @@ export function AuthModal({
       oauth_no_code: "Google did not return an authorization code. Please try again.",
       oauth_token_exchange: "Could not complete Google sign-in. Please try again.",
       oauth_user_info: "Could not retrieve your Google profile. Please try again.",
-      oauth_internal: detail
-        ? `Sign-in error: ${detail}. Please try again or contact support.`
-        : "An internal error occurred during sign-in. Please try again.",
+      oauth_email_unverified: "Your Google email address is not verified, so it can't be used to sign in.",
+      oauth_account_exists: "An account with this email already exists. Please sign in with your password instead.",
+      oauth_internal: "An internal error occurred during sign-in. Please try again or contact support.",
       oauth_exchange: "Could not finalize sign-in. Please try again.",
     };
-    setError(messages[oauthError] ?? `Sign-in error (${oauthError}). Please try again.`);
+    // The URL is attacker-controllable, so only fixed messages are ever shown.
+    setError(messages[oauthError] ?? "Sign-in failed. Please try again.");
     // Clean the error from the URL without triggering a navigation
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);

@@ -228,6 +228,12 @@ select {
   --auth-orb-2: #F5E6DF;
   --auth-badge-bg: #E4F0EB;
   --auth-badge-ring: #7BAF9E;
+  --theme-preview-night-start: #1e1b4b;
+  --theme-preview-night-end: #312e81;
+  --theme-preview-day-start: #fef3c7;
+  --theme-preview-day-end: #fde68a;
+  --theme-preview-moon: #e2e8f0;
+  --theme-preview-sun: #f59e0b;
   /* ── Living Terrain 2026 — Personal (warm organic) ── */
   --es-obsidian: #1A1B2E;
   --es-charcoal: #2D2E40;
@@ -529,6 +535,24 @@ body {
     radial-gradient(ellipse at 80% 90%, rgba(245, 158, 11, 0.03), transparent 45%);
 }
 
+.app-shell {
+  background: var(--background);
+}
+
+.app-shell-content {
+  background: linear-gradient(180deg, var(--surface-secondary), transparent 200px);
+}
+
+@media (max-width: 1023px) {
+  .app-shell {
+    background: var(--page-bg);
+  }
+
+  .app-shell-content {
+    background: linear-gradient(180deg, var(--page-bg), var(--surface-secondary) 80px, transparent 200px);
+  }
+}
+
 @media (display-mode: standalone) {
   body {
     padding-top: env(safe-area-inset-top, 0px);
@@ -695,21 +719,27 @@ button, a {
   box-shadow: var(--card-shadow);
   transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
 }
-/* Interactive cards: clickable/navigable — adds lift on hover */
+/* Interactive cards: clickable/navigable. Hover shifts border + shadow (no float);
+   press seats the card 1px, like a physical key. */
 .card-interactive {
   background: var(--surface);
   border: 1px solid var(--border-card);
   border-radius: 1rem;
   box-shadow: var(--card-shadow);
   cursor: pointer;
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out), transform 0.25s var(--ease-out);
+  transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), transform 200ms var(--ease-settle);
 }
 @media (hover: hover) {
   .card-interactive:hover {
     box-shadow: var(--card-shadow-hover);
     border-color: color-mix(in srgb, var(--primary) 15%, var(--border-card));
-    transform: translateY(-1px);
   }
+}
+.card-interactive:active {
+  transform: translateY(1px);
+  box-shadow: var(--card-shadow);
+  transition-duration: var(--duration-normal), var(--duration-normal), var(--duration-instant);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-press);
 }
 .card-sm {
   background: var(--surface);
@@ -739,21 +769,19 @@ button, a {
   pointer-events: none;
   background: radial-gradient(ellipse at top right, var(--hero-glow) 0%, transparent 60%);
 }
-/* Glassmorphic card — frosted glass effect for premium surfaces */
+/* Elevated card for premium surfaces (auth). Flat surface + border + one shadow step —
+   no backdrop blur, no saturation boost. */
 .card-glass {
   position: relative;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 80%, transparent);
-  backdrop-filter: blur(16px) saturate(1.8);
-  -webkit-backdrop-filter: blur(16px) saturate(1.8);
-  border: 1px solid color-mix(in srgb, var(--border-card) 60%, transparent);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border: 1px solid var(--border-card);
   border-radius: 1.25rem;
   box-shadow: var(--shadow-md);
   transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out);
 }
 .dark .card-glass {
-  background: color-mix(in srgb, var(--surface) 65%, transparent);
-  border-color: color-mix(in srgb, var(--border-card) 40%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
 }
 /* Gradient card — for premium dashboard sections */
 .card-gradient {
@@ -775,27 +803,20 @@ button, a {
 
 /* ── Terrain Material Cards ──────────────────────────────── */
 
-/* Terrain card — frosted glass with grain texture, organic radius */
+/* Terrain card — matte surface with grain texture, organic radius.
+   (No backdrop-filter: ~25 of these render per session and a blur layer each
+   buys nothing over a flat page background.) */
 .card-terrain {
   position: relative;
   overflow: hidden;
   contain: paint;
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--border-card) 50%, transparent);
   border-radius: 1.5rem;
   box-shadow:
     inset 0 1px 0 0 color-mix(in srgb, white 6%, transparent),
     var(--shadow-md);
   transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out);
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-terrain {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--surface);
-  }
 }
 .card-terrain::after {
   content: "";
@@ -807,7 +828,7 @@ button, a {
   mix-blend-mode: overlay;
 }
 .dark .card-terrain {
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   border-color: color-mix(in srgb, var(--border-card) 35%, transparent);
 }
 
@@ -821,14 +842,13 @@ button, a {
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--text-primary) 4%, transparent),
     0 4px 12px color-mix(in srgb, var(--text-primary) 6%, transparent);
-  transition: box-shadow var(--duration-normal) var(--ease-out), transform var(--duration-normal) var(--ease-out);
+  transition: box-shadow var(--duration-normal) var(--ease-out);
 }
 @media (hover: hover) {
   .card-stone:hover {
     box-shadow:
       0 2px 4px color-mix(in srgb, var(--text-primary) 6%, transparent),
       0 8px 20px color-mix(in srgb, var(--text-primary) 8%, transparent);
-    transform: translateY(-1px);
   }
 }
 .dark .card-stone {
@@ -1020,6 +1040,7 @@ button, a {
 
 /* ── Segmented control (chart mode toggle) ─────────────────── */
 .segmented-control {
+  position: relative;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -1027,12 +1048,14 @@ button, a {
   border-radius: var(--radius-md);
 }
 .segmented-control button {
+  position: relative;
+  isolation: isolate;
   padding: 5px 10px;
   font-size: 0.75rem;
   font-weight: 500;
   border-radius: var(--radius-sm);
   color: var(--text-tertiary);
-  transition: all 0.15s var(--ease-out);
+  transition: color var(--duration-fast) var(--ease-out);
   white-space: nowrap;
 }
 @media (min-width: 640px) {
@@ -1041,13 +1064,19 @@ button, a {
   }
 }
 .segmented-control button[data-active="true"] {
-  background: var(--surface);
   color: var(--text-primary);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 .segmented-control button:not([data-active="true"]):hover {
   color: var(--text-secondary);
+}
+/* Sliding thumb (layoutId in TSX) — travels between segments instead of popping. */
+.segmented-thumb {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 /* ── Form utility classes ──────────────────────────────────── */
@@ -1062,12 +1091,11 @@ button, a {
   font-size: 1rem !important; /* 16px prevents iOS Safari auto-zoom on focus */
   color: var(--text-primary);
   outline: none;
-  transition: border-color 0.2s var(--ease-out), box-shadow 0.25s var(--ease-out), transform 0.2s var(--ease-out);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
 }
 .form-input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
-  transform: scale(1.003);
 }
 .form-input::placeholder {
   color: var(--text-muted);
@@ -1120,11 +1148,16 @@ button, a {
   border: none;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: color 0.15s, background-color 0.15s;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), transform 200ms var(--ease-settle);
 }
 .btn-ghost:hover {
   color: var(--text-primary);
   background: var(--surface-secondary);
+}
+.btn-ghost:active:not(:disabled) {
+  transform: translateY(1px);
+  transition-duration: var(--duration-fast), var(--duration-fast), var(--duration-instant);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-press);
 }
 
 .btn-primary {
@@ -1142,17 +1175,24 @@ button, a {
   border-radius: var(--radius-md);
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  transition: background-color 0.15s, transform 0.15s var(--ease-out), box-shadow 0.2s var(--ease-out), filter 0.15s;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform 200ms var(--ease-settle),
+    box-shadow 200ms var(--ease-settle);
 }
 @media (hover: hover) {
-  .btn-primary:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px var(--accent-soft);
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 90%, black);
   }
 }
-.btn-primary:active {
-  transform: scale(0.97) translateY(0);
+/* Press: the key goes down at once (80ms), then returns on the long settle curve above. */
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-instant) var(--ease-press),
+    box-shadow var(--duration-instant) var(--ease-press);
 }
 .btn-primary:disabled {
   opacity: 0.5;
@@ -1171,12 +1211,17 @@ button, a {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), transform 200ms var(--ease-settle);
 }
 .btn-secondary:hover {
   color: var(--text-primary);
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  transition-duration: var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-instant);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-press);
 }
 
 .btn-danger {
@@ -1191,13 +1236,15 @@ button, a {
   border: none;
   border-radius: 0.75rem;
   cursor: pointer;
-  transition: background-color 0.15s, transform 0.1s;
+  transition: background-color var(--duration-fast) var(--ease-out), transform 200ms var(--ease-settle);
 }
 .btn-danger:hover {
   filter: brightness(1.1);
 }
-.btn-danger:active {
-  transform: scale(0.97);
+.btn-danger:active:not(:disabled) {
+  transform: translateY(1px);
+  transition-duration: var(--duration-fast), var(--duration-instant);
+  transition-timing-function: var(--ease-out), var(--ease-press);
 }
 .btn-danger:disabled {
   opacity: 0.5;
@@ -1254,15 +1301,15 @@ button, a {
   animation: btn-spin 0.8s linear infinite;
 }
 .icon-bounce {
-  animation: icon-bounce 0.4s var(--ease-out);
+  animation: icon-bounce 0.3s var(--ease-settle);
 }
 @keyframes icon-bounce {
   0% { transform: scale(1); }
-  40% { transform: scale(1.25); }
+  35% { transform: scale(1.12); }
   100% { transform: scale(1); }
 }
 .icon-shake {
-  animation: icon-shake 0.4s ease-in-out;
+  animation: icon-shake 0.3s var(--ease-settle);
 }
 @keyframes icon-shake {
   0%, 100% { transform: translateX(0); }
@@ -1340,6 +1387,8 @@ input[type="password"]::-ms-clear {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-settle: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
   --duration-instant: 80ms;
   --duration-fast: 150ms;
   --duration-normal: 250ms;
@@ -1357,22 +1406,35 @@ input[type="password"]::-ms-clear {
   animation: fadeIn 0.25s var(--ease-out) both;
 }
 
-/* Dashboard section stagger entrance */
+/* Dashboard section entrance — opacity + 6px settle. Stagger is capped at 90ms
+   so the fourth section and everything below it never waits on decoration. */
 @keyframes dash-enter {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 .dash-section {
-  animation: dash-enter 0.35s var(--ease-out) both;
+  animation: dash-enter 0.28s var(--ease-settle) both;
 }
-.dash-section:nth-child(2) { animation-delay: 0.04s; }
-.dash-section:nth-child(3) { animation-delay: 0.08s; }
-.dash-section:nth-child(4) { animation-delay: 0.12s; }
-.dash-section:nth-child(5) { animation-delay: 0.16s; }
-.dash-section:nth-child(6) { animation-delay: 0.20s; }
-.dash-section:nth-child(7) { animation-delay: 0.24s; }
-.dash-section:nth-child(8) { animation-delay: 0.28s; }
-.dash-section:nth-child(9) { animation-delay: 0.32s; }
+.dash-section:nth-child(2) { animation-delay: 0.03s; }
+.dash-section:nth-child(3) { animation-delay: 0.06s; }
+.dash-section:nth-child(n+4) { animation-delay: 0.09s; }
+
+/* Meter fill — progress bars animate transform, never width.
+   Usage: <div class="meter-track"><div class="meter-fill" style="--fill: 0.64" /></div> */
+.meter-track {
+  overflow: hidden;
+  border-radius: 9999px;
+}
+.meter-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--fill, 0));
+  transition: transform var(--duration-slow) var(--ease-settle);
+}
+@starting-style {
+  .meter-fill { transform: scaleX(0); }
+}
 
 /* ── Premium motion & depth utilities ─────────────────────── */
 
@@ -1408,7 +1470,7 @@ input[type="password"]::-ms-clear {
   top: var(--ripple-y, 50%);
   background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
   border-radius: 50%;
-  animation: btn-ripple 0.5s ease-out;
+  animation: btn-ripple 0.5s var(--ease-settle);
   pointer-events: none;
 }
 
@@ -1424,23 +1486,24 @@ input[type="password"]::-ms-clear {
   to   { stroke-dashoffset: var(--target-offset, 62.8); }
 }
 
-/* Utility: hover lift for cards (desktop only) */
+/* Utility: hover response for cards (desktop only) — shadow step, no float */
 @media (hover: hover) {
   .hover-lift {
-    transition: transform 0.25s var(--ease-out), box-shadow 0.25s ease;
+    transition: box-shadow var(--duration-normal) var(--ease-out);
   }
   .hover-lift:hover {
-    transform: translateY(-2px);
     box-shadow: var(--card-shadow-hover);
   }
 }
 
-/* Utility: press feedback */
+/* Utility: press feedback — down at once, back on the settle curve */
 .press-scale {
-  transition: transform 0.15s ease;
+  transition: transform 200ms var(--ease-settle);
 }
 .press-scale:active {
   transform: scale(0.97);
+  transition-duration: var(--duration-instant);
+  transition-timing-function: var(--ease-press);
 }
 
 /* Utility: ambient float */
@@ -1448,23 +1511,29 @@ input[type="password"]::-ms-clear {
   animation: float-gentle 6s ease-in-out;
 }
 
-/* Toast countdown progress bar */
+/* Toast countdown — scaleX, not width. Linear is deliberate: it is a clock, not a gesture. */
 @keyframes toast-countdown {
-  from { width: 100%; }
-  to   { width: 0%; }
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+.toast-timer {
+  height: 100%;
+  transform-origin: left center;
+  animation: toast-countdown var(--toast-ms, 5000ms) linear forwards;
 }
 
 /* ── Splash Screen Animations ──────────────────────────────── */
 
-/* View Transition API — crossfade for month switches */
+/* View Transition API — month switch. Old content leaves fast on the accelerating curve;
+   new content settles in after a 40ms hold. Opacity only: no scale on live data. */
 ::view-transition-old(month-content) {
-  animation: 180ms ease-out both vt-fade-out;
+  animation: 120ms var(--ease-in) both vt-fade-out;
 }
 ::view-transition-new(month-content) {
-  animation: 180ms ease-in 60ms both vt-fade-in;
+  animation: 220ms var(--ease-settle) 40ms both vt-fade-in;
 }
-@keyframes vt-fade-out { to { opacity: 0; transform: scale(0.98); } }
-@keyframes vt-fade-in  { from { opacity: 0; transform: scale(0.98); } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in  { from { opacity: 0; } }
 
 /* Swipe-to-delete hint — one-time nudge on first expense */
 @keyframes swipe-hint {
@@ -1513,15 +1582,23 @@ input[type="password"]::-ms-clear {
   .icon-bounce,
   .icon-shake,
   .animate-float { animation: none !important; }
-  .hover-lift:hover { transform: none; }
+  .hover-lift:hover { box-shadow: var(--card-shadow); }
   .press-scale:active { transform: none; }
+  .card-interactive:active,
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-ghost:active,
+  .btn-danger:active { transform: none; }
   * { transition-duration: 0.01ms !important; }
+  /* Month-switch view transition: swap instantly (pseudo-elements are not matched by `*`). */
+  ::view-transition-old(month-content),
+  ::view-transition-new(month-content) { animation: none !important; }
 }
 
 /* Touch device optimizations */
 @media (pointer: coarse) {
   /* Disable hover effects that cause stickiness on touch */
-  .hover-lift:hover { transform: none; box-shadow: var(--card-shadow); }
+  .hover-lift:hover { box-shadow: var(--card-shadow); }
 }
 
 /* iPhone Dynamic Island safe area */
@@ -1564,19 +1641,21 @@ input[type="password"]::-ms-clear {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* The toast timer is information (time left to Undo), not decoration — keep it running. */
+  .toast-timer { animation-duration: var(--toast-ms, 5000ms) !important; }
 }
 
 /* ── ExpenStream Auth Animations ────────────────────────── */
 
 /* Stagger entrance for auth option cards */
 @keyframes sp-card-in {
-  from { opacity: 0; transform: translateY(20px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0)    scale(1); }
+  from { opacity: 0; transform: translateY(12px); animation-timing-function: var(--ease-settle); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* Form slide-in from slight right */
 @keyframes sp-form-in {
-  from { opacity: 0; transform: translateX(16px); }
+  from { opacity: 0; transform: translateX(12px); animation-timing-function: var(--ease-settle); }
   to   { opacity: 1; transform: translateX(0); }
 }
 

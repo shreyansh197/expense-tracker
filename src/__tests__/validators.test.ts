@@ -323,22 +323,6 @@ describe("syncChangesSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  test("accepts valid tables filter", () => {
-    const result = syncChangesSchema.safeParse({
-      workspaceId: validUuid,
-      tables: ["expenses", "workspace_settings"],
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test("rejects invalid table name", () => {
-    const result = syncChangesSchema.safeParse({
-      workspaceId: validUuid,
-      tables: ["invalid_table"],
-    });
-    expect(result.success).toBe(false);
-  });
-
   test("rejects non-UUID workspaceId", () => {
     expect(syncChangesSchema.safeParse({ workspaceId: "bad-id" }).success).toBe(false);
   });
@@ -419,12 +403,22 @@ describe("syncCommitSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  test("accepts delete operation", () => {
+  test("accepts delete operation with a target id", () => {
     const result = syncCommitSchema.safeParse({
       workspaceId: validUuid,
-      mutations: [{ ...validMutation, operation: "delete" }],
+      mutations: [{ ...validMutation, operation: "delete", id: validUuid }],
     });
     expect(result.success).toBe(true);
+  });
+
+  test("rejects a delete with no id (would match every row in the workspace)", () => {
+    for (const table of ["expenses", "business_ledgers", "business_payments"] as const) {
+      const result = syncCommitSchema.safeParse({
+        workspaceId: validUuid,
+        mutations: [{ ...validMutation, table, operation: "delete" }],
+      });
+      expect(result.success).toBe(false);
+    }
   });
 
   test("accepts all valid table types", () => {

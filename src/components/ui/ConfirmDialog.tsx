@@ -5,6 +5,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { spring, duration, ease, scale } from "@/lib/motion/tokens";
 
 interface ConfirmOptions {
   title: string;
@@ -142,16 +143,15 @@ function ConfirmDialogInner({
           initial={{ backgroundColor: 'rgba(0,0,0,0)' }}
           animate={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
           exit={{ backgroundColor: 'rgba(0,0,0,0)' }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: duration.fast, ease: ease.out }}
         >
           <m.div ref={trapRef} className={cn(
-            "w-full max-w-sm rounded-xl border p-5 shadow-xl",
+            "w-full max-w-sm rounded-xl border p-5 shadow-lg",
             variantColors[pending.options.variant || "default"].border
           )} style={{ background: 'var(--surface)' }}
-            initial={{ opacity: 0, scale: 0.92, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ type: "spring", stiffness: 400, damping: 28 }}
+            initial={{ opacity: 0, scale: scale.modalEnter, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.default }}
+            exit={{ opacity: 0, scale: scale.modalEnter, y: 4, transition: { duration: duration.exit, ease: ease.in } }}
           >
             <div className="flex items-start gap-3">
               <AlertTriangle

@@ -10,6 +10,9 @@ import type { Prisma } from "@prisma/client";
 
 type Json = Prisma.InputJsonValue;
 
+/** 100 mutations plus a full settings payload fit comfortably in 1 MB. */
+const MAX_COMMIT_BODY_BYTES = 1_000_000;
+
 /** Map a sync mutation table to its audit-log entity type. */
 const CONFLICT_ENTITY_TYPE: Record<string, string> = {
   expenses: "expense",
@@ -65,9 +68,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Reject oversized bodies before buffering/parsing them.
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_COMMIT_BODY_BYTES) return jsonError("Request too large", 413);
+  let raw: string;
+  try {
+    raw = await req.text();
+  } catch {
+    return jsonError("Invalid body", 400);
+  }
+  if (raw.length > MAX_COMMIT_BODY_BYTES) return jsonError("Request too large", 413);
+
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(raw);
   } catch {
     return jsonError("Invalid JSON", 400);
   }

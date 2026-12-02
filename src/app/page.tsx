@@ -13,8 +13,7 @@ import { StickyReveal } from "@/components/motion/StickyReveal";
 import { MonthSummaryHero } from "@/components/dashboard/MonthSummaryHero";
 import { SkeletonKpiCards, SkeletonChart } from "@/components/ui/Skeleton";
 import { InstallBanner } from "@/components/pwa/InstallBanner";
-import { ClearingScene } from "@/components/ui/illustrations/terrain/ClearingScene";
-import { PlusCircle, ChevronDown, Flame, TrendingUp, AlertTriangle, Leaf, Sunrise } from "lucide-react";
+import { ChevronDown, Flame, TrendingUp, AlertTriangle, Leaf, Sunrise } from "lucide-react";
 
 // Skeleton used while "More Insights" dynamic components hydrate
 function InsightSkeleton() {

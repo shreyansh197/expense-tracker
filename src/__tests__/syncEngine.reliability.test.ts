@@ -244,11 +244,12 @@ describe("workspace isolation across re-auth", () => {
   });
 
   test("push for workspace A never sends mutations belonging to workspace B", async () => {
-    await enqueueMutation(makeMutation(), WORKSPACE_A);
+    const mutation = makeMutation();
+    await enqueueMutation(mutation, WORKSPACE_A);
     await enqueueMutation(makeMutation(), WORKSPACE_B);
 
     mockAuthFetch.mockResolvedValue(
-      jsonResponse({ results: [{ status: "applied" }] }),
+      jsonResponse({ results: [{ idempotencyKey: mutation.idempotencyKey, status: "applied" }] }),
     );
 
     await pushMutations(WORKSPACE_A);

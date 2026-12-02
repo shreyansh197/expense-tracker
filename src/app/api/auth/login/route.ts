@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
-import { verifyPassword } from "@/lib/server/password";
+import { spendPasswordCheckTime, verifyPassword } from "@/lib/server/password";
 import { getClientIp } from "@/lib/server/guards";
 import {
   signAccessToken,
@@ -43,6 +43,14 @@ export async function POST(req: NextRequest) {
 
   const { email, password } = parsed.data;
 
+  const accountLimit = await rateLimit(`login-account:${hashToken(email.toLowerCase())}`, 10, 15 * 60_000);
+  if (!accountLimit.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(accountLimit.retryAfter) } },
+    );
+  }
+
   try {
   // Find user
   const user = await prisma.user.findUnique({
@@ -59,6 +67,8 @@ export async function POST(req: NextRequest) {
   });
 
   if (!user || user.deletedAt || !user.passwordHash) {
+    // Same cost as a real check, so timing doesn't reveal whether the email exists.
+    await spendPasswordCheckTime(password);
     return NextResponse.json(
       { error: "Invalid email or password" },
       { status: 401 },
@@ -195,23 +205,17 @@ export async function POST(req: NextRequest) {
   setRefreshTokenCookie(res, result.refreshTokenRaw);
   return res;
   } catch (err) {
+    // Detail stays in the server log; callers only see a generic message.
     console.error("[login]", err);
     const message = err instanceof Error ? err.message : String(err);
-    const errName = err instanceof Error ? err.constructor.name : "Unknown";
     if (message.includes("connect") || message.includes("ECONNREFUSED")) {
       return NextResponse.json(
-        { error: "Database is temporarily unavailable. Please try again." },
+        { error: "Service is temporarily unavailable. Please try again." },
         { status: 503 },
       );
     }
-    if (message.includes("JWT_SECRET")) {
-      return NextResponse.json(
-        { error: "Server configuration error: JWT_SECRET is missing or invalid." },
-        { status: 500 },
-      );
-    }
     return NextResponse.json(
-      { error: `Login failed (${errName}). Please try again later.`, code: errName },
+      { error: "Login failed. Please try again later." },
       { status: 500 },
     );
   }

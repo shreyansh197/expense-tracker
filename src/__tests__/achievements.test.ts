@@ -49,10 +49,15 @@ const makeSettings = _makeSettings;
 
 // ── Achievement Definition Checks ──
 
+type CheckContext = Parameters<(typeof ACHIEVEMENT_DEFS)[number]["check"]>[0];
+// `hasBudget` was added later; these fixtures only set it when a test cares.
+type PartialContext = Omit<CheckContext, "hasBudget"> & { hasBudget?: boolean };
+const withBudgetDefault = (ctx: PartialContext): CheckContext => ({ hasBudget: false, ...ctx });
+
 function getCheck(id: string) {
   const def = ACHIEVEMENT_DEFS.find((d) => d.id === id);
   if (!def) throw new Error(`Achievement ${id} not found`);
-  return def.check;
+  return (ctx: PartialContext) => def.check(withBudgetDefault(ctx));
 }
 
 // =========== FUNCTIONAL TESTS ===========
@@ -143,7 +148,7 @@ describe("Achievement definitions — negative", () => {
 
   test("no achievement unlocks with all zeros", () => {
     const ctx = { totalExpenses: 0, streak: 0, uniqueCategoriesThisMonth: 0, goalCount: 0, completedGoals: 0, activeRecurring: 0, consecutiveMonthsUnderBudget: 0 };
-    const unlocked = ACHIEVEMENT_DEFS.filter((d) => d.check(ctx));
+    const unlocked = ACHIEVEMENT_DEFS.filter((d) => d.check(withBudgetDefault(ctx)));
     expect(unlocked).toHaveLength(0);
   });
 });
@@ -158,7 +163,7 @@ describe("Achievement definitions — boundary", () => {
 
   test("all achievements unlock simultaneously with max values", () => {
     const ctx = { totalExpenses: 1000, streak: 365, uniqueCategoriesThisMonth: 10, goalCount: 5, completedGoals: 3, activeRecurring: 5, consecutiveMonthsUnderBudget: 12 };
-    const unlocked = ACHIEVEMENT_DEFS.filter((d) => d.check(ctx));
+    const unlocked = ACHIEVEMENT_DEFS.filter((d) => d.check(withBudgetDefault(ctx)));
     expect(unlocked).toHaveLength(7);
   });
 
@@ -176,7 +181,7 @@ describe("Achievement definitions — boundary", () => {
 
   test("negative values do not unlock achievements", () => {
     const ctx = { totalExpenses: -1, streak: -5, uniqueCategoriesThisMonth: -1, goalCount: -1, completedGoals: -1, activeRecurring: -1, consecutiveMonthsUnderBudget: -1 };
-    const unlocked = ACHIEVEMENT_DEFS.filter((d) => d.check(ctx));
+    const unlocked = ACHIEVEMENT_DEFS.filter((d) => d.check(withBudgetDefault(ctx)));
     expect(unlocked).toHaveLength(0);
   });
 });
@@ -188,7 +193,7 @@ describe("Achievement definitions — security", () => {
     const ctx = { totalExpenses: 50, streak: 10, uniqueCategoriesThisMonth: 3, goalCount: 2, completedGoals: 1, activeRecurring: 2, consecutiveMonthsUnderBudget: 1 };
     const ctxCopy = { ...ctx };
     for (const def of ACHIEVEMENT_DEFS) {
-      def.check(ctx);
+      def.check(withBudgetDefault(ctx));
     }
     // Context must not be mutated
     expect(ctx).toEqual(ctxCopy);
@@ -220,10 +225,11 @@ describe("Achievement definitions — security", () => {
 describe("Achievement definitions — performance", () => {
   test("evaluating all 10 checks 10000 times completes under 100ms", () => {
     const ctx = { totalExpenses: 500, streak: 30, uniqueCategoriesThisMonth: 7, goalCount: 3, completedGoals: 1, activeRecurring: 4, consecutiveMonthsUnderBudget: 5 };
+    const full = withBudgetDefault(ctx); // built once: this test times the checks, not the fixture
     const start = performance.now();
     for (let i = 0; i < 10000; i++) {
       for (const def of ACHIEVEMENT_DEFS) {
-        def.check(ctx);
+        def.check(full);
       }
     }
     const elapsed = performance.now() - start;

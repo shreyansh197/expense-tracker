@@ -31,7 +31,7 @@ sequenceDiagram
     autonumber
     participant U as User
     participant C as Client (React)
-    participant MW as middleware.ts
+    participant MW as proxy.ts
     participant API as /api/auth/login
     participant T as tokens.ts
     participant P as password.ts
@@ -245,7 +245,7 @@ sequenceDiagram
     Dev->>Dev: SW showNotification (title only; no monetary values in body)
     Dev->>Dev: on click → open app / relevant route
 
-    Note over Route,Disp: GET /api/admin/push/health (CRON_SECRET or admin session) exposes 24h counts + deliveredRatio for ops monitoring.
+    Note over Route,Disp: GET /api/admin/push/health (CRON_SECRET only) exposes 24h counts + deliveredRatio for ops monitoring.
 ```
 
 

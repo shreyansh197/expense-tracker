@@ -169,14 +169,14 @@ export async function POST(req: NextRequest) {
   setRefreshTokenCookie(res, result.refreshTokenRaw);
   return res;
   } catch (err) {
+    // Log the detail server-side; never expose internals (schema state, secrets
+    // configuration, exception class names) to an unauthenticated caller.
     console.error("[register]", err);
     const message = err instanceof Error ? err.message : String(err);
-    const errName = err instanceof Error ? err.constructor.name : "Unknown";
 
-    // Surface safe details for common DB errors
     if (message.includes("connect") || message.includes("ECONNREFUSED")) {
       return NextResponse.json(
-        { error: "Database is temporarily unavailable. Please try again." },
+        { error: "Service is temporarily unavailable. Please try again." },
         { status: 503 },
       );
     }
@@ -186,20 +186,8 @@ export async function POST(req: NextRequest) {
         { status: 200 },
       );
     }
-    if (message.includes("does not exist") || message.includes("relation") || message.includes("column")) {
-      return NextResponse.json(
-        { error: "Database schema is out of date. Please run migrations." },
-        { status: 500 },
-      );
-    }
-    if (message.includes("JWT_SECRET")) {
-      return NextResponse.json(
-        { error: "Server configuration error: JWT_SECRET is missing or invalid." },
-        { status: 500 },
-      );
-    }
     return NextResponse.json(
-      { error: `Registration failed (${errName}). Please try again later.`, code: errName },
+      { error: "Registration failed. Please try again later." },
       { status: 500 },
     );
   }

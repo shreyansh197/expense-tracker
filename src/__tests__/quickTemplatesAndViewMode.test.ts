@@ -260,6 +260,8 @@ describe("ExpenseList: viewMode prop contract (Feature 4)", () => {
 
 describe("Expenses page: viewMode toggle (Feature 4)", () => {
   const src = read("app/expenses/page.tsx");
+  // The toggle buttons live in QuickTemplates (the page owns the state and passes it down).
+  const toggleSrc = read("components/expenses/QuickTemplates.tsx");
 
   test("TC-F4-PAGE-01: viewMode state is initialised from localStorage", () => {
     expect(src).toContain("expenstream-expenses-view");
@@ -275,11 +277,11 @@ describe("Expenses page: viewMode toggle (Feature 4)", () => {
   });
 
   test("TC-F4-PAGE-04: LayoutList icon used for day mode button", () => {
-    expect(src).toContain("LayoutList");
+    expect(toggleSrc).toContain("LayoutList");
   });
 
   test("TC-F4-PAGE-05: Tag icon used for category mode button", () => {
-    expect(src).toContain("Tag");
+    expect(toggleSrc).toContain("Tag");
   });
 
   test("TC-F4-PAGE-06: viewMode passed to ExpenseList", () => {
@@ -287,8 +289,9 @@ describe("Expenses page: viewMode toggle (Feature 4)", () => {
   });
 
   test("TC-F4-PAGE-07: active view button has accent background", () => {
-    expect(src).toContain('viewMode === "day"');
-    expect(src).toContain('viewMode === "category"');
+    expect(toggleSrc).toContain('viewMode === "day"');
+    expect(toggleSrc).toContain('viewMode === "category"');
+    expect(toggleSrc).toContain('"var(--accent)"');
   });
 });
 

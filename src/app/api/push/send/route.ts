@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import webpush from "web-push";
 import { prisma } from "@/lib/server/prisma";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { hasValidCronSecret } from "@/lib/server/secrets";
 import { dispatchDueDeliveries, enqueueDeliveries, type EnqueueItem } from "@/lib/server/pushDispatcher";
 
 /**
@@ -41,9 +42,7 @@ const AFTERNOON_NUDGES = [
 
 export async function POST(req: NextRequest) {
   // ── Auth ──────────────────────────────────────────────────────
-  const bearer = req.headers.get("authorization")?.replace("Bearer ", "");
-  const secret = bearer || req.headers.get("x-cron-secret") || req.nextUrl.searchParams.get("secret");
-  if (!secret || secret !== process.env.CRON_SECRET) {
+  if (!hasValidCronSecret(req.headers)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

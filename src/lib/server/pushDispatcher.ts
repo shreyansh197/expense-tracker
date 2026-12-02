@@ -27,6 +27,7 @@
 import webpush from "web-push";
 import { prisma } from "./prisma";
 import { audit } from "./audit";
+import { isAllowedPushEndpoint } from "./pushEndpoint";
 
 // ── Backoff configuration ──────────────────────────────────────────────────
 
@@ -384,6 +385,18 @@ export async function dispatchDueDeliveries(
       await db.pushDelivery.update({
         where: { id: delivery.id },
         data: { status: "dead", attempts: delivery.attempts + 1, lastError: "subscription_removed" },
+      });
+      result.dead++;
+      continue;
+    }
+
+    // Subscriptions stored before the endpoint allow-list existed (or inserted
+    // by other means) must never be contacted — they could target internal hosts.
+    if (!isAllowedPushEndpoint(sub.endpoint)) {
+      staleSubs.set(sub.id, { sub, reason: "endpoint_not_allowed" });
+      await db.pushDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "dead", attempts: delivery.attempts + 1, lastError: "endpoint_not_allowed" },
       });
       result.dead++;
       continue;

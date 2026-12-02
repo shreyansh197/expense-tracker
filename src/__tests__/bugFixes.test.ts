@@ -105,8 +105,8 @@ describe("BUG-001: onBudgetEdit writes monthlyBudgets[YYYY-MM], not salary", () 
     const brokenNext = { ...settings, salary: 60_000 };
 
     // The effectiveBudget logic picks monthlyBudgets[key] ?? salary
-    const jan2026 = brokenNext.monthlyBudgets["2026-01"] ?? brokenNext.salary;
-    const feb2026 = brokenNext.monthlyBudgets["2026-02"] ?? brokenNext.salary;
+    const jan2026 = brokenNext.monthlyBudgets?.["2026-01"] ?? brokenNext.salary;
+    const feb2026 = brokenNext.monthlyBudgets?.["2026-02"] ?? brokenNext.salary;
 
     // Both now show 60_000 even though user only edited May — this was the bug.
     expect(jan2026).toBe(60_000);
@@ -199,17 +199,22 @@ describe("BUG-002: today marker is -1 for historical and future months", () => {
   });
 
   test("BUG-002-07: OLD (broken) behaviour — new Date().getDate() marks day 24 even in Jan", () => {
-    // In May 2026, new Date().getDate() returns 24.
-    // If Jan is being viewed, day 24 was incorrectly highlighted.
-    const brokenToday = new Date().getDate(); // always current calendar day
-    // For Jan 2026 view, day 24 would be marked even though Jan is over:
-    const stone24MarkedAsToday = (24 === brokenToday);
-    // This assertion exposes the bug: it's truthy on May 24
-    expect(brokenToday).toBeGreaterThan(0); // proves it returns a real calendar day
-    // Fix ensures that for Jan view we return -1, not brokenToday:
-    const fixedToday = computeToday(1, 2026); // Jan 2026
-    expect(fixedToday).toBe(-1);
-    expect(stone24MarkedAsToday && fixedToday === -1).toBe(true); // bug existed, fix resolves it
+    // Pin the clock to May 24, 2026 so this reproduction doesn't depend on the day the suite runs.
+    jest.useFakeTimers().setSystemTime(new Date(2026, 4, 24));
+    try {
+      // In May 2026, new Date().getDate() returns 24.
+      // If Jan is being viewed, day 24 was incorrectly highlighted.
+      const brokenToday = new Date().getDate(); // always current calendar day
+      // For Jan 2026 view, day 24 would be marked even though Jan is over:
+      const stone24MarkedAsToday = (24 === brokenToday);
+      expect(brokenToday).toBeGreaterThan(0); // proves it returns a real calendar day
+      // Fix ensures that for Jan view we return -1, not brokenToday:
+      const fixedToday = computeToday(1, 2026); // Jan 2026
+      expect(fixedToday).toBe(-1);
+      expect(stone24MarkedAsToday && fixedToday === -1).toBe(true); // bug existed, fix resolves it
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

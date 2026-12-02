@@ -2,11 +2,13 @@
 
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Download, FileDown, Image, FileSpreadsheet, FileText, Upload } from "lucide-react";
+import { Download, FileDown, Image as ImageIcon, FileSpreadsheet, FileText, Upload } from "lucide-react";
 import type { Expense } from "@/types";
 import { CATEGORIES } from "@/lib/categories";
 import { useSettings } from "@/hooks/useSettings";
 import { addMoney } from "@/lib/money";
+import { createExpenseSpreadsheet, csvTextField, escapeHtml } from "@/lib/exportSafety";
+import { useToast } from "@/components/ui/Toast";
 
 interface ExpenseExportProps {
   expenses: Expense[];
@@ -18,6 +20,7 @@ interface ExpenseExportProps {
 export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExportProps) {
   const [showMenu, setShowMenu] = useState(false);
   const { settings } = useSettings();
+  const { toast } = useToast();
   const btnRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
 
@@ -43,10 +46,10 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
       const date = `${e.year}-${String(e.month).padStart(2, "0")}-${String(e.day).padStart(2, "0")}`;
       return [
         date,
-        `"${getCategoryLabel(e.category).replace(/"/g, '""')}"`,
+        csvTextField(getCategoryLabel(e.category)),
         e.amount,
         e.currency || settings.currency || "INR",
-        `"${(e.remark || "").replace(/"/g, '""')}"`,
+        csvTextField(e.remark || ""),
         e.isRecurring ? "Yes" : "No",
       ].join(",");
     });
@@ -79,22 +82,15 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
   };
 
   const exportExcel = async () => {
-    const { utils, write } = await import("xlsx");
     const monthName = new Date(year, month - 1).toLocaleString("default", { month: "long" });
-    const rows = activeExpenses.map((e) => ({
-      Date: `${e.year}-${String(e.month).padStart(2, "0")}-${String(e.day).padStart(2, "0")}`,
-      Category: getCategoryLabel(e.category),
-      Amount: e.amount,
-      Currency: e.currency || settings.currency || "INR",
-      Remark: e.remark || "",
-      Recurring: e.isRecurring ? "Yes" : "No",
-    }));
-    const ws = utils.json_to_sheet(rows);
-    const wb = utils.book_new();
-    utils.book_append_sheet(wb, ws, `${monthName} ${year}`);
-    const buf = write(wb, { type: "array", bookType: "xlsx" });
-    download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `expenses-${monthName}-${year}.xlsx`, "");
-    setShowMenu(false);
+    try {
+      const blob = await createExpenseSpreadsheet(activeExpenses, getCategoryLabel, settings.currency || "INR", `${monthName} ${year}`);
+      download(blob, `expenses-${monthName}-${year}.xlsx`, "");
+      setShowMenu(false);
+    } catch (err) {
+      console.error("[expense-export] Excel export failed", err);
+      toast("Could not export the spreadsheet. Please try again.", "error");
+    }
   };
 
   const exportPDF = () => {
@@ -107,9 +103,11 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
     if (!printWindow) return;
 
     const rows = activeExpenses
-      .map((e) => `<tr><td>${e.year}-${String(e.month).padStart(2, "0")}-${String(e.day).padStart(2, "0")}</td><td>${getCategoryLabel(e.category)}</td><td style="text-align:right">${symbol}${e.amount.toLocaleString()}</td><td>${e.remark || ""}</td></tr>`)
+      .map((e) => `<tr><td>${e.year}-${String(e.month).padStart(2, "0")}-${String(e.day).padStart(2, "0")}</td><td>${escapeHtml(getCategoryLabel(e.category))}</td><td style="text-align:right">${escapeHtml(symbol)}${e.amount.toLocaleString()}</td><td>${escapeHtml(e.remark)}</td></tr>`)
       .join("");
 
+    // This window shares the app's origin, so every dynamic value is HTML-escaped.
+    const safeSymbol = escapeHtml(symbol);
     printWindow.document.write(`<!DOCTYPE html><html><head><title>Expenses – ${monthName} ${year}</title>
 <style>
   body { font-family: sans-serif; padding: 32px; color: #1a1b2e; }
@@ -122,10 +120,10 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
   @media print { body { padding: 16px; } }
 </style></head><body>
 <h1>Expenses — ${monthName} ${year}</h1>
-<p>${activeExpenses.length} transactions · Total: ${symbol}${total.toLocaleString()}</p>
+<p>${activeExpenses.length} transactions · Total: ${safeSymbol}${total.toLocaleString()}</p>
 <table><thead><tr><th>Date</th><th>Category</th><th>Amount</th><th>Remark</th></tr></thead>
 <tbody>${rows}</tbody>
-<tfoot><tr><td colspan="2">Total</td><td style="text-align:right">${symbol}${total.toLocaleString()}</td><td></td></tr></tfoot>
+<tfoot><tr><td colspan="2">Total</td><td style="text-align:right">${safeSymbol}${total.toLocaleString()}</td><td></td></tr></tfoot>
 </table></body></html>`);
     printWindow.document.close();
     printWindow.focus();
@@ -297,7 +295,7 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
               style={{ color: "var(--text-primary)" }}
               aria-label="Export as Image"
             >
-              <Image size={14} />
+              <ImageIcon size={14} />
               Export as Image
             </button>
             <button

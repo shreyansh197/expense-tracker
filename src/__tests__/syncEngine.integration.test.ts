@@ -69,6 +69,13 @@ function makeJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function acknowledgeRequest(_url: string, init?: RequestInit): Promise<Response> {
+  const body = JSON.parse(String(init?.body)) as { mutations: Array<{ idempotencyKey: string }> };
+  return Promise.resolve(makeJsonResponse({
+    results: body.mutations.map(m => ({ idempotencyKey: m.idempotencyKey, status: "applied" })),
+  }));
+}
+
 function makeMutation(
   overrides: Partial<IDBMutation> = {},
 ): Omit<
@@ -138,14 +145,9 @@ describe("pushMutations", () => {
       await enqueueMutation(makeMutation(), "ws-test-001");
     }
 
-    mockAuthFetch.mockResolvedValue(
-      makeJsonResponse({
-        results: Array(100).fill({ status: "applied" }),
-      }),
-    );
+    mockAuthFetch.mockImplementation(acknowledgeRequest);
 
     // First call: should send 2 batches (100 + 50)
-    // The mock always returns 100 results but pushMutations batches by 100
     await pushMutations("ws-test-001");
 
     // Should have made 2 fetch calls (100 + 50)
@@ -168,11 +170,7 @@ describe("pushMutations", () => {
     await enqueueMutation(makeMutation(), "ws-test-001");
     await enqueueMutation(makeMutation(), "ws-test-001");
 
-    mockAuthFetch.mockResolvedValue(
-      makeJsonResponse({
-        results: [{ status: "applied" }, { status: "applied" }],
-      }),
-    );
+    mockAuthFetch.mockImplementation(acknowledgeRequest);
 
     await pushMutations("ws-test-001");
 
@@ -180,8 +178,87 @@ describe("pushMutations", () => {
     expect(remaining).toHaveLength(0);
   });
 
+  test("retains rejected and unacknowledged expenses for retry without deleting successful ones", async () => {
+    const success = makeMutation();
+    const rejected = makeMutation();
+    const missing = makeMutation();
+    await enqueueMutation(success, "ws-test-001");
+    await enqueueMutation(rejected, "ws-test-001");
+    await enqueueMutation(missing, "ws-test-001");
+    mockAuthFetch.mockResolvedValueOnce(makeJsonResponse({
+      results: [
+        { idempotencyKey: rejected.idempotencyKey, status: "error" },
+        { idempotencyKey: success.idempotencyKey, status: "applied" },
+      ],
+    }));
+
+    expect(await pushMutations("ws-test-001")).toBe(1);
+    const remaining = await db.mutations.toArray();
+    expect(remaining.map(m => m.idempotencyKey)).toEqual([rejected.idempotencyKey, missing.idempotencyKey]);
+    expect(remaining.every(m => m.attempts === 1 && m.lastError === "SyncResultError")).toBe(true);
+
+    for (const mutation of remaining) await db.mutations.update(mutation.localId!, { nextRetryAt: 0 });
+    mockAuthFetch.mockImplementation(acknowledgeRequest);
+    expect(await pushMutations("ws-test-001")).toBe(2);
+    expect(await db.mutations.count()).toBe(0);
+  });
+
+  test("does not accept duplicate acknowledgements for a mutation", async () => {
+    const mutation = makeMutation();
+    await enqueueMutation(mutation, "ws-test-001");
+    mockAuthFetch.mockResolvedValueOnce(makeJsonResponse({
+      results: [
+        { idempotencyKey: mutation.idempotencyKey, status: "applied" },
+        { idempotencyKey: mutation.idempotencyKey, status: "error" },
+      ],
+    }));
+    expect(await pushMutations("ws-test-001")).toBe(0);
+    expect(await db.mutations.count()).toBe(1);
+  });
+
+  test("a rejected phone expense reaches another device after retry", async () => {
+    const mutation = makeMutation({
+      data: { category: "groceries", amount: 125, day: 2, month: 6, year: 2025, isRecurring: false },
+    });
+    await enqueueMutation(mutation, "ws-test-001");
+    mockAuthFetch.mockResolvedValueOnce(makeJsonResponse({
+      results: [{ idempotencyKey: mutation.idempotencyKey, status: "error" }],
+    }));
+    await pushMutations("ws-test-001");
+    const pending = (await db.mutations.toArray())[0];
+    expect(pending).toBeDefined();
+    await db.mutations.update(pending.localId!, { nextRetryAt: 0 });
+
+    let serverExpense: Record<string, unknown> | undefined;
+    const timestamp = new Date().toISOString();
+    mockAuthFetch.mockImplementationOnce(async (_url, init) => {
+      const request = JSON.parse(String(init?.body)) as {
+        mutations: Array<{ id: string; idempotencyKey: string; data: Record<string, unknown> }>;
+      };
+      const uploaded = request.mutations[0];
+      serverExpense = { ...uploaded.data, id: uploaded.id, createdAt: timestamp, updatedAt: timestamp, deletedAt: null };
+      return makeJsonResponse({ results: [{ idempotencyKey: uploaded.idempotencyKey, status: "applied" }] });
+    });
+    await pushMutations("ws-test-001");
+    expect(await db.mutations.count()).toBe(0);
+
+    mockAuthFetch.mockResolvedValueOnce(makeJsonResponse({
+      changes: {
+        expenses: [serverExpense],
+        settings: null,
+        businessLedgers: [],
+        businessPayments: [],
+      },
+      cursor: timestamp,
+      hasMore: false,
+    }));
+    expect(await pullChanges("ws-test-001")).toBe(true);
+    expect(await db.expenses.get(mutation.id!)).toMatchObject({ amount: 125, category: "groceries" });
+  });
+
   test("prevents concurrent pushes via mutex", async () => {
-    await enqueueMutation(makeMutation(), "ws-test-001");
+    const mutation = makeMutation();
+    await enqueueMutation(mutation, "ws-test-001");
 
     let resolveFirst: (v: Response) => void;
     const firstPromise = new Promise<Response>((r) => {
@@ -197,7 +274,7 @@ describe("pushMutations", () => {
     expect(push2Result).toBe(0);
 
     // Resolve first push
-    resolveFirst!(makeJsonResponse({ results: [{ status: "applied" }] }));
+    resolveFirst!(makeJsonResponse({ results: [{ idempotencyKey: mutation.idempotencyKey, status: "applied" }] }));
     await push1;
 
     expect(mockAuthFetch).toHaveBeenCalledTimes(1);
@@ -250,9 +327,7 @@ describe("pushMutations", () => {
     // Add a valid mutation
     await enqueueMutation(makeMutation(), "ws-test-001");
 
-    mockAuthFetch.mockResolvedValue(
-      makeJsonResponse({ results: [{ status: "applied" }] }),
-    );
+    mockAuthFetch.mockImplementation(acknowledgeRequest);
 
     await pushMutations("ws-test-001");
 
@@ -389,6 +464,19 @@ describe("pullChanges", () => {
 
     const expenses = await db.expenses.toArray();
     expect(expenses).toHaveLength(2);
+  });
+
+  test("stops paginating when the server never advances the cursor", async () => {
+    const stuckPage = () => makeJsonResponse({
+      changes: { expenses: [], settings: { salary: 1, currency: "INR", updatedAt: new Date().toISOString() }, businessLedgers: [], businessPayments: [] },
+      cursor: "stuck-cursor",
+      hasMore: true,
+    });
+    mockAuthFetch.mockImplementation(async () => stuckPage());
+
+    expect(await pullChanges("ws-test-001")).toBe(true);
+    // First page advances from "no cursor" to "stuck-cursor"; the second does not.
+    expect(mockAuthFetch.mock.calls.length).toBeLessThanOrEqual(2);
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Image, X } from "lucide-react";
+import { Image as ImageIcon, X } from "lucide-react";
 import { useUIStore } from "@/stores/uiStore";
 
 const DISMISSED_KEY = "expenstream-postcard-prompt-dismissed";
@@ -70,7 +70,7 @@ export function PostcardPrompt({ month, year, hasExpenses }: PostcardPromptProps
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
           style={{ background: "var(--accent-soft)" }}
         >
-          <Image size={18} style={{ color: "var(--accent)" }} />
+          <ImageIcon size={18} style={{ color: "var(--accent)" }} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>

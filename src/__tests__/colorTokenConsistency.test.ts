@@ -23,7 +23,6 @@ function findTsxFiles(dir: string): string[] {
 // Intentional palette definition files — these define the palette and are allowed to have hex colors
 const ALLOWED_HEX_FILES = new Set([
   "AccentColorPicker.tsx",
-  "Confetti.tsx",     // Canvas-rendered particles with CSS token fallbacks
 ]);
 
 // =========== No raw hex in component render output ===========
@@ -57,7 +56,7 @@ describe("color token consistency — no raw hex in non-palette components", () 
           // 1. CSS var fallback: var(--token, #hex)
           // 2. SVG fill for brand logos (Google)
           // 3. Comment lines
-          // 4. Confetti decorative colors (marked with comment)
+          // 4. Decorative colors (marked with comment)
           // 5. Array of swatches in settings (theme preview)
           // 6. Fallback arrays for SSR/canvas (FALLBACK_COLORS)
           // 7. QR code config objects (dark/light color)
@@ -68,8 +67,16 @@ describe("color token consistency — no raw hex in non-palette components", () 
           const isSwatchArray = line.includes("swatches:");
           const isFallbackArray = line.includes("FALLBACK_COLORS") || (content.includes("FALLBACK_COLORS") && /^\s*"#[0-9a-fA-F]{6}"/.test(line.trim()));
           const isQrConfig = line.includes("dark:") || line.includes("light:");
+          // Canvas and standalone print documents cannot resolve CSS var() colors.
+          const isCanvasColor = /^\s*(?:ctx\.fillStyle\s*=|const color = meta\?\.color \?\?)/.test(line);
+          const isCanvasFallback = line.includes("getComputedStyle(") && line.includes("getPropertyValue(");
+          const printStylesStart = content.indexOf("<style>");
+          const printStylesEnd = content.indexOf("</style>", printStylesStart);
+          const lineOffset = lines.slice(0, i).join("\n").length;
+          const isPrintStyle = path.basename(file) === "ExpenseExport.tsx" &&
+            printStylesStart >= 0 && lineOffset > printStylesStart && lineOffset < printStylesEnd;
 
-          const isAllowed = isFallback || isSvgBrand || isComment || isDecorativeComment || isSwatchArray || isFallbackArray || isQrConfig;
+          const isAllowed = isFallback || isSvgBrand || isComment || isDecorativeComment || isSwatchArray || isFallbackArray || isQrConfig || isCanvasColor || isCanvasFallback || isPrintStyle;
           if (!isAllowed) {
             // Check if it's inside a CSS token definition (globals.css variable)
             const isTokenDef = line.match(/--[\w-]+\s*:\s*.*#/);
@@ -89,29 +96,6 @@ describe("color token consistency — no raw hex in non-palette components", () 
   }
 });
 
-// =========== Confetti uses getComputedStyle for token resolution ===========
-
-describe("color token consistency — Confetti token resolution", () => {
-  const src = readComponent("components/motion/Confetti.tsx");
-
-  test("resolves colors from CSS tokens via getComputedStyle", () => {
-    expect(src).toContain("getComputedStyle");
-    expect(src).toContain("getPropertyValue");
-  });
-
-  test("has fallback colors for SSR", () => {
-    expect(src).toContain("FALLBACK_COLORS");
-  });
-
-  test("resolves known brand tokens", () => {
-    expect(src).toContain("--accent");
-    expect(src).toContain("--primary");
-    expect(src).toContain("--warning");
-    expect(src).toContain("--danger");
-    expect(src).toContain("--success");
-  });
-});
-
 // =========== SavingsGoalsWidget uses token references ===========
 
 describe("color token consistency — SavingsGoalsWidget", () => {
@@ -125,8 +109,9 @@ describe("color token consistency — SavingsGoalsWidget", () => {
     expect(src).toContain("var(--accent-soft)");
   });
 
-  test("uses accent gradient for remove funds button", () => {
-    expect(src).toContain("var(--accent-gradient)");
+  test("delegates funding and withdrawals to the shared funding sheet", () => {
+    expect(src).toContain("<GoalFundingSheet");
+    expect(src).toContain("applyGoalFunding");
   });
 
   test("does not have hardcoded #ef4444 or #dc2626", () => {
@@ -141,21 +126,22 @@ describe("color token consistency — SavingsGoalsWidget", () => {
 describe("color token consistency — AuthModal", () => {
   const src = readComponent("components/onboarding/AuthModal.tsx");
 
-  test("hero background uses var(--auth-hero-bg)", () => {
-    expect(src).toContain("var(--auth-hero-bg)");
+  test("mobile background uses the theme background token", () => {
+    expect(src).toContain("var(--background)");
   });
 
-  test("hero cyan uses var(--auth-hero-cyan)", () => {
-    expect(src).toContain("var(--auth-hero-cyan)");
+  test("hero mesh uses primary and secondary tokens", () => {
+    expect(src).toContain("color-mix(in srgb, var(--primary)");
+    expect(src).toContain("color-mix(in srgb, var(--secondary)");
   });
 
-  test("hero violet uses var(--auth-hero-violet)", () => {
-    expect(src).toContain("var(--auth-hero-violet)");
+  test("hero mesh uses the selected accent token", () => {
+    expect(src).toContain("color-mix(in srgb, var(--accent)");
   });
 
-  test("decorative orbs use var(--auth-orb-1) and var(--auth-orb-2)", () => {
-    expect(src).toContain("var(--auth-orb-1)");
-    expect(src).toContain("var(--auth-orb-2)");
+  test("decorative orbs derive alpha from theme colors", () => {
+    expect(src).toContain("radial-gradient(circle, color-mix(in srgb, var(--primary)");
+    expect(src).toContain("radial-gradient(circle, color-mix(in srgb, var(--secondary)");
   });
 
   test("badge uses var(--auth-badge-bg) and var(--auth-badge-ring)", () => {
@@ -163,9 +149,9 @@ describe("color token consistency — AuthModal", () => {
     expect(src).toContain("var(--auth-badge-ring)");
   });
 
-  test("FEATURES use color-mix for alpha derivations", () => {
-    expect(src).toContain("color-mix(in srgb, var(--auth-hero-violet)");
-    expect(src).toContain("color-mix(in srgb, var(--auth-hero-cyan)");
+  test("feature chips use color-mix for accent alpha derivations", () => {
+    expect(src).toContain("color-mix(in srgb, var(--accent) 10%, transparent)");
+    expect(src).toContain("color-mix(in srgb, var(--accent) 20%, transparent)");
   });
 
   test("does not have hardcoded hero hex values", () => {

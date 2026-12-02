@@ -16,6 +16,7 @@
  */
 
 import type { NotificationPrefs, UserSettings } from "../types";
+import { z } from "zod";
 
 // ── Helpers ──
 
@@ -139,7 +140,7 @@ describe("NotificationPrefs in UserSettings", () => {
   });
 
   test("TC-NOTIF-003-03: spreading undefined notificationPrefs produces defaults", () => {
-    const existing: Partial<NotificationPrefs> | undefined = undefined;
+    const existing = undefined as Partial<NotificationPrefs> | undefined;
     const prefs = { ...DEFAULT_PREFS, ...existing };
     expect(prefs.enabled).toBe(false);
     expect(prefs.eveningReminderTime).toBe("21:00");
@@ -219,8 +220,6 @@ describe("Budget milestone thresholds", () => {
 // =========================================================================
 
 describe("Push subscribe schema validation", () => {
-  const { z } = require("zod");
-
   const subscribeSchema = z.object({
     workspaceId: z.string().uuid(),
     subscription: z.object({
@@ -254,7 +253,7 @@ describe("Push subscribe schema validation", () => {
   });
 
   test("TC-PUSH-001-03: rejects missing workspace ID", () => {
-    const { workspaceId, ...rest } = validPayload;
+    const rest = { subscription: validPayload.subscription };
     expect(subscribeSchema.safeParse(rest).success).toBe(false);
   });
 
@@ -328,8 +327,6 @@ describe("Push subscribe schema validation", () => {
 // =========================================================================
 
 describe("Push unsubscribe schema validation", () => {
-  const { z } = require("zod");
-
   const unsubscribeSchema = z.object({
     endpoint: z.string().url(),
   });

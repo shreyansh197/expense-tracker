@@ -615,7 +615,7 @@ describe("breakpoint verification — clamp() tokens at key viewports", () => {
 
   for (const vw of viewports) {
     test(`all typography tokens produce valid sizes at ${vw}px`, () => {
-      for (const [name, clamp] of clampTokens) {
+      for (const [, clamp] of clampTokens) {
         const px = evaluateClamp(clamp, vw);
         expect(px).not.toBeNaN();
         expect(px).toBeGreaterThan(0);
@@ -624,7 +624,7 @@ describe("breakpoint verification — clamp() tokens at key viewports", () => {
   }
 
   test("320px (min viewport) produces at least the clamp minimum for all tokens", () => {
-    for (const [name, clamp] of clampTokens) {
+    for (const [, clamp] of clampTokens) {
       const match = clamp.match(/clamp\(\s*([^,]+)/);
       const minRem = parseFloat(match![1]);
       const computed = evaluateClamp(clamp, 320);
@@ -633,7 +633,7 @@ describe("breakpoint verification — clamp() tokens at key viewports", () => {
   });
 
   test("1440px (max viewport) produces at most the clamp maximum for all tokens", () => {
-    for (const [name, clamp] of clampTokens) {
+    for (const [, clamp] of clampTokens) {
       const parts = clamp.match(/clamp\(\s*([^,]+),\s*([^,]+),\s*([^)]+)\)/);
       expect(parts).not.toBeNull();
       const maxRem = parseFloat(parts![3]);
@@ -643,7 +643,7 @@ describe("breakpoint verification — clamp() tokens at key viewports", () => {
   });
 
   test("0px viewport does not produce negative font sizes", () => {
-    for (const [name, clamp] of clampTokens) {
+    for (const [, clamp] of clampTokens) {
       const px = evaluateClamp(clamp, 0);
       expect(px).toBeGreaterThan(0);
     }
@@ -653,9 +653,6 @@ describe("breakpoint verification — clamp() tokens at key viewports", () => {
 // =========== No fixed widths exceeding 320px (mobile overflow risk) ===========
 
 describe("breakpoint verification — no overflow at 320px", () => {
-  const fs = require("fs");
-  const path = require("path");
-
   function findTsxFiles(dir: string): string[] {
     const files: string[] = [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

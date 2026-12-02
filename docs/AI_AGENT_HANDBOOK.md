@@ -135,7 +135,7 @@ Full details in [`IMPLEMENTATION_RULES.md`](IMPLEMENTATION_RULES.md).
 
 - **TypeScript strict.** No `any` without a comment. Prefer branded types (`type Money = number & { __brand: "minor-units" }`).
 - **Zod at every API boundary.** Both request and response validated. Shared schemas in [`src/lib/validators.ts`](../src/lib/validators.ts).
-- **Every mutation route:** `requireAuth → requireWorkspaceMember → checkRateLimit → withValidation → handler → Prisma`.
+- **Every mutation route:** `requireAuth → requireWorkspaceMember → rateLimit → Zod `safeParse` → handler → Prisma`.
 - **Idempotent mutations.** Every write from the client carries an `idempotencyKey`; the server enforces uniqueness on `(workspace_id, idempotency_key)`.
 - **Tests co-located.** New feature → new `src/__tests__/<feature>.test.ts` (or extension of an existing spec).
 - **Five states.** Every screen ships `empty / loading / error / offline / success`.

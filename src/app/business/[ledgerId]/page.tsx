@@ -179,17 +179,17 @@ export default function LedgerDetailPage() {
 
           {/* Progress bar */}
           <div className="mt-3">
-            <div className="h-2 w-full rounded-full" style={{ background: 'var(--surface-secondary)' }}>
+            <div className="meter-track h-2 w-full" style={{ background: 'var(--surface-secondary)' }}>
               <div
                 className={cn(
-                  "h-2 rounded-full transition-all duration-500",
+                  "meter-fill",
                   totalReceived >= ledger.expectedAmount
                     ? "bg-[var(--biz-accent)]"
                     : isOverdue
                     ? "bg-[var(--danger)]"
                     : "bg-[var(--biz-pending-text)]"
                 )}
-                style={{ width: `${Math.min((totalReceived / ledger.expectedAmount) * 100, 100)}%` }}
+                style={{ "--fill": Math.min(totalReceived / ledger.expectedAmount, 1) } as React.CSSProperties}
               />
             </div>
           </div>

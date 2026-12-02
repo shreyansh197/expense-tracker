@@ -22,14 +22,18 @@ export async function POST(req: NextRequest) {
     try {
       body = await req.json();
     } catch {
-      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+      body = null;
     }
 
+    // No cookie and no usable token in the body means there is no session to refresh.
+    // That is a 401, not a 400: clients treat 401/403 as "signed out" but 400 as a
+    // transient error, which left expired devices looking signed in while sync
+    // silently stopped (no access token → no pushes or pulls).
     const parsed = refreshSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "refreshToken is required" },
-        { status: 400 },
+        { error: "No refresh token" },
+        { status: 401 },
       );
     }
     refreshTokenValue = parsed.data.refreshToken;

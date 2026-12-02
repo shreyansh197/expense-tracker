@@ -10,8 +10,7 @@ import { GoalFundingSheet } from "@/components/goals/GoalFundingSheet";
 import { applyGoalFunding } from "@/lib/goals";
 import { subMoney } from "@/lib/money";
 import type { Goal } from "@/types";
-
-const GOAL_COLORS = ["#F59E0B", "#10B981", "#6366F1", "#EC4899", "#3B82F6", "#EF4444"];
+import { GOAL_COLORS } from "@/lib/categories";
 
 /**
  * Savings Goals Widget — terrain-styled dashboard card.

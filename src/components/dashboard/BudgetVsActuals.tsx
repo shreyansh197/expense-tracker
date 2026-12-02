@@ -26,14 +26,14 @@ function BudgetBar({ label, actual, budget, color, formatCurrency }: BudgetBarPr
         </span>
       </div>
       {budget > 0 && (
-        <div className="h-2 rounded-full overflow-hidden" style={{ background: "var(--surface-secondary)" }}>
+        <div className="meter-track h-2" style={{ background: "var(--surface-secondary)" }}>
           <div
-            className="h-full rounded-full transition-all duration-500"
+            className="meter-fill"
             style={{
-              width: `${pct}%`,
+              "--fill": pct / 100,
               background: over ? "var(--danger)" : color || "var(--accent)",
               opacity: 0.8,
-            }}
+            } as React.CSSProperties}
           />
         </div>
       )}

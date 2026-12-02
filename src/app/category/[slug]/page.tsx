@@ -231,13 +231,13 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
           {/* Budget progress if set */}
           {categoryBudget && (
             <div className="mt-4">
-              <div className="h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(0,0,0,0.08)" }}>
+              <div className="meter-track h-1 w-full" style={{ background: "rgba(0,0,0,0.08)" }}>
                 <div
-                  className="h-full rounded-full transition-all duration-700"
+                  className="meter-fill"
                   style={{
-                    width: `${Math.min(budgetPct, 100)}%`,
+                    "--fill": Math.min(budgetPct, 100) / 100,
                     background: isOverBudget ? "var(--status-err)" : budgetPct >= 80 ? "var(--status-warn)" : categoryColor,
-                  }}
+                  } as React.CSSProperties}
                 />
               </div>
               <p className="mt-1 text-xs font-body-terrain" style={{ color: "var(--text-muted)" }}>

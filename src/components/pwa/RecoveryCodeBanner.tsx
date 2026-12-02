@@ -32,7 +32,7 @@ export function RecoveryCodeBanner() {
         bottom: "env(safe-area-inset-bottom, 16px)",
         left: "50%",
         transform: "translateX(-50%)",
-        zIndex: 1200,
+        zIndex: "var(--z-max)",
         width: "calc(100% - 32px)",
         maxWidth: 600,
         background: "var(--surface)",

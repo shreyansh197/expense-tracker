@@ -59,6 +59,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Per-account cap: the per-IP limit above is trivially bypassed by rotating
+  // addresses. The challenge token proves the password step already passed, so
+  // outsiders cannot use this counter to lock a victim out.
+  const userLimit = await rateLimit(`2fa-user:${userId}`, 5, 15 * 60_000);
+  if (!userLimit.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(userLimit.retryAfter) } },
+    );
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -81,25 +92,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Try TOTP code first
-  let valid = verifyTotp(user.totpSecret, code);
+  const validTotp = verifyTotp(user.totpSecret, code);
+  const codeHash = hashToken(code);
+  const validRecovery = !validTotp && user.recoveryCodes.includes(codeHash);
 
-  // If TOTP fails, check recovery codes (stored as SHA-256 hashes)
-  if (!valid && Array.isArray(user.recoveryCodes)) {
-    const codeHash = hashToken(code);
-    const idx = (user.recoveryCodes as string[]).indexOf(codeHash);
-    if (idx !== -1) {
-      valid = true;
-      // Remove used recovery code
-      const remaining = [...(user.recoveryCodes as string[])];
-      remaining.splice(idx, 1);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { recoveryCodes: remaining },
-      });
-    }
-  }
-
-  if (!valid) {
+  if (!validTotp && !validRecovery) {
     return NextResponse.json(
       { error: "Invalid code" },
       { status: 401 },
@@ -121,63 +118,93 @@ export async function POST(req: NextRequest) {
   }
 
   const ua = (req.headers.get("user-agent") ?? "").slice(0, 512);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const result = await prisma.$transaction(async (tx: any) => {
-    const clientId = (req.headers.get("x-device-id") ?? "").slice(0, 64) || null;
+  const invalidChallenge = new Error("Invalid or already used code or challenge");
+  let result;
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const challenge = await tx.verificationToken.updateMany({
+        where: {
+          userId: user.id,
+          tokenHash: hashToken(challengeToken),
+          type: "2fa_challenge",
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      if (challenge.count !== 1) throw invalidChallenge;
 
-    // Match by clientId first (stable per-browser), fallback to UA only if no clientId
-    let device = clientId
-      ? await tx.device.findFirst({
+      if (validRecovery) {
+        // Remove from the current array under PostgreSQL's row lock, not from a
+        // stale snapshot that could resurrect another concurrently spent code.
+        const consumed = await tx.$executeRaw`
+        UPDATE users SET recovery_codes = array_remove(recovery_codes, ${codeHash})
+        WHERE id = ${user.id}::uuid AND ${codeHash} = ANY(recovery_codes)
+          AND deleted_at IS NULL AND totp_enabled_at IS NOT NULL
+      `;
+        if (consumed !== 1) throw invalidChallenge;
+      }
+
+      const clientId = (req.headers.get("x-device-id") ?? "").slice(0, 64) || null;
+
+      // Match by clientId first (stable per-browser), fallback to UA only if no clientId
+      let device = clientId
+        ? await tx.device.findFirst({
           where: { userId: user.id, workspaceId: membership.workspaceId, clientId, revokedAt: null },
         })
-      : await tx.device.findFirst({
+        : await tx.device.findFirst({
           where: { userId: user.id, workspaceId: membership.workspaceId, userAgent: ua, revokedAt: null },
         });
 
-    if (device) {
-      // Revoke all existing sessions on this device
-      await tx.session.updateMany({
-        where: { deviceId: device.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      await tx.device.update({
-        where: { id: device.id },
-        data: { lastActiveAt: new Date() },
-      });
-    } else {
-      device = await tx.device.create({
+      if (device) {
+        // Revoke all existing sessions on this device
+        await tx.session.updateMany({
+          where: { deviceId: device.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await tx.device.update({
+          where: { id: device.id },
+          data: { lastActiveAt: new Date() },
+        });
+      } else {
+        device = await tx.device.create({
+          data: {
+            userId: user.id,
+            workspaceId: membership.workspaceId,
+            clientId,
+            name: parseDeviceName(ua),
+            platform: "web",
+            userAgent: ua,
+          },
+        });
+      }
+
+      const refreshTokenRaw = generateRefreshToken();
+      const refreshTokenHash = hashToken(refreshTokenRaw);
+      const expiresAt = new Date(
+        Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
+      );
+
+      const session = await tx.session.create({
         data: {
           userId: user.id,
-          workspaceId: membership.workspaceId,
-          clientId,
-          name: parseDeviceName(ua),
-          platform: "web",
+          deviceId: device.id,
+          refreshTokenHash,
           userAgent: ua,
+          ipHash: hashIp(
+            getClientIp(req),
+          ),
+          expiresAt,
         },
       });
-    }
 
-    const refreshTokenRaw = generateRefreshToken();
-    const refreshTokenHash = hashToken(refreshTokenRaw);
-    const expiresAt = new Date(
-      Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-    );
-
-    const session = await tx.session.create({
-      data: {
-        userId: user.id,
-        deviceId: device.id,
-        refreshTokenHash,
-        userAgent: ua,
-        ipHash: hashIp(
-          getClientIp(req),
-        ),
-        expiresAt,
-      },
+      return { device, session, refreshTokenRaw };
     });
-
-    return { device, session, refreshTokenRaw };
-  });
+  } catch (err) {
+    if (err !== invalidChallenge) throw err;
+    return NextResponse.json({ error: "Invalid or expired code or challenge. Please log in again." }, { status: 401 });
+  }
 
   const accessToken = await signAccessToken({
     userId: user.id,
@@ -204,8 +231,7 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({
     user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl ?? null },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    workspaces: workspaces.map((m: any) => ({
+    workspaces: workspaces.map((m) => ({
       id: m.workspace.id,
       name: m.workspace.name,
       role: m.role,

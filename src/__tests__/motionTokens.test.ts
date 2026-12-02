@@ -1,4 +1,6 @@
 /// <reference types="jest" />
+import * as fs from "fs";
+import * as path from "path";
 import {
   duration,
   stagger,
@@ -293,8 +295,8 @@ describe("staggerDelay", () => {
 // =========== CSS easing token consistency ===========
 
 describe("CSS easing tokens — no hardcoded cubic-bezier in globals.css", () => {
-  const CSS_PATH = require("path").resolve(__dirname, "../app/globals.css");
-  const cssContent = require("fs").readFileSync(CSS_PATH, "utf-8");
+  const CSS_PATH = path.resolve(__dirname, "../app/globals.css");
+  const cssContent = fs.readFileSync(CSS_PATH, "utf-8");
 
   test("--ease-out is defined with cubic-bezier value", () => {
     expect(cssContent).toMatch(/--ease-out:\s*cubic-bezier\(/);

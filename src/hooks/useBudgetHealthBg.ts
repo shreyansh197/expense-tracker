@@ -4,9 +4,10 @@ import { useEffect } from "react";
 import { useCalculationsContext } from "@/contexts/CalculationsContext";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import { updateBrowserThemeColor } from "@/lib/browserThemeColor";
 
 /**
- * Writes --page-bg on <body> based on current budget health band.
+ * Writes --page-bg on <html> based on current budget health band.
  * Business routes use a cool-slate background instead of warm-terrain.
  *
  * Health bands (personal):
@@ -15,7 +16,7 @@ import { useTheme } from "@/components/providers/ThemeProvider";
  *   80–95%  → sand   #EDE4D4
  *   95%+    → terracotta blush #E8D4C4
  *
- * The 2s CSS transition on body handles the smooth drift.
+ * The body background transition handles the smooth drift.
  * prefers-reduced-motion is handled by the CSS rule in globals.css.
  */
 
@@ -58,5 +59,10 @@ export function useBudgetHealthBg(): void {
 
     document.documentElement.style.setProperty("--page-bg", bg);
     document.body.style.transition = "background-color 0.8s ease";
+    updateBrowserThemeColor();
+    return () => {
+      document.documentElement.style.removeProperty("--page-bg");
+      updateBrowserThemeColor();
+    };
   }, [budgetUsedPercent, pathname, resolvedTheme]);
 }
