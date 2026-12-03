@@ -158,7 +158,7 @@ export function GoalFundingSheet({ goal, onClose, onSave }: GoalFundingSheetProp
             <button
               onClick={handleSave}
               disabled={!amount || parseFloat(amount) <= 0}
-              className="flex-1 rounded-xl py-3 text-sm font-semibold text-white transition-all disabled:opacity-40"
+              className="flex-1 rounded-xl py-3 text-sm font-semibold text-on-accent transition-all disabled:opacity-40"
               style={{ background: "var(--primary-gradient, var(--primary))" }}
             >
               {mode === "add" ? "Add Funds" : "Remove Funds"}

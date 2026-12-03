@@ -3,7 +3,8 @@
 import { useState, useEffect, startTransition, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { AppShell } from "@/components/layout/AppShell";
-import { PlusCircle, Search, Briefcase, ArrowRightLeft } from "lucide-react";
+import { Plus, Search, Briefcase, ArrowRightLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { EmptyShopCounter } from "@/components/ui/illustrations/terrain";
 import { useLedgers } from "@/hooks/useLedgers";
@@ -29,6 +30,13 @@ import { SkeletonBusinessKpi, SkeletonLedgerList } from "@/components/ui/Skeleto
 import { BusinessGraphic } from "@/components/ui/illustrations";
 import { m, AnimatePresence } from "framer-motion";
 import type { LedgerInput, Ledger } from "@/types";
+
+const STATUS_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+] as const;
 
 // Helper to compute received per ledger — we fetch all payments for all ledgers
 function LedgerListWithTotals({
@@ -63,9 +71,10 @@ function LedgerListWithTotals({
 
   if (sorted.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16" style={{ color: 'var(--text-tertiary)' }}>
-        <Briefcase className="h-10 w-10" />
-        <p className="text-sm font-medium">No ledgers found</p>
+      <div className="card flex flex-col items-center gap-2 px-5 py-12 text-center">
+        <Briefcase size={28} strokeWidth={1.6} style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
+        <p className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>No ledgers match</p>
+        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Try a different search or status.</p>
       </div>
     );
   }
@@ -133,40 +142,36 @@ export default function BusinessPage() {
 
   return (
     <AppShell>
-      <div className="relative mx-auto min-h-[80vh] max-w-5xl xl:max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-        {/* Header + KPIs — The Counting House */}
-        <div className="space-y-6 relative">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-display italic text-2xl" style={{ color: 'var(--text-primary)' }}>Business</h1>
-            <p className="font-mono text-sm tabular-nums mt-0.5" style={{ color: 'var(--accent)' }}>
-              {stats.totalReceived.toLocaleString()} <span style={{ color: 'var(--text-muted)', fontFamily: 'inherit' }}>/ {stats.totalExpected.toLocaleString()}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <SyncIndicator />
-            {ledgers.length > 0 && (
-              <BusinessExport ledgers={ledgers} allPayments={allPayments} receivedByLedger={stats.receivedByLedger} />
-            )}
-            <button
-              onClick={() => setShowForm(true)}
-              className="hidden items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm active:scale-[0.97] lg:flex"
-              style={{ background: 'var(--biz-accent)', boxShadow: '0 1px 3px var(--focus-ring-biz)' }}
-            >
-              <PlusCircle size={16} />
-              New Ledger
-            </button>
-          </div>
-        </div>
+      <div className="relative mx-auto min-h-[80vh] max-w-5xl xl:max-w-7xl space-y-4 p-4 sm:p-6 lg:p-8">
+        <PageHeader
+          actions={
+            <>
+              <SyncIndicator />
+              {ledgers.length > 0 && (
+                <BusinessExport ledgers={ledgers} allPayments={allPayments} receivedByLedger={stats.receivedByLedger} />
+              )}
+              <button
+                onClick={() => setShowForm(true)}
+                className="btn-primary ml-2 hidden lg:inline-flex"
+                style={{ background: 'var(--biz-accent)' }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                New ledger
+              </button>
+            </>
+          }
+        >
+          <h1 className="font-display text-[1.375rem] font-semibold leading-none" style={{ color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>Business</h1>
+        </PageHeader>
 
         {/* Add Form */}
         {showForm && (
-          <div className="card-stone p-5">
+          <div className="card p-5">
             <LedgerForm onSubmit={handleAddLedger} onCancel={() => setShowForm(false)} />
           </div>
         )}
 
-        {/* KPI Cards */}
+        {/* Collection summary */}
         <AnimatePresence mode="wait">
           {loading ? (
             <m.div key="biz-kpi-skeleton" initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -183,12 +188,10 @@ export default function BusinessPage() {
           />
         ) : null}
         </AnimatePresence>
-        </div>
 
         {/* Analytics */}
         {!loading && ledgers.length > 0 && (
-          <div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <RevealOnScroll>
               <CollectionChart data={stats.monthlyCollections} />
             </RevealOnScroll>
@@ -196,34 +199,40 @@ export default function BusinessPage() {
               <TagBreakdown data={stats.tagBreakdown} />
             </RevealOnScroll>
           </div>
-          </div>
         )}
 
-        {/* Search & Filters */}
+        {/* Ledgers: title, full-width search, then status chips */}
         {ledgers.length > 0 && (
-          <div className="flex items-center gap-3">
-            <div className="relative flex-1">
-              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-tertiary)' }} />
+          <div className="space-y-2.5 pt-2">
+            <div className="flex items-baseline justify-between gap-3 px-1">
+              <h2 className="text-section-title">Ledgers</h2>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{ledgers.length} total</span>
+            </div>
+            <div className="relative">
+              <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-tertiary)' }} aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search ledgers…"
-                className="w-full rounded-full py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2"
+                placeholder="Search ledgers"
+                aria-label="Search ledgers"
+                className="h-11 w-full rounded-ui-full pl-10 pr-4 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring-biz)]"
                 style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
               />
             </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring-biz)]"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
+            <div role="group" aria-label="Filter by status" className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:px-0">
+              {STATUS_FILTERS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                  className="chip"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

@@ -46,15 +46,16 @@ function Chart({ data, width, height }: { data: CollectionChartProps["data"]; wi
     [maxVal, innerH],
   );
 
-  const barWidth = (xScale.bandwidth() - 2) / 2;
+  // Clamp: before the container has a width the band is 0 and SVG rejects negatives.
+  const barWidth = Math.max((xScale.bandwidth() - 2) / 2, 0);
 
   return (
     <svg width={width} height={height} aria-hidden="true">
       <Group left={MARGIN.left} top={MARGIN.top}>
         {formatted.map((d) => {
           const x = xScale(d.label) ?? 0;
-          const expectedH = innerH - (yScale(d.expected) ?? 0);
-          const receivedH = innerH - (yScale(d.received) ?? 0);
+          const expectedH = Math.max(innerH - (yScale(d.expected) ?? 0), 0);
+          const receivedH = Math.max(innerH - (yScale(d.received) ?? 0), 0);
           return (
             <Group key={d.label}>
               <Bar
@@ -71,7 +72,7 @@ function Chart({ data, width, height }: { data: CollectionChartProps["data"]; wi
                 width={barWidth}
                 height={receivedH}
                 rx={3}
-                fill="var(--success)"
+                fill="var(--biz-accent)"
               />
               <text
                 x={x + xScale.bandwidth() / 2}
@@ -93,8 +94,8 @@ function Chart({ data, width, height }: { data: CollectionChartProps["data"]; wi
 export function CollectionChart({ data }: CollectionChartProps) {
   const { formatCurrency } = useCurrency();
   if (data.length === 0) return (
-    <div className="card-stone p-5">
-      <h3 className="text-sm font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--text-muted)" }}>Monthly Collections</h3>
+    <div className="card p-5">
+      <h3 className="text-section-title mb-3">Monthly collections</h3>
       <EmptyState
         icon={BarChart3}
         title="No collection data"
@@ -104,27 +105,28 @@ export function CollectionChart({ data }: CollectionChartProps) {
   );
 
   return (
-    <div className="card-stone p-5">
-      <h3 className="text-sm font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--text-muted)" }}>
-        Monthly Collections
+    <div className="card p-5">
+      <h3 className="text-section-title mb-3">
+        Monthly collections
       </h3>
-      <div className="flex items-center gap-4 mb-2">
+      <div className="mb-2 flex items-center gap-4 text-xs" style={{ color: "var(--text-muted)" }}>
         <div className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--surface-tertiary)" }} />
-          <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>Expected</span>
+          <span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: "var(--surface-tertiary)" }} />
+          <span>Expected</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--success)" }} />
-          <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>Received</span>
+          <span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: "var(--biz-accent)" }} />
+          <span>Received</span>
         </div>
       </div>
       <DataTableView
+        toolbarClassName="-mt-9"
         title="Monthly collections"
         columns={collectionColumns(formatCurrency)}
         rows={data}
         getRowKey={(d) => d.month}
       >
-        <div style={{ height: 200 }}>
+        <div style={{ height: 180 }}>
           <ParentSize>{({ width, height }) => <Chart data={data} width={width} height={height} />}</ParentSize>
         </div>
       </DataTableView>

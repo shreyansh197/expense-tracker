@@ -13,12 +13,12 @@ function BudgetBar({ label, actual, budget, color, formatCurrency }: BudgetBarPr
   const over = actual > budget && budget > 0;
 
   return (
-    <div className="space-y-1">
-      <div className="flex justify-between items-center">
-        <span className="text-xs font-medium truncate max-w-[60%]" style={{ color: "var(--text-primary)" }}>
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-sm" style={{ color: "var(--text-primary)" }}>
           {label}
         </span>
-        <span className="text-xs" style={{ color: over ? "var(--danger)" : "var(--text-muted)" }}>
+        <span className="shrink-0 text-xs font-numeric" style={{ color: over ? "var(--danger-text)" : "var(--text-secondary)" }}>
           {formatCurrency(Math.round(actual))}
           {budget > 0 && (
             <span style={{ color: "var(--text-muted)" }}> / {formatCurrency(Math.round(budget))}</span>
@@ -26,13 +26,12 @@ function BudgetBar({ label, actual, budget, color, formatCurrency }: BudgetBarPr
         </span>
       </div>
       {budget > 0 && (
-        <div className="meter-track h-2" style={{ background: "var(--surface-secondary)" }}>
+        <div className="meter-track h-1.5" style={{ background: "var(--surface-secondary)" }}>
           <div
-            className="meter-fill"
+            className="meter-fill rounded-full"
             style={{
               "--fill": pct / 100,
-              background: over ? "var(--danger)" : color || "var(--accent)",
-              opacity: 0.8,
+              background: over ? "var(--danger)" : `color-mix(in srgb, ${color || "var(--accent)"} 70%, var(--surface))`,
             } as React.CSSProperties}
           />
         </div>
@@ -74,7 +73,7 @@ export function BudgetVsActuals({ data, formatCurrency }: BudgetVsActualsProps) 
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {visible.map((item) => (
         <BudgetBar
           key={item.id}

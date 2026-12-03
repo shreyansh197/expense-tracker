@@ -23,7 +23,7 @@ export function KeyboardShortcutsHelp({ open, onClose }: KeyboardShortcutsHelpPr
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-center justify-center bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-[300] flex items-center justify-center bg-black/40"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
     >

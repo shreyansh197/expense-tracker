@@ -11,7 +11,11 @@
 
 # ExpenStream — UX Decisions
 
-**Status:** Living document · **Version:** 1.0 · **Last reviewed:** 2026-07-22
+**Status:** Living document · **Version:** 1.1 · **Last reviewed:** 2026-12-02
+
+> **1.1** — adds UX-1.4, UX-2.4, UX-2.5, UX-4.5, UX-5.4, UX-7.5, UX-7.6, UX-7.7 for the Design System 2026.2 redesign ([ADR-0002](adr/0002-design-system-2026-2-surface-and-type-retune.md)). UX-3.3 is superseded; UX-1.1, UX-2.1, UX-2.3 and UX-3.4 are amended. Superseded text is kept.
+>
+> Entries written before this version say "FAB". Read that as the add button, which is now docked in the tab bar (UX-2.4).
 
 Each entry follows the same five-field shape so future engineers, designers, and AI agents can reconstruct the reasoning without re-litigating it.
 
@@ -36,6 +40,8 @@ Decisions are grouped by concern:
 ## 1. Information Architecture & Dashboard
 
 ### UX-1.1 · Dashboard is organized as a vertical narrative: Hero → KPIs → Charts → Recent activity
+
+> **Amended by UX-1.4 and UX-2.4 (2026-12).** The vertical narrative stands. Items 2 and 6 no longer describe the product: there is no separate KPI row — the hero card carries those figures as lines (see UX-1.4) — and the reserved scroll region is for the tab bar with its docked add button, not a floating FAB (UX-2.4). The current order is in [SCREEN_GUIDELINES.md §4](SCREEN_GUIDELINES.md).
 
 **Decision.** The dashboard renders top-to-bottom in a fixed order:
 
@@ -112,9 +118,37 @@ Decisions are grouped by concern:
 
 ---
 
+### UX-1.4 · A screen leads with one summary card that reads top to bottom — not a grid of KPI tiles
+
+**Amends UX-1.1.**
+
+**Decision.** Home and Business each open with a single summary card. Home (already built this way; restated here as the rule): greeting → the amount spent, the only hero figure → what is left and days to go → budget meter → one pace sentence → daily spend bars. Business (new): collected, as the hero → "of expected" with percentage and meter → one status sentence → Active · Overdue · Completed counts on a single hairline-divided row. Supporting figures are lines inside that card, not sibling cards.
+
+**Reason.** The Business page opened with five equal tiles (Total Expected, Total Received, Collection %, Active, Overdue) in a two-column grid, so nothing was the answer and the fifth tile sat alone on its own row. Home already answered its question with one number and a stack beneath it; Business now reads the same way, in the order the question is asked: how much has come in, out of how much, is anything late. One card also removes five borders and five labels from the first screenful.
+
+**Alternatives Considered.**
+
+- _Keep the KPI grid, restyled._ Rejected: equal tiles compete with each other; at 320 px each tile gets about 140 px, which forces money to wrap.
+- _A chart in the hero position._ Rejected: [SCREEN_GUIDELINES.md §10](SCREEN_GUIDELINES.md) — the hero is a number. A chart explains the number, so it follows it.
+- _A horizontally swipeable KPI carousel._ Rejected: hides most of the figures and adds a gesture to read a summary.
+
+**Trade-offs.**
+
+- Secondary figures are smaller than they were as tiles. Someone who opens Business mainly for the overdue count now reads a line, not a tile.
+- "Total Expected" is no longer its own figure; it appears as "of … expected" under the collected amount.
+
+**Future Considerations.**
+
+- If Business gains a second primary figure (for example, outstanding by age), it should become a second line in the card before it becomes a second card.
+- Let the user choose which supporting line is emphasised.
+
+---
+
 ## 2. Navigation & Reachability
 
 ### UX-2.1 · Bottom tab bar on mobile, side rail on tablet, expanded side nav on desktop
+
+> **Amended by UX-2.4 (2026-12).** Bottom bar below `lg`, side nav from `lg` — that part stands. "Max 4 slots, plus the FAB above it" is replaced by five fixed slots with the add button docked in the centre. The "More" overflow this entry anticipated now exists, in Business mode only. There is no collapsed rail between `md` and `lg`; the tab bar runs up to `lg`.
 
 **Decision.**
 
@@ -167,6 +201,8 @@ Decisions are grouped by concern:
 
 ### UX-2.3 · Navigation hierarchy is flat: Dashboard, Analytics, Ledgers/Recurring, Settings
 
+> **Amended by UX-2.4 (2026-12).** Still flat. Personal mode has four destinations (Home, Expenses, Analytics, Settings). Business mode adds Business as a fifth; rather than re-labelling a slot, Analytics and Settings move under More.
+
 **Decision.** Only four top-level destinations. Deeper surfaces are reached via **cards on the dashboard**, **rows in a list**, or **sheets**, not via nested nav.
 
 **Reason.** Deep hierarchies (three or more levels) force users to remember paths ([NN/g, "Depth vs Breadth"](https://www.nngroup.com/articles/menu-design/)). ExpenStream's data is naturally shallow: a workspace has expenses, budgets, categories, ledgers — none of which need their own nav slot when they can be surfaced contextually. Flat nav also aligns with the four-slot tab-bar constraint (UX-2.1).
@@ -184,6 +220,71 @@ Decisions are grouped by concern:
 **Future Considerations.**
 
 - If envelope budgets (Horizon 2) become a daily surface, they may earn a card group on the dashboard rather than a nav slot.
+
+---
+
+### UX-2.4 · The tab bar is always five slots with the add button docked in the centre; Business mode moves Analytics and Settings under "More"
+
+**Supersedes UX-3.3. Amends UX-2.1 and UX-2.3.**
+
+**Decision.** Below `lg` the tab bar has exactly five slots: two destinations, the add button, two more. Every tab shows icon and label.
+
+- **Personal:** Home · Expenses · **+** · Analytics · Settings.
+- **Business mode:** Home · Expenses · **+** · Business · More. More opens a small list above the bar with Analytics and Settings.
+
+The add button is a 48 px filled circle in the third slot in both modes. It opens the expense form, or the ledger form on Business routes; long-press opens quick add. It is hidden only on a ledger detail, where the slot stays empty. More is a disclosure — a button with `aria-expanded` and a list of links — not an ARIA menu; Escape closes it and returns focus.
+
+**Reason.** Three problems, all visible in the shipped app:
+
+1. The floating add button sat over content at the bottom-right of every screen, including the last rows of a list.
+2. The bar showed a label only under the active tab, so the other destinations were unlabelled icons.
+3. Turning on Business mode added a sixth column. The add button slid off-centre and every other tab shifted — a control the user taps from muscle memory moved because of a setting.
+
+Docking removes the overlap. Fixing the count at five keeps the add button and the first two tabs in the same place in every mode, and leaves each tab wide enough for a label at 320 px.
+
+**Alternatives Considered.**
+
+- _Six columns in Business mode._ Rejected: this was the behaviour being fixed. At 320 px each slot is about 53 px; labels truncate and the add button is off-centre.
+- _Keep the floating button and add bottom padding._ Rejected: it still covers content mid-scroll, and the bar still has no room for labels beside it.
+- _Replace Analytics with Business in Business mode, no More._ Rejected: removes a destination outright. Analytics stays reachable, one tap further.
+- _A full-height "More" sheet._ Rejected for two items: a sheet is a heavy surface for a two-row list.
+- _`role="menu"` for More._ Rejected: these are navigation links. A menu role promises arrow-key behaviour and removes the links from the Tab order; a disclosure is the simpler, correct pattern.
+
+**Trade-offs.**
+
+- In Business mode, Analytics and Settings take two taps. They were chosen as the overflow by judgement — they seemed the least frequent of the five for someone working in Business mode. There is no usage data behind that choice.
+- The add button has no visible text label; it relies on its position, shape, and accessible name.
+- Screens with no add action (Analytics, Settings) still show the add button. Accepted: a stable bar matters more than per-screen tidiness, and adding an expense from anywhere is the point.
+
+**Future Considerations.**
+
+- Let the user choose which destinations sit in the bar and which go under More.
+- If a sixth destination ever ships in Personal mode, it goes under More; the bar does not grow.
+- Revisit the overflow choice if it turns out Business users open Analytics more than Expenses.
+
+---
+
+### UX-2.5 · Every top-level screen shares one header: context on the left, quiet icon actions on the right
+
+**Decision.** Home, Expenses, Analytics, and Business use the same [`PageHeader`](../src/components/layout/PageHeader.tsx). The left side holds the screen's context — the month switcher on month-scoped screens, a plain title otherwise. The right side holds icon-only actions (sync status, export, share, help) at 44 px with no chrome. Anything that needs width — the Analytics period selector, search — gets its own row beneath. The header is opaque in the page colour.
+
+**Reason.** Each screen had grown its own header: different heights, different action styles, and sticky bars in a colour that did not match the page behind them. Moving between tabs made the top of the screen jump. One component makes the month switcher land in the same place on every month-scoped screen, so changing month is the same gesture everywhere.
+
+**Alternatives Considered.**
+
+- _A large collapsing title on every screen._ Rejected: on month-scoped screens the month _is_ the title; a second title above it spends a row to say what the active tab already says.
+- _Actions in an overflow (⋯) menu._ Rejected while there are three or fewer: hiding sync status and export behind a tap costs more than three quiet icons.
+- _Per-screen headers kept, restyled to match._ Rejected: that is how they drifted apart.
+
+**Trade-offs.**
+
+- Icon-only actions depend on recognisable icons and accessible names; there is no visible text.
+- Under 360 px the month name is abbreviated to keep the switcher and three actions on one row.
+- Settings keeps a plain title row of its own rather than `PageHeader`, since it has no actions.
+
+**Future Considerations.**
+
+- A fourth action on any screen should trigger the overflow menu rather than a tighter row.
 
 ---
 
@@ -239,6 +340,8 @@ Decisions are grouped by concern:
 
 ### UX-3.3 · Exactly one Floating Action Button per screen, tied to the screen's most frequent action
 
+> **Superseded by UX-2.4 (2026-12).** "One primary add action, one tap from anywhere" survives. The floating placement, hide-on-scroll, and per-screen variants do not. Kept for history.
+
 **Decision.** Every screen with a primary generative action exposes exactly one FAB. On the dashboard: **+ Add expense**. On Ledgers: **+ New ledger**. On Recurring: **+ New recurring**. Analytics and Settings have no FAB. The FAB hides on scroll-down and reappears on scroll-up.
 
 **Reason.** The FAB is the fastest path to the app's most-used action. In telemetry-free terms: entering an expense is the reason the user opened the app in 80%+ of sessions (Persona A/D use case). Making that action reachable in one thumb-tap from the reachable arc collapses time-to-first-expense to near-zero. Two FABs would force the user to _choose_ before acting, which is the opposite of the calm hierarchy the design system enforces.
@@ -262,6 +365,8 @@ Decisions are grouped by concern:
 ---
 
 ### UX-3.4 · Quick Add exists as an install-scoped shortcut, distinct from the FAB
+
+> **Amended by UX-2.4 (2026-12).** Read "FAB" below as the docked add button. Long-pressing that button also opens an in-app quick-add sheet; the manifest shortcut described here is unchanged.
 
 **Decision.** Installed PWAs register a **shortcut** in the manifest (`shortcuts[]`) labeled "Quick Add" that deep-links directly to the expense sheet with the amount pad focused. On desktop this appears in the Windows jump list / macOS dock menu; on Android it appears via long-press on the home-screen icon.
 
@@ -384,6 +489,37 @@ Decisions are grouped by concern:
 
 ---
 
+### UX-4.5 · Expense rows: tap edits, swipe reveals Repeat and Delete, and selection is a mode
+
+**Decision.** In the expense list:
+
+- **Tap** a row to open it for editing.
+- **Swipe left** to reveal a two-action tray — Repeat and Delete. A full swipe deletes. Delete stays optimistic with Undo (UX-4.2).
+- **Select**, in the list toolbar, switches the list into selection mode. Rows and day headers gain checkboxes, the toolbar shows the count and the batch action, and leaving the mode clears the selection.
+- From `sm` up, Duplicate / Edit / Delete appear on hover and keyboard focus instead of the tray. On phones the same three buttons stay in the accessibility tree, visually hidden until focused, because the tray itself is hidden from assistive technology. With focus on a row, Enter edits, Delete removes, and Space selects.
+
+**Reason.** On phones each row carried a permanent checkbox plus Duplicate and Delete icons. That left little room for the remark and amount, and made every row look like a form. Bulk selection is occasional; reading the list is constant. Moving selection behind a mode gives the row back to its content, and keeps the two most common row actions one swipe away.
+
+**Alternatives Considered.**
+
+- _Long-press to enter selection._ Rejected as the only route: undiscoverable, and long-press is already used on category chips (peek) and the add button (quick add). A visible "Select" is unambiguous.
+- _Permanent checkboxes and icons._ Rejected: the state being replaced.
+- _A ⋯ menu on every row._ Rejected: a third tap target per row, and two taps for every action.
+- _Swipe right for a second set of actions._ Rejected: it can conflict with the browser's edge back-swipe.
+
+**Trade-offs.**
+
+- Swipe actions are invisible until discovered. Mitigated by a one-time nudge animation on the first row; a sighted touch user who never finds the swipe can still delete through Select.
+- Bulk delete is now two steps (Select, then pick rows) instead of one.
+- The visually hidden buttons on phones are a second path to the same actions and must be kept in step with the tray. A contract test asserts they exist.
+
+**Future Considerations.**
+
+- Bulk re-categorise and bulk export from selection mode.
+- Let the user choose the second swipe action.
+
+---
+
 ## 5. Data Visualization
 
 ### UX-5.1 · Charts are quiet: minimal chrome, no legends unless needed, no gridlines except horizontal
@@ -457,6 +593,32 @@ Decisions are grouped by concern:
 **Future Considerations.**
 
 - Time-machine playback (Horizon 2) is the one place chart re-animation is meaningful — it's telling a story, not confirming a state.
+
+---
+
+### UX-5.4 · The Home chart is one bar per day on a square-root scale, with the pace line on the same scale
+
+**Decision.** The chart in the Home hero is a daily bar chart: one bar per day of the month, a dashed line at the daily pace, today in full accent, anomaly days in amber. Bar height is the square root of the day's spend relative to the scale maximum. There is no value axis. Tap or hover a day for the exact amount and its share of the daily budget; arrow keys step through days that have spend.
+
+**Reason.** The previous chart was an animated "stream" that looked like a chart and could not be read as one. Bars per day answer a real question: which days did the money go? The square-root scale exists because real months have one or two very large days (rent, a card bill). On a linear scale those days are full height and every other day is a sliver on the baseline, so the chart shows nothing but rent. Square root keeps the big day biggest while leaving ordinary days tall enough to compare.
+
+**Alternatives Considered.**
+
+- _Linear scale._ Rejected: honest but useless for most months, for the reason above.
+- _Linear scale with the tallest bars clipped and marked._ Rejected: a clipped bar hides how large the day was and needs a legend to explain the mark.
+- _Logarithmic scale._ Rejected: compresses too far — a ₹200 day and a ₹2,000 day look similar — and cannot place zero.
+- _Cumulative line against a budget line._ A good chart, but Analytics already compares pace against budget (Spending Velocity), and the meter above this chart carries the running total. Home shows the day pattern.
+
+**Trade-offs.**
+
+- **Heights are not proportional.** A bar twice as tall is four times the spend. This is why the chart has no value axis and why exact values are one tap away; the pace line is drawn on the same scale, so "above pace" and "below pace" are always true.
+- A reader who assumes a linear scale will underestimate the largest days.
+- The component keeps the name `SpendingStream` and its "Spending stream" accessible label, which existing contract tests assert.
+
+**Future Considerations.**
+
+- Offer a linear / square-root toggle if users report misreading it.
+- Rename the component once the contract tests are updated alongside.
 
 ---
 
@@ -647,6 +809,79 @@ Decisions are grouped by concern:
 
 ---
 
+### UX-7.5 · Depth comes from surface steps: closer to the user is lighter, in both themes
+
+**Decision.** The page is the darkest layer in dark and the warmest in light. A card is one step lighter than the page, with a single hairline edge. A sheet is a step above a card, a popover a step above that. A group inside a card is a "well" one step off the card with no border. A resting card has a whisper of shadow in light and none in dark; real shadows are kept for things that float. No grain, glow, gradient page backgrounds, or backdrop blur on app chrome.
+
+**Reason.** In dark mode the card colour was darker than the tinted page behind it, so cards read as holes; sticky bars used a third, blacker colour and looked pasted on. Shadows cannot fix that — a shadow on a near-black page is nearly invisible. Ordering the surfaces by lightness gives depth that survives any screen and any brightness, and makes "what is on top of what" readable without decoration.
+
+**Alternatives Considered.**
+
+- _Stronger shadows in dark._ Rejected: needs a lighter page to be visible, which is the same change by a longer route.
+- _Borders only, one surface colour._ Rejected: flat; sheets and popovers would not separate from cards.
+- _Translucent, blurred surfaces._ Rejected: costly on low-end Android, lowers text contrast over busy content, and is the "glassy fintech" look [DESIGN_SYSTEM.md §0](DESIGN_SYSTEM.md) sets out to avoid.
+
+**Trade-offs.**
+
+- `--surface-secondary` changed meaning, from "card" to "well inside a card". Existing token names were kept and their values and roles re-tuned in one change rather than through a deprecation window ([ADR-0002](adr/0002-design-system-2026-2-surface-and-type-retune.md) records why).
+- With flatter cards, hierarchy leans harder on spacing and type. Sloppy spacing shows.
+- Grain and the cream card colour of the earlier light theme are gone; cards are near-white on warm paper. The light theme is cleaner and a little less distinctive.
+
+**Future Considerations.**
+
+- A high-contrast theme can reuse the same stack with wider steps.
+- Sunset theme values should be re-checked against the "closer is lighter" rule.
+
+---
+
+### UX-7.6 · A category's colour is a dot, a tint, or a chart mark — never a fill behind text
+
+**Decision.** Category colour appears in three forms only: an 8 px dot beside a label, a 16–18 % tint behind an icon ([`CategoryIcon`](../src/components/ui/CategoryIcon.tsx)), or a mark in a chart. A selected category chip takes the accent tint and border, with the category as a dot. Text on any accent, business, or danger fill uses `--on-accent`, which is white in light and ink in dark.
+
+**Reason.** Category colours are chosen by the user, so their contrast against white or dark text is unknown in advance — a pale yellow chip with white text is unreadable, and nothing in the product prevented it. Saturated chips also made the filter row the loudest thing on the Expenses screen, louder than the amounts. In dark mode the accent fills are pastels: white on amber measures about 2.2 : 1, ink about 9 : 1.
+
+**Alternatives Considered.**
+
+- _Compute black or white text per colour._ Rejected: fixes contrast but keeps a row of saturated blocks, and mid-tone colours pass neither way.
+- _Restrict the category palette to vetted colours._ Rejected: takes a choice away from the user (UX-7.2) to solve a rendering problem.
+- _Outline chips in the category colour._ Rejected: thin coloured outlines fail the 3 : 1 non-text contrast target for light colours.
+
+**Trade-offs.**
+
+- Categories are less instantly distinguishable by colour alone; the label does more of the work. That is consistent with UX-9.2.
+- Selected state is now the same accent tint for every category, so "which chip is selected" no longer doubles as "which colour is it".
+
+**Future Considerations.**
+
+- Warn in the category editor when a chosen colour is too close to the surface to be seen as a dot.
+
+---
+
+### UX-7.7 · Two type families, sentence case; money is set in the body face with tabular figures
+
+**Decision.** Sora for page titles and the one hero amount per screen; Plus Jakarta Sans for everything else, including all other money. Amounts use tabular figures. Section titles are sentence case at about 15 px / 600. No uppercase labels, no letter-spaced eyebrows, no italics, no monospace.
+
+**Reason.** The interface had three families — a display face, a body face, and DM Mono for amounts — plus uppercase tracked labels on nearly every card. Monospace made amounts look like code and sat awkwardly beside proportional text on the same line; the uppercase labels all shouted at the same volume, so none of them led. Sora has no italic, so every italic heading was a synthesised slant. Two families and sentence case let size and weight carry the hierarchy. Tabular figures keep columns of amounts aligned without a monospace face; both families support them.
+
+**Alternatives Considered.**
+
+- _Keep DM Mono for amounts._ Rejected for the reasons above. It does align digits, but so do tabular figures.
+- _One family for everything._ Considered. Kept Sora for titles and the hero amount because the app would otherwise lose most of its character; it is used in few enough places that it stays a voice rather than noise.
+- _Keep uppercase for the smallest labels only._ Rejected: partial rules drift. "Never" is easier to hold than "only under 12 px".
+
+**Trade-offs.**
+
+- Proportional currency symbols and separators mean amounts are tabular in their digits only; mixed-currency columns do not align perfectly on the symbol.
+- Without uppercase, small labels separate from values by colour and weight alone. That needs the muted text tokens to stay AA, which they do ([DESIGN_SYSTEM.md §5.2, §6.2](DESIGN_SYSTEM.md)).
+- The shareable Monthly Postcard image is drawn on a canvas with its own font string and still uses an italic serif; it was not changed.
+
+**Future Considerations.**
+
+- Bring the postcard canvas onto the same two families.
+- Remove the `--font-numeric` alias once nothing references it.
+
+---
+
 ## 8. Trust, Privacy & Security posture
 
 ### UX-8.1 · No bank linking, ever — surfaced as a visible product promise
@@ -685,7 +920,7 @@ Decisions are grouped by concern:
 
 **Trade-offs.**
 
-- Layouts have to accommodate variable-width numerics — tabular figures (DM Mono) help, but very large amounts on narrow phones still force wrap.
+- Layouts have to accommodate variable-width numerics — tabular figures help (set in the body family since 2026.2, UX-7.7), but very large amounts on narrow phones still force wrap.
 - Locale handling is complex and must be tested per target geography.
 
 **Future Considerations.**
@@ -1006,4 +1241,4 @@ Decisions are grouped by concern:
 
 ---
 
-**Last reviewed:** 2026-07-23
+**Last reviewed:** 2026-12-02

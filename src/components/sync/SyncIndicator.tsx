@@ -1,6 +1,6 @@
 "use client";
 
-import { Wifi, WifiOff, RefreshCw, AlertCircle } from "lucide-react";
+import { WifiOff, RefreshCw, AlertCircle } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { trySyncPush } from "@/lib/syncEngine";
@@ -12,38 +12,41 @@ export function SyncIndicator() {
   const effective = isOnline ? syncStatus : "offline";
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center px-2.5" role="status">
+      {/* Healthy sync is the default, so it is the quietest state: one small dot. */}
       {effective === "synced" && (
-        <div className="flex items-center gap-1" style={{ color: 'var(--success-text)' }} title="Synced">
-          <div className="h-2 w-2 rounded-full" style={{ background: 'var(--success)' }} />
-          <Wifi size={14} />
-        </div>
+        <span className="flex h-6 w-4 items-center justify-center" title="Synced">
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--success)' }} aria-hidden="true" />
+          <span className="sr-only">Synced</span>
+        </span>
       )}
       {effective === "syncing" && (
-        <div className="flex items-center gap-1" style={{ color: 'var(--secondary-text)' }} title="Syncing...">
-          <RefreshCw size={14} className="animate-spin" />
-        </div>
+        <span className="flex h-6 w-4 items-center justify-center" style={{ color: 'var(--text-tertiary)' }} title="Syncing...">
+          <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+          <span className="sr-only">Syncing</span>
+        </span>
       )}
       {effective === "offline" && (
-        <div className="flex items-center gap-1" style={{ color: 'var(--text-muted)' }} title="Offline">
-          <WifiOff size={14} />
+        <span className="flex items-center gap-1" style={{ color: 'var(--text-muted)' }} title="Offline">
+          <WifiOff size={15} aria-hidden="true" />
+          <span className="sr-only">Offline</span>
           {pendingCount > 0 && (
-            <span className="ml-0.5 rounded-full px-1.5 py-0.5 text-caption font-bold text-white" style={{ background: 'var(--warning)' }}>
+            <span className="rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none font-numeric" style={{ background: 'var(--warning-soft)', color: 'var(--warning-text)' }}>
               {pendingCount}
             </span>
           )}
-        </div>
+        </span>
       )}
       {effective === "error" && (
         <button
           onClick={() => trySyncPush(undefined, true)}
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-[var(--surface-secondary)]"
-          style={{ color: 'var(--danger)' }}
+          className="flex min-h-11 items-center gap-1 rounded-ui-full px-2 transition-colors hover:bg-[var(--surface-secondary)]"
+          style={{ color: 'var(--danger-text)' }}
           title="Sync failed — tap to retry"
           aria-label="Retry sync"
         >
-          <AlertCircle size={14} />
-          <span className="text-caption font-medium">Retry</span>
+          <AlertCircle size={15} aria-hidden="true" />
+          <span className="text-xs font-medium">Retry</span>
         </button>
       )}
     </div>

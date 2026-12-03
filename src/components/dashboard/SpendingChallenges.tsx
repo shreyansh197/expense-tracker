@@ -71,18 +71,17 @@ export function SpendingChallenges() {
   return (
     <div className="card-terrain overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between p-4">
+      <div className="flex items-center justify-between p-5 pb-3">
         <div className="flex items-center gap-2">
-          <Trophy size={15} style={{ color: "var(--accent)" }} />
-          <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Challenges</h3>
+          <Trophy size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+          <h3 className="text-section-title">Challenges</h3>
         </div>
         {active.length < 3 && (
           <button
             onClick={() => setShowPicker((o) => !o)}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors"
-            style={{ background: "var(--surface-secondary)", color: "var(--text-secondary)" }}
+            className="chip -my-1"
           >
-            <Plus size={12} />
+            <Plus size={14} aria-hidden="true" />
             New
           </button>
         )}
@@ -90,7 +89,7 @@ export function SpendingChallenges() {
 
       {/* Active challenges */}
       {active.length > 0 && (
-        <div className="space-y-2 px-4 pb-3">
+        <div className="space-y-2 px-5 pb-5">
           {active.map((challenge) => {
             const template = CHALLENGE_TEMPLATES.find((t) => t.id === challenge.templateId);
             if (!template) return null;
@@ -108,7 +107,7 @@ export function SpendingChallenges() {
 
       {/* Recent completions */}
       {active.length === 0 && recent.length > 0 && (
-        <div className="px-4 pb-3">
+        <div className="px-5 pb-4">
           {recent.map((c) => {
             const template = CHALLENGE_TEMPLATES.find((t) => t.id === c.templateId);
             if (!template) return null;
@@ -125,8 +124,8 @@ export function SpendingChallenges() {
 
       {/* Empty state */}
       {active.length === 0 && recent.length === 0 && !showPicker && (
-        <div className="px-4 pb-4">
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        <div className="px-5 pb-5">
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
             Start a micro-challenge to build better spending habits.
           </p>
         </div>
@@ -141,7 +140,7 @@ export function SpendingChallenges() {
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="overflow-hidden border-t"
-            style={{ borderColor: "var(--border-default)" }}
+            style={{ borderColor: "var(--border-subtle)" }}
           >
             {/* How it works */}
             <div className="mx-3 mt-3 mb-2 rounded-lg p-2.5 flex gap-2" style={{ background: "var(--surface-secondary)" }}>

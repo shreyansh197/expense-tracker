@@ -46,7 +46,7 @@ export function Sidebar() {
   const overBudget = budgetUsedPercent > 100;
 
   return (
-    <aside aria-label="Sidebar" className="hidden lg:flex lg:w-[4rem] xl:w-[15rem] lg:flex-col transition-[width] duration-200 group/sidebar" style={{ background: 'linear-gradient(to bottom, color-mix(in srgb, var(--surface) 94%, var(--primary)), var(--surface), color-mix(in srgb, var(--surface-secondary) 40%, var(--surface)))', borderRight: '1px solid var(--border)' }}>
+    <aside aria-label="Sidebar" className="hidden lg:flex lg:w-[4rem] xl:w-[15rem] lg:flex-col transition-[width] duration-200 group/sidebar" style={{ background: 'var(--surface)', borderRight: '1px solid var(--border-subtle)' }}>
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 py-5 justify-center xl:justify-start" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
         <Image
@@ -56,11 +56,11 @@ export function Sidebar() {
           height={32}
           className="rounded-lg flex-shrink-0"
         />
-        <span className="hidden xl:inline text-lg font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+        <span className="hidden xl:inline font-display text-[1.0625rem] font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>
           ExpenStream
         </span>
         {settings.businessMode && (
-          <span className="ml-1 hidden xl:inline-flex items-center rounded-full px-2 py-0.5 text-overline font-semibold uppercase tracking-wider" style={{ background: 'var(--biz-accent-soft)', color: 'var(--biz-accent-text)' }}>
+          <span className="ml-1 hidden xl:inline-flex items-center rounded-full px-2 py-0.5 text-overline font-semibold" style={{ background: 'var(--biz-accent-soft)', color: 'var(--biz-accent-text)' }}>
             Biz
           </span>
         )}
@@ -80,12 +80,12 @@ export function Sidebar() {
               aria-current={isActive ? "page" : undefined}
               title={item.label}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-all duration-200 lg:justify-center xl:justify-start",
+                "flex min-h-11 items-center gap-3 rounded-ui-lg px-3 py-2.5 text-sm font-medium transition-colors lg:justify-center xl:justify-start",
                 isActive
                   ? isBiz
-                    ? "lg:border-l-0 xl:border-l-[3px] bg-[var(--biz-accent-soft)] text-[var(--biz-accent-text)] border-[var(--biz-accent)]"
-                    : "bg-accent-soft text-accent lg:border-l-0 xl:border-l-[3px] border-accent"
-                  : "lg:border-l-0 xl:border-l-[3px] border-transparent hover:bg-[var(--surface-secondary)]"
+                    ? "bg-[var(--biz-accent-soft)] text-[var(--biz-accent-text)]"
+                    : "bg-accent-soft text-accent"
+                  : "hover:bg-[var(--surface-secondary)]"
               )}
               style={!isActive ? { color: 'var(--text-secondary)' } : undefined}
             >
@@ -99,11 +99,11 @@ export function Sidebar() {
       {/* Budget Widget — hidden in rail mode */}
       {hasBudget && (
         <div
-          className="mx-3 mb-3 rounded-xl p-3 hidden xl:block"
+          className="mx-3 mb-3 hidden rounded-ui-lg p-3.5 xl:block"
           style={{ background: 'var(--surface-secondary)' }}
           title={`${formatCurrency(monthlyTotal)} of ${formatCurrency(effectiveBudget)} used`}
         >          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>
+            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
               Budget
             </span>
             <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -147,13 +147,13 @@ export function Sidebar() {
           }}
           title={isBusinessRoute ? "Add Ledger (Ctrl+N)" : "Add Expense (Ctrl+N)"}
           className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all",
+            "flex min-h-11 w-full items-center justify-center gap-2 rounded-ui-lg px-4 text-sm font-semibold transition-colors",
             isBusinessRoute
-              ? "text-white shadow-sm"
-              : "bg-accent text-white hover:bg-cta-hover shadow-sm shadow-accent/20"
+              ? "text-on-accent"
+              : "bg-accent text-on-accent hover:bg-cta-hover"
           )}
           whileTap={{ scale: 0.96 }}
-          style={isBusinessRoute ? { background: 'var(--biz-accent-gradient)', boxShadow: '0 1px 3px var(--focus-ring-biz)' } : undefined}
+          style={isBusinessRoute ? { background: 'var(--biz-accent)' } : undefined}
         >
           <PlusCircle size={18} className="flex-shrink-0" />
           <span className="hidden xl:inline">{isBusinessRoute ? "Add Ledger" : "Add Expense"}</span>

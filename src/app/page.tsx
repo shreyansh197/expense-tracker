@@ -7,6 +7,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { addMoney, mulMoney } from "@/lib/money";
 import { AppShell } from "@/components/layout/AppShell";
 import { MonthSwitcher } from "@/components/layout/MonthSwitcher";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SyncIndicator } from "@/components/sync/SyncIndicator";
 import { RevealOnScroll } from "@/components/motion/RevealOnScroll";
 import { StickyReveal } from "@/components/motion/StickyReveal";
@@ -17,7 +18,7 @@ import { ChevronDown, Flame, TrendingUp, AlertTriangle, Leaf, Sunrise } from "lu
 
 // Skeleton used while "More Insights" dynamic components hydrate
 function InsightSkeleton() {
-  return <div className="h-36 rounded-xl animate-pulse" style={{ background: "var(--surface)" }} />;
+  return <div className="h-36 animate-pulse rounded-[var(--radius-card)]" style={{ background: "var(--surface)" }} />;
 }
 
 // Below-fold widgets — dynamic imports for faster initial paint
@@ -76,7 +77,7 @@ import { NewUserChecklist } from "@/components/onboarding/NewUserChecklist";
 /* â”€â”€ Lightweight fallback for per-section ErrorBoundary â”€â”€â”€â”€â”€â”€ */
 function SectionFallback() {
   return (
-    <div className="card-stone flex items-center justify-center gap-2 py-8 text-xs" style={{ color: 'var(--text-muted)' }}>
+    <div className="card flex items-center justify-center gap-2 py-8 text-xs" style={{ color: 'var(--text-muted)' }}>
       <span>This section couldn&apos;t load.</span>
     </div>
   );
@@ -427,7 +428,7 @@ function DashboardContent() {
 
   return (
     <div
-      className="relative mx-auto min-h-[80vh] max-w-4xl xl:max-w-5xl space-y-5 p-4 sm:p-6 lg:p-8"
+      className="relative mx-auto min-h-[80vh] max-w-4xl xl:max-w-5xl space-y-4 p-4 sm:p-6 lg:p-8"
       onTouchStart={handleSwipeTouchStart}
       onTouchEnd={handleSwipeTouchEnd}
     >
@@ -435,41 +436,43 @@ function DashboardContent() {
       {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
           1. CANOPY HEADER â€” month name + sync
           â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
-      <m.header
-        className="flex items-center justify-between"
+      <m.div
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="min-w-0 flex-1">
+        <PageHeader
+          actions={
+            <>
+              <SyncIndicator />
+              {!loading && expenses.length > 0 && <MonthlyPostcard />}
+              {/* On desktop the sidebar already has Help & Tips — show only on mobile */}
+              <div className="lg:hidden">
+                <QuickHelpButton
+                  showGeneral
+                  pageTips={[
+                    "Tap any category in the breakdown to drill into those expenses",
+                    "Tap a bar in Daily spend to see that day's total — unusual days are amber",
+                    "Set a monthly budget in Settings to unlock the forecast and pace line",
+                    "Add recurring expenses in Settings → Recurring — they auto-log each month",
+                    "Pull down to sync the latest data from the cloud",
+                    "Tap the budget under the total to edit it inline",
+                  ]}
+                  pageLabel="Dashboard"
+                />
+              </div>
+            </>
+          }
+        >
           <MonthSwitcher />
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <SyncIndicator />
-          {!loading && expenses.length > 0 && <MonthlyPostcard />}
-          {/* On desktop the sidebar already has Help & Tips — show only on mobile */}
-          <div className="lg:hidden">
-            <QuickHelpButton
-              showGeneral
-              pageTips={[
-                "Tap any category chip under the spending stream to drill into those expenses",
-                "The stream graph highlights days with unusually high spending in amber",
-                "Set a monthly budget in Settings to unlock the forecast and pace bar",
-                "Add recurring expenses in Settings → Recurring — they auto-log each month",
-                "Pull down to sync the latest data from the cloud",
-                "Tap the hero amount to edit your monthly budget inline",
-              ]}
-              pageLabel="Dashboard"
-            />
-          </div>
-        </div>
-      </m.header>
+        </PageHeader>
+      </m.div>
 
       {/* Install banner */}
       <InstallBanner />
 
       {/* Sentinel: when this leaves viewport, compact sticky hero appears. h-px required for iOS Safari IntersectionObserver */}
-      <div ref={heroSentinelRef} aria-hidden="true" className="h-px" />
+      <div ref={heroSentinelRef} aria-hidden="true" className="-mb-4 h-px" />
 
       {/* Sticky compact hero bar — zero-height rail + animated reveal, so the page never jumps */}
       <StickyReveal show={heroScrolledOut && !heroLoading && expenses.length > 0}>
@@ -582,29 +585,36 @@ function DashboardContent() {
       {!loading && expenses.length > 0 && (
         <RevealOnScroll>
           <>
-            {/* Teaser: always show category breakdown, clipped when collapsed */}
-            <div className="relative overflow-hidden rounded-xl" style={{ maxHeight: exploreOpen ? "none" : "80px" }}>
-              <div className="card-terrain p-5">
-                <Suspense fallback={<SkeletonChart />}>
-                  <CategoryLegend categoryTotals={categoryTotals} onCategoryClick={handleCategoryClick} categoryBudgets={settings.categoryBudgets} />
-                </Suspense>
+            {/* Breakdown: top categories always visible, the rest on demand */}
+            <div className="card-terrain p-5">
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <h3 className="text-section-title">Where it went</h3>
+                <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  {categoryTotals.filter((c) => c.total > 0).length} categories
+                </span>
               </div>
-              {!exploreOpen && (
-                <div className="absolute inset-x-0 bottom-0 h-12 pointer-events-none" style={{ background: "linear-gradient(to bottom, transparent, var(--surface))" }} />
-              )}
+              <Suspense fallback={<SkeletonChart />}>
+                <CategoryLegend
+                  categoryTotals={categoryTotals}
+                  onCategoryClick={handleCategoryClick}
+                  categoryBudgets={settings.categoryBudgets}
+                  limit={exploreOpen ? undefined : 4}
+                />
+              </Suspense>
             </div>
             <button
               onClick={() => setExploreOpen((o) => !o)}
               onPointerEnter={prefetchMoreInsights}
               onFocus={prefetchMoreInsights}
-              className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold transition-colors"
-              style={{ background: "var(--surface-secondary)", color: "var(--text-secondary)" }}
+              className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-ui-full text-sm font-medium transition-colors hover:bg-[var(--surface-secondary)]"
+              style={{ color: "var(--text-secondary)" }}
               aria-expanded={exploreOpen}
             >
               <span>{exploreOpen ? "Show less" : "Explore more"}</span>
               <ChevronDown
-                size={18}
+                size={16}
                 className={cn("transition-transform duration-300", exploreOpen && "rotate-180")}
+                aria-hidden="true"
               />
             </button>
           <AnimatePresence initial={false}>
@@ -614,7 +624,7 @@ function DashboardContent() {
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden space-y-4 pt-1"
+                  className="overflow-hidden space-y-4 pt-2"
                 >
                   <RevealOnScroll>
                     <SpendingForecastCalendar />
@@ -637,13 +647,13 @@ function DashboardContent() {
                   <PostcardPrompt month={currentMonth} year={currentYear} hasExpenses={expenses.length > 0} />
 
                   {/* Budget vs Actuals */}
-                  {budgetVsActualsData.length > 0 && (
+                  {budgetVsActualsData.some((d) => d.budget > 0) && (
                     <RevealOnScroll>
                       <div className="card-terrain p-5">
-                        <h3 className="text-xs font-semibold uppercase tracking-wider mb-4" style={{ color: "var(--text-muted)" }}>
-                          Budget vs Actuals
+                        <h3 className="text-section-title mb-4">
+                          Category budgets
                         </h3>
-                        <BudgetVsActuals data={budgetVsActualsData} formatCurrency={formatCurrency} />
+                        <BudgetVsActuals data={budgetVsActualsData.filter((d) => d.budget > 0)} formatCurrency={formatCurrency} />
                       </div>
                     </RevealOnScroll>
                   )}

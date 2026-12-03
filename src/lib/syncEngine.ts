@@ -493,8 +493,35 @@ function _redactPushError(err: unknown, status?: number): string {
   return "unknown";
 }
 
-export async function enqueueMutation(
-  mutation: Omit<IDBMutation, "localId" | "createdAt" | "workspaceId" | "attempts" | "nextRetryAt" | "lastError">,
+type NewMutation = Omit<IDBMutation, "localId" | "createdAt" | "workspaceId" | "attempts" | "nextRetryAt" | "lastError">;
+
+function _isEncryptedPayload(data: Record<string, unknown> | undefined): boolean {
+  return typeof data?.__enc === "string";
+}
+
+/**
+ * Encrypt a mutation's payload at rest (when an encryption key is available).
+ *
+ * WebCrypto is asynchronous and escapes Dexie's transaction zone, so this must
+ * run BEFORE opening a transaction. Awaiting it inside one (even via
+ * `Dexie.waitFor`) strands the queue write outside the transaction: the
+ * transaction then waits on that write until Dexie's 60s `waitFor` timeout,
+ * rolls back the local change, and the orphaned write still reaches the queue.
+ * Pass the result to `enqueueMutation`, which then only does Dexie work.
+ */
+export async function prepareMutation<T extends NewMutation>(mutation: T): Promise<T> {
+  if (_isEncryptedPayload(mutation.data)) return mutation;
+  if (!hasEncryptionKey() || !mutation.data || Object.keys(mutation.data).length === 0) return mutation;
+  return { ...mutation, data: { __enc: await encryptJSON(mutation.data) } };
+}
+
+/**
+ * Queue a mutation. Inside a Dexie transaction, pass a mutation that already went
+ * through `prepareMutation`: the queue write is then the only thing awaited, and
+ * it is a Dexie promise (no native promise to lose the transaction zone on).
+ */
+export function enqueueMutation(
+  mutation: NewMutation,
   workspaceId: string,
 ): Promise<void> {
   // Never evict queued mutations: each one is an unsynced user change, so dropping
@@ -502,30 +529,33 @@ export async function enqueueMutation(
 
   syncLog("enqueue", `${mutation.table}:${mutation.operation} id=${mutation.id?.slice(0,8)}… key=${mutation.idempotencyKey}`);
 
-  // Encrypt mutation data at rest if encryption key is available
-  let storedData = mutation.data;
-  if (hasEncryptionKey() && mutation.data && Object.keys(mutation.data).length > 0) {
-    const encrypted = await encryptJSON(mutation.data);
-    storedData = { __enc: encrypted };
-  }
+  const write = (data: Record<string, unknown>) => {
+    const queued = db.mutations.add({
+      ...mutation,
+      data,
+      workspaceId,
+      createdAt: Date.now(),
+      attempts: 0,
+      nextRetryAt: 0,
+      lastError: null,
+    });
 
-  await db.mutations.add({
-    ...mutation,
-    data: storedData,
-    workspaceId,
-    createdAt: Date.now(),
-    attempts: 0,
-    nextRetryAt: 0,
-    lastError: null,
-  });
+    // Register Background Sync so the SW wakes us when connectivity returns
+    if ("serviceWorker" in navigator && "SyncManager" in window) {
+      navigator.serviceWorker.ready
+        .then((reg) => (reg as unknown as { sync: { register: (tag: string) => Promise<void> } }).sync.register("mutation-push"))
+        .catch(() => { /* Background Sync not supported or denied */ });
+    }
+    return queued.then(() => undefined);
+  };
 
-  // Register Background Sync so the SW wakes us when connectivity returns
-  if ("serviceWorker" in navigator && "SyncManager" in window) {
-    navigator.serviceWorker.ready
-      .then((reg) => (reg as unknown as { sync: { register: (tag: string) => Promise<void> } }).sync.register("mutation-push"))
-      .catch(() => { /* Background Sync not supported or denied */ });
+  // Callers outside a transaction may pass plaintext; only then is encrypting here safe.
+  if (_isEncryptedPayload(mutation.data) || !hasEncryptionKey() || !mutation.data || Object.keys(mutation.data).length === 0) {
+    return write(mutation.data);
   }
+  return prepareMutation(mutation).then((prepared) => write(prepared.data));
 }
+
 
 // ── Pull changes from server into IDB ──
 

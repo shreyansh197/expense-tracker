@@ -224,7 +224,7 @@ export function LedgerForm({ initial, onSubmit, onCancel, submitLabel = "Create 
         <m.button
           type="submit"
           disabled={submitting || !name.trim() || !expectedAmount}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white shadow-sm disabled:opacity-50" style={{ background: 'var(--biz-accent)' }}
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-on-accent shadow-sm disabled:opacity-50" style={{ background: 'var(--biz-accent)' }}
           onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--biz-accent-hover)'; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--biz-accent)'; }}
           whileTap={{ scale: 0.97 }}

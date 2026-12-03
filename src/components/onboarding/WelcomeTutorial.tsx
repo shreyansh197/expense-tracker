@@ -109,7 +109,7 @@ export function WelcomeTutorial({ onComplete, onSetup }: WelcomeTutorialProps) {
               />
             ))}
           </div>
-          <h1 className="font-display italic text-2xl" style={{ color: "var(--text-primary)" }}>
+          <h1 className="font-display font-semibold tracking-tight text-2xl" style={{ color: "var(--text-primary)" }}>
             ExpenStream
           </h1>
         </m.div>
@@ -183,7 +183,7 @@ export function WelcomeTutorial({ onComplete, onSetup }: WelcomeTutorialProps) {
             )}
 
             <h2
-              className="font-display italic whitespace-pre-line"
+              className="font-display font-semibold tracking-tight whitespace-pre-line"
               style={{ color: "var(--text-primary)", fontSize: "1.5rem", lineHeight: 1.25 }}
             >
               {current.title}
@@ -201,7 +201,7 @@ export function WelcomeTutorial({ onComplete, onSetup }: WelcomeTutorialProps) {
               <div className="mt-6 space-y-5 text-left">
                 {/* Currency selector */}
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider mb-2 block" style={{ color: "var(--text-tertiary)" }}>
+                  <label className="text-xs font-semibold mb-2 block" style={{ color: "var(--text-tertiary)" }}>
                     Currency
                   </label>
                   <div className="flex gap-2">
@@ -212,7 +212,7 @@ export function WelcomeTutorial({ onComplete, onSetup }: WelcomeTutorialProps) {
                         className="flex-1 rounded-xl px-3 py-2.5 text-sm font-medium transition-all"
                         style={{
                           background: currency === c.code ? "var(--accent)" : "var(--surface-secondary)",
-                          color: currency === c.code ? "#fff" : "var(--text-secondary)",
+                          color: currency === c.code ? "var(--on-accent)" : "var(--text-secondary)",
                           border: currency === c.code ? "1px solid transparent" : "1px solid var(--border)",
                         }}
                       >
@@ -224,7 +224,7 @@ export function WelcomeTutorial({ onComplete, onSetup }: WelcomeTutorialProps) {
 
                 {/* Budget input */}
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider mb-2 block" style={{ color: "var(--text-tertiary)" }}>
+                  <label className="text-xs font-semibold mb-2 block" style={{ color: "var(--text-tertiary)" }}>
                     Monthly budget
                   </label>
                   <div className="relative">
@@ -307,7 +307,7 @@ export function WelcomeTutorial({ onComplete, onSetup }: WelcomeTutorialProps) {
           )}
           <button
             onClick={next}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-3 text-sm font-medium text-white transition-all active:scale-95"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-3 text-sm font-medium text-on-accent transition-all active:scale-95"
             style={{ background: "var(--accent)" }}
           >
             {isLast ? "Get started" : screen === 0 ? "Begin" : "Next"}

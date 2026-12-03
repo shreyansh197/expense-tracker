@@ -392,7 +392,7 @@ export function AutoRulesManager() {
             <button
               onClick={handleAdd}
               disabled={!name.trim() || (condField !== "is_recurring" && (condOp === "between" ? !condValue.trim() || !condValue2.trim() : !condValue.trim()))}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-white disabled:opacity-40 transition-colors"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-on-accent disabled:opacity-40 transition-colors"
               style={{ background: 'var(--secondary)' }}
             >
               {editingId ? "Update Rule" : "Create Rule"}

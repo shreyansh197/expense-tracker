@@ -51,7 +51,7 @@ export function ThisMonthOverview({
     <m.section aria-labelledby={headingId} className="card-terrain space-y-5 p-5" variants={fadeUp} initial="initial" animate="animate">
       <div>
         <div className="flex items-center gap-1.5">
-          <h2 id={headingId} className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+          <h2 id={headingId} className="text-[0.8125rem] font-normal" style={{ color: "var(--text-muted)" }}>
             Spent in {monthName} {year}
           </h2>
           <InfoTooltip title="How this month is read">
@@ -62,11 +62,11 @@ export function ThisMonthOverview({
             </p>
           </InfoTooltip>
         </div>
-        <p className="mt-1 font-display text-hero-amount leading-none font-numeric" style={{ color: "var(--text-primary)" }}>
+        <p className="mt-2 text-hero-amount" style={{ color: "var(--text-primary)" }}>
           {formatCurrency(total)}
         </p>
         {remaining !== null && (
-          <p className="mt-2 text-sm" style={{ color: remaining < 0 ? "var(--danger-text)" : "var(--text-secondary)" }}>
+          <p className="mt-2.5 text-sm" style={{ color: remaining < 0 ? "var(--danger-text)" : "var(--text-secondary)" }}>
             {remaining >= 0
               ? `${formatCurrency(remaining)} left of ${formatCurrency(budget)}`
               : `${formatCurrency(Math.abs(remaining))} over the ${formatCurrency(budget)} budget`}
@@ -74,7 +74,7 @@ export function ThisMonthOverview({
           </p>
         )}
         {sentences.length > 0 && (
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--text-primary)" }}>
             {sentences.join(" ")}
           </p>
         )}

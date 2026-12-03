@@ -203,7 +203,7 @@ export function AccountCard() {
           <button
             onClick={() => setShowAvatarPopup(!showAvatarPopup)}
             disabled={avatarUploading}
-            className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full text-white shadow-sm transition-colors"
+            className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full text-on-accent shadow-sm transition-colors"
             style={{ background: 'var(--secondary)' }}
           >
             {avatarUploading ? <Loader2 size={10} className="animate-spin" /> : <Camera size={10} />}
@@ -264,7 +264,7 @@ export function AccountCard() {
       {/* Fullscreen photo viewer — portaled to body to avoid scroll/overflow issues */}
       {showFullPhoto && avatarSrc && createPortal(
         <div
-          className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in"
+          className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 animate-in fade-in"
           onClick={() => setShowFullPhoto(false)}
         >
           <button
@@ -337,7 +337,7 @@ export function AccountCard() {
               <button
                 onClick={handlePasswordChange}
                 disabled={pwSaving}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50 transition-colors"
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-on-accent disabled:opacity-50 transition-colors"
                 style={{ background: 'var(--secondary)' }}
               >
                 {pwSaving ? "Saving..." : "Save"}
@@ -357,7 +357,7 @@ export function AccountCard() {
       {/* Workspace Switcher */}
       {workspaces.length > 1 && (
         <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>Switch Workspace</p>
+          <p className="mb-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Switch Workspace</p>
           <div className="space-y-1">
             {workspaces
               .filter((w) => w.id !== activeWorkspaceId)
@@ -380,7 +380,7 @@ export function AccountCard() {
 
       {/* GDPR: Download my data */}
       <div className="pt-4" style={{ borderTop: '1px solid var(--border)' }}>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>Data & Privacy</p>
+        <p className="mb-2 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Data & Privacy</p>
         <p className="mb-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
           You can request a full copy of your data at any time (GDPR Art. 20).
         </p>
@@ -399,7 +399,7 @@ export function AccountCard() {
 
       {/* Delete Account */}
       <div className="pt-4" style={{ borderTop: '1px solid var(--border)' }}>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--danger-text)' }}>Danger Zone</p>
+        <p className="mb-2 text-xs font-medium" style={{ color: 'var(--danger-text)' }}>Danger Zone</p>
         <p className="mb-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
           Permanently delete your account, all workspaces, expenses, and settings. This cannot be undone.
         </p>

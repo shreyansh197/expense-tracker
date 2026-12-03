@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Sora, Plus_Jakarta_Sans, DM_Mono } from "next/font/google";
+import { Sora, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
@@ -18,13 +18,6 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
   variable: "--font-jakarta",
   weight: ["300", "400", "500", "600", "700"],
-});
-
-const mono = DM_Mono({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-dm-mono",
-  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
@@ -63,7 +56,7 @@ export const viewport: Viewport = {
   //   address-bar animations, causing scroll jank.
   // Keyboard awareness is handled entirely by the Visual Viewport API
   // (useVisualViewport hook) without changing the viewport model at all.
-  themeColor: "#FAF7F2",
+  themeColor: "#F6F3EE",
 };
 
 export default async function RootLayout({
@@ -73,7 +66,7 @@ export default async function RootLayout({
 }>) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning className={`${sora.variable} ${jakarta.variable} ${mono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${sora.variable} ${jakarta.variable}`}>
       <head>
         {/* Preconnect to font and Supabase origins to cut TTFB */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />

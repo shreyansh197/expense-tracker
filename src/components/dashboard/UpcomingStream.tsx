@@ -1,22 +1,13 @@
 "use client";
 
-import { useMemo, Fragment } from "react";
-import {
-  Calendar, Repeat,
-  Tv, Car, ShoppingCart, UtensilsCrossed, ShoppingBag,
-  MoreHorizontal, CreditCard, Wifi, TrendingUp, Tag, Package,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { useMemo } from "react";
+import { Calendar } from "lucide-react";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getAllCategories, buildCategoryMap } from "@/lib/categories";
 import { addMoney } from "@/lib/money";
 import type { RecurringExpense } from "@/types";
-
-const ICON_MAP: Record<string, LucideIcon> = {
-  Tv, Car, ShoppingCart, UtensilsCrossed, ShoppingBag,
-  MoreHorizontal, CreditCard, Wifi, TrendingUp, Tag, Package,
-};
 
 interface UpcomingItem {
   recurring: RecurringExpense;
@@ -75,66 +66,43 @@ export function UpcomingStream() {
   const totalUpcoming = upcoming.reduce((sum, item) => addMoney(sum, item.recurring.amount), 0);
 
   return (
-    <div className="card p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between">
+    <div className="card p-5">
+      <div className="mb-1 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Calendar size={15} style={{ color: "var(--es-sage)", opacity: 0.8 }} />
-          <h3 className="text-card-title">Upcoming</h3>
+          <Calendar size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+          <h3 className="text-section-title">Upcoming</h3>
         </div>
-        <span className="text-caption font-numeric">{formatCurrency(totalUpcoming)} this week</span>
+        <span className="text-xs font-numeric" style={{ color: "var(--text-muted)" }}>{formatCurrency(totalUpcoming)} this week</span>
       </div>
 
-      <div className="space-y-2">
-        {upcoming.map((item, idx) => {
-          const prevDaysUntil = idx > 0 ? upcoming[idx - 1].daysUntil : item.daysUntil;
-          const showFutureSeparator = item.daysUntil > 0 && prevDaysUntil === 0;
-          return (
-            <Fragment key={item.recurring.id}>
-              {showFutureSeparator && (
-                <div key={`sep-${item.recurring.id}`} className="flex items-center gap-2 py-1">
-                  <div className="h-px flex-1" style={{ background: "var(--border-subtle)" }} />
-                  <span className="text-[10px] font-medium uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Upcoming</span>
-                  <div className="h-px flex-1" style={{ background: "var(--border-subtle)" }} />
-                </div>
-              )}
-              <div
-                key={item.recurring.id}
-                className="flex items-center justify-between rounded-lg px-3 py-2"
-                style={{ background: "var(--surface-secondary)" }}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {(() => {
-                    const Icon = ICON_MAP[item.categoryIcon];
-                    return Icon ? (
-                      <span className="shrink-0 flex items-center justify-center w-5 h-5" style={{ color: item.categoryColor }}>
-                        <Icon size={15} />
-                      </span>
-                    ) : (
-                      <span className="text-base shrink-0">{item.categoryIcon}</span>
-                    );
-                  })()}
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-                      {item.recurring.remark || item.categoryLabel}
-                    </p>
-                    <p className="text-xs flex items-center gap-1" style={{ color: "var(--text-muted)" }}>
-                      {item.recurring.remark && (
-                        <span className="truncate max-w-[90px]">{item.categoryLabel}</span>
-                      )}
-                      {item.recurring.remark && <span>·</span>}
-                      <span>{item.daysUntil === 0 ? "Today" : item.daysUntil === 1 ? "Tomorrow" : `In ${item.daysUntil} days`}</span>
-                      <Repeat size={10} className="shrink-0" style={{ color: "var(--text-muted)", opacity: 0.5 }} />
-                    </p>
-                  </div>
-                </div>
-                <span className="text-sm font-semibold font-numeric shrink-0 ml-3" style={{ color: "var(--text-primary)" }}>
-                  {formatCurrency(item.recurring.amount)}
+      <ul className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+        {upcoming.map((item) => (
+          <li
+            key={item.recurring.id}
+            className="flex items-center gap-3 py-3 last:pb-0"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <CategoryIcon icon={item.categoryIcon} color={item.categoryColor} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                {item.recurring.remark || item.categoryLabel}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                {item.recurring.remark && (
+                  <span className="truncate max-w-[110px]">{item.categoryLabel}</span>
+                )}
+                {item.recurring.remark && <span aria-hidden="true">·</span>}
+                <span style={item.daysUntil === 0 ? { color: "var(--accent)", fontWeight: 600 } : undefined}>
+                  {item.daysUntil === 0 ? "Today" : item.daysUntil === 1 ? "Tomorrow" : `In ${item.daysUntil} days`}
                 </span>
-              </div>
-            </Fragment>
-          );
-        })}
-      </div>
+              </p>
+            </div>
+            <span className="ml-3 shrink-0 text-sm font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
+              {formatCurrency(item.recurring.amount)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

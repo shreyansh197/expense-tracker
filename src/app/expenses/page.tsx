@@ -4,13 +4,14 @@ import { useState, useCallback, Suspense, useEffect, useRef } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { SkeletonExpenseList } from "@/components/ui/Skeleton";
 import { MonthSwitcher } from "@/components/layout/MonthSwitcher";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SyncIndicator } from "@/components/sync/SyncIndicator";
 import { ExpenseList } from "@/components/expenses/ExpenseList";
 import { CategoryChips } from "@/components/expenses/CategoryChips";
 import { FilterPanel } from "@/components/expenses/FilterPanel";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useUIStore } from "@/stores/uiStore";
-import { Search, PlusCircle, Globe, ArrowUp, ArrowDown, ArrowUpDown, ChevronDown } from "lucide-react";
+import { Search, Plus, Globe, ArrowUp, ArrowDown, ArrowUpDown, X } from "lucide-react";
 import { QuickTemplates } from "@/components/expenses/QuickTemplates";
 import { useCurrency } from "@/hooks/useCurrency";
 import { debounce } from "@/lib/debounce";
@@ -243,67 +244,68 @@ function ExpensesContent() {
 
   return (
     <>
-      <div className="relative mx-auto min-h-[80vh] max-w-4xl xl:max-w-6xl space-y-4 sm:space-y-5 p-4 sm:p-6 lg:p-8">
-        {/* Stream Bed Header */}
-        <div className="card-terrain p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 sm:gap-4">
-            <div className="min-w-0 flex flex-col gap-0.5">
-              <MonthSwitcher />
-              <div className="flex items-baseline gap-1.5 pl-0.5">
-                <AnimatedNumber
-                  value={monthlyTotal}
-                  format={formatCurrency}
-                  duration={450}
-                  className="font-numeric text-2xl sm:text-3xl font-bold tabular-nums"
-                  style={{ color: "var(--accent)", letterSpacing: "-0.03em" }}
-                />
-                <span className="font-display italic text-xs" style={{ color: "var(--text-muted)" }}>
-                  this month
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="relative mx-auto min-h-[80vh] max-w-4xl xl:max-w-6xl space-y-4 p-4 sm:p-6 lg:p-8">
+        <PageHeader
+          actions={
+            <>
+              <SyncIndicator />
               <ExpenseExport expenses={expenses} month={currentMonth} year={currentYear} onImport={() => setShowImport(true)} />
               <QuickHelpButton
                 pageTips={[
-                  "Swipe an expense left to delete it, or tap to edit",
+                  "Tap an expense to edit it. Swipe it left for Repeat and Delete",
+                  "Tap Select to choose several expenses and delete them together",
                   "Enable cross-month search (globe icon) to find any past expense",
                   "Sort by amount using the sort icon to spot your biggest expenses",
-                  "Quick Templates (⚡) let you re-add common expenses in one tap",
+                  "Quick templates (⚡) let you re-add common expenses in one tap",
                   "Filter by category using the chips below the search bar",
-                  "Export or import data using the download icon on the right",
+                  "Export or import data using the download icon at the top",
                 ]}
                 pageLabel="Expenses"
               />
-              <SyncIndicator />
               <button
                 onClick={() => openAddForm()}
-                className="hidden items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white shadow-sm transition-all active:scale-[0.97] lg:flex"
-                style={{ background: "var(--accent)" }}
+                className="btn-primary ml-2 hidden lg:inline-flex"
               >
-                <PlusCircle size={15} />
-                Add Expense
+                <Plus size={16} aria-hidden="true" />
+                Add expense
               </button>
-            </div>
-          </div>
+            </>
+          }
+        >
+          <MonthSwitcher />
+        </PageHeader>
+
+        {/* Month total — the one figure this screen is anchored to */}
+        <div className="flex items-baseline gap-2">
+          <AnimatedNumber
+            value={monthlyTotal}
+            format={formatCurrency}
+            duration={450}
+            className="font-display text-[1.75rem] font-semibold leading-none"
+            style={{ color: "var(--text-primary)", letterSpacing: "-0.035em", fontVariantNumeric: "tabular-nums" }}
+          />
+          <span className="text-sm" style={{ color: "var(--text-muted)" }}>
+            spent this month
+          </span>
         </div>
 
-        {/* Controls cluster — tighter internal rhythm than the outer space-y-4 */}
-        <div className="space-y-2">
-          {/* Search + all-months globe */}
-          <div className="flex items-center gap-2.5">
-            <div className="relative flex-1">
+        {/* Controls cluster — find, narrow, group. Tighter rhythm than the page. */}
+        <div className="space-y-2.5">
+          {/* Search + sort + all-months */}
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
               <Search
-                size={15}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ color: "var(--text-muted)" }}
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"
+                style={{ color: "var(--text-tertiary)" }}
+                aria-hidden="true"
               />
               <input
                 type="text"
-                placeholder="Search expenses…"
+                placeholder="Search expenses"
                 value={localSearch}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="w-full rounded-2xl py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2"
+                className="h-11 w-full rounded-ui-full pl-10 pr-10 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-accent/40"
                 style={{
                   background: "var(--surface)",
                   border: "1px solid var(--border)",
@@ -311,104 +313,105 @@ function ExpensesContent() {
                 }}
                 aria-label="Search expenses"
               />
+              {localSearch && (
+                <button
+                  onClick={() => handleSearchChange("")}
+                  className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-ui-full"
+                  style={{ color: "var(--text-tertiary)" }}
+                  aria-label="Clear search"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {/* Sort — a native select under an icon, so the control stays one tap wide */}
+            <div
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-full"
+              style={{
+                border: "1px solid var(--border)",
+                background: sortBy !== "day-desc" ? "var(--accent-soft)" : "var(--surface)",
+                color: sortBy !== "day-desc" ? "var(--accent)" : "var(--text-secondary)",
+              }}
+              title="Sort order"
+            >
+              {(() => {
+                const SortIcon = sortBy.endsWith("-asc") ? ArrowUp : sortBy.endsWith("-desc") && sortBy !== "day-desc" ? ArrowDown : ArrowUpDown;
+                return <SortIcon size={17} className="pointer-events-none" aria-hidden="true" />;
+              })()}
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  const v = e.target.value as SortOption;
+                  setSortBy(v);
+                  localStorage.setItem("expenstream-expenses-sort", v);
+                }}
+                aria-label="Sort order"
+                className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-ui-full opacity-0"
+              >
+                <option value="day-desc">Newest</option>
+                <option value="day-asc">Oldest</option>
+                <option value="amount-desc">Highest</option>
+                <option value="amount-asc">Lowest</option>
+              </select>
             </div>
             <button
               onClick={() => setCrossMonthEnabled((v) => !v)}
               title={crossMonthEnabled ? "Showing all months" : "Search all months"}
+              aria-label="Search all months"
               aria-pressed={crossMonthEnabled}
-              className="flex shrink-0 items-center justify-center rounded-2xl p-2.5 transition-colors"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-full transition-colors"
               style={{
                 border: "1px solid var(--border)",
                 background: crossMonthEnabled ? "var(--accent-soft)" : "var(--surface)",
-                color: crossMonthEnabled ? "var(--accent)" : "var(--text-muted)",
-                width: "42px",
-                height: "42px",
+                color: crossMonthEnabled ? "var(--accent)" : "var(--text-secondary)",
               }}
             >
-              <Globe size={16} />
+              <Globe size={17} aria-hidden="true" />
             </button>
           </div>
 
-          {/* Filters (left) + Sort (right) */}
-          <FilterPanel
-            amountMin={amountMin}
-            amountMax={amountMax}
-            onAmountMinChange={setAmountMin}
-            onAmountMaxChange={setAmountMax}
-            dayMin={dayMin}
-            dayMax={dayMax}
-            onDayMinChange={setDayMin}
-            onDayMaxChange={setDayMax}
-            onClear={handleClearFilters}
-            rightSlot={
-              <div className="relative flex items-center">
-                {(() => {
-                  const SortIcon = sortBy.endsWith("-asc") ? ArrowUp : sortBy.endsWith("-desc") && sortBy !== "day-desc" ? ArrowDown : ArrowUpDown;
-                  return <SortIcon size={13} className="pointer-events-none absolute left-2.5" style={{ color: sortBy !== "day-desc" ? "var(--accent)" : "var(--text-secondary)" }} />;
-                })()}
-                <select
-                  value={sortBy}
-                  onChange={(e) => {
-                    const v = e.target.value as SortOption;
-                    setSortBy(v);
-                    localStorage.setItem("expenstream-expenses-sort", v);
-                  }}
-                  aria-label="Sort order"
-                  className={`appearance-none cursor-pointer rounded-ui-md py-1.5 pl-7 pr-6 text-xs font-medium font-[inherit] focus:outline-none transition-colors ${
-                    sortBy !== "day-desc" ? "bg-brand-soft text-brand" : "text-[var(--text-secondary)]"
-                  }`}
-                >
-                  <option value="day-desc">Newest</option>
-                  <option value="day-asc">Oldest</option>
-                  <option value="amount-desc">Highest</option>
-                  <option value="amount-asc">Lowest</option>
-                </select>
-                <ChevronDown
-                  size={11}
-                  className="pointer-events-none absolute right-1.5"
-                  style={{ color: sortBy !== "day-desc" ? "var(--accent)" : "var(--text-secondary)" }}
-                />
-              </div>
-            }
+          {/* Filters + smart presets share one scrolling row.
+              Touch handlers stop AppShell month-swipe while the row is scrolled. */}
+          <div onTouchStart={onPresetTouchStart} onTouchEnd={onPresetTouchEnd}>
+            <FilterPanel
+              amountMin={amountMin}
+              amountMax={amountMax}
+              onAmountMinChange={setAmountMin}
+              onAmountMaxChange={setAmountMax}
+              dayMin={dayMin}
+              dayMax={dayMax}
+              onDayMinChange={setDayMin}
+              onDayMaxChange={setDayMax}
+              onClear={handleClearFilters}
+              rightSlot={
+                <>
+                  {SMART_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => preset.isActive ? (preset.deactivate ? preset.deactivate() : handleClearFilters()) : preset.apply()}
+                      className="chip"
+                      aria-pressed={preset.isActive}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </>
+              }
+            />
+          </div>
+
+          <CategoryChips />
+
+          {/* Quick expense templates + view-mode toggle (unified row) */}
+          <QuickTemplates
+            viewMode={viewMode}
+            onViewModeChange={(mode) => {
+              setViewMode(mode);
+              localStorage.setItem("expenstream-expenses-view", mode);
+            }}
           />
-
         </div>
-
-        {/* Smart preset filter chips — touch handlers stop AppShell month-swipe */}
-        <div
-          className="flex gap-1.5 overflow-x-auto pb-0.5"
-          style={{ scrollbarWidth: "none" }}
-          onTouchStart={onPresetTouchStart}
-          onTouchEnd={onPresetTouchEnd}
-        >
-          {SMART_PRESETS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => preset.isActive ? (preset.deactivate ? preset.deactivate() : handleClearFilters()) : preset.apply()}
-              className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all"
-              style={{
-                background: preset.isActive ? "var(--accent)" : "var(--surface-secondary)",
-                color: preset.isActive ? "#fff" : "var(--text-secondary)",
-                border: preset.isActive ? "none" : "1px solid var(--border)",
-              }}
-              aria-pressed={preset.isActive}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Quick expense templates + view-mode toggle (unified row) */}
-        <QuickTemplates
-          viewMode={viewMode}
-          onViewModeChange={(mode) => {
-            setViewMode(mode);
-            localStorage.setItem("expenstream-expenses-view", mode);
-          }}
-        />
-
-        <CategoryChips />
 
         {/* Filtered count indicator */}
         {(searchQuery || activeCategories.length > 0 || amountMin || amountMax || dayMin || dayMax) && (
@@ -419,7 +422,7 @@ function ExpensesContent() {
 
         {crossMonthEnabled && (
           <p className="px-1 text-xs font-medium" style={{ color: "var(--accent)" }} aria-live="polite">
-            <Globe size={11} className="inline mr-1 -mt-0.5" />
+            <Globe size={12} className="-mt-0.5 mr-1 inline" aria-hidden="true" />
             Searching all months
           </p>
         )}

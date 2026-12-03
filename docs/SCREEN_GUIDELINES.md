@@ -19,7 +19,9 @@
 
 # ExpenStream — Screen Guidelines
 
-**Status:** Living document · **Version:** 1.0 · **Last reviewed:** 2026-07-24 · **Family:** Product Experience
+**Status:** Living document · **Version:** 1.1 · **Last reviewed:** 2026-12-02 · **Family:** Product Experience
+
+> **1.1** — canonical compositions for Dashboard, Expenses, Analytics, Business, and Settings rewritten to match the Design System 2026.2 redesign ([ADR-0002](adr/0002-design-system-2026-2-surface-and-type-retune.md)). Purpose, five states, and cross-cutting rules are unchanged.
 
 > Design System tells you _what the vocabulary is_. This document tells you _what sentences the vocabulary composes into_. One entry per top-level screen. If you are creating, editing, or reviewing a screen, this is the file to open first.
 
@@ -155,13 +157,23 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 ### Canonical composition
 
-- **Hero (above the fold, no scroll).** A single monetary value — remaining budget for the current month — with one word of context ("on track" / "over by ₹X") and a subtle progress ring. No chart above the fold. No red default.
-- **Immediately below hero.** The primary action (FAB or bottom-anchored "Add expense") is one tap from the hero.
+- **Header.** Shared `PageHeader`: month switcher on the left (short month name under 360 px; the year appears only for a month outside the current year), sync status and help on the right. Opaque, in the page colour.
+- **Hero card (above the fold).** Read top to bottom, one idea per line:
+  1. A quiet greeting.
+  2. **The hero amount** — spent this month. The only hero figure on the screen.
+  3. What is **left** (or how far past budget) and how many **days to go**, in one line.
+  4. A **budget meter** with the budget beside it; tapping the budget edits it in place.
+  5. One **pace sentence** in plain words ("On track", or what to spend per day to stay on track). Amber only when over pace. No stat grid.
+  6. **Daily spend** — one bar per day with a dashed pace line ([`DESIGN_SYSTEM §15.4a`](DESIGN_SYSTEM.md)). It sits at the bottom of the hero, under the number it explains — never above it.
+- **Compact summary.** Once the hero scrolls away, a full-bleed bar in the page colour shows the amount spent, a small meter with its percentage, and days left. It reveals without shifting the page.
+- **Primary action.** The add button docked in the tab bar ([`DESIGN_SYSTEM §14`](DESIGN_SYSTEM.md)). Nothing floats over the content.
 - **Then, in order:**
-  1. **Recent activity** — the last N transactions, each row showing amount + category + date + note preview. No colour-coded moral judgement of categories.
-  2. **Category breakdown** — a small, uncoloured horizontal-bar summary of the top 5 categories this month. Tap to open Analytics.
-  3. **Anomaly callout** (if any) — a single quiet card that names what changed and offers _"open in Analytics"_. Never a red alert.
-- **Footer.** Bottom navigation to Analytics, Business (if enabled), Settings.
+  1. **Narrative insight** — one editorial card that names what changed.
+  2. **Upcoming** — recurring expenses due next.
+  3. **Recurring suggestions** (only when there are any).
+  4. **Where it went** — the top four categories as rows: name, amount, share, and a thin meter (against the category's budget when it has one).
+  5. **Explore more** (collapsed) — the remaining categories, then forecast calendar, savings goals, Money DNA, challenges, monthly postcard, and budget vs actuals.
+- **Footer.** Tab bar: Home · Expenses · + · Analytics · Settings (Business mode: Home · Expenses · + · Business · More).
 
 ### Five states
 
@@ -176,7 +188,8 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 - [`UX-1.1 Dashboard order`](UX_DECISIONS.md).
 - [`EXPERIENCE_VISION §1 The Session Story`](EXPERIENCE_VISION.md) — hero answers the session's question.
 - [`FINANCIAL_PSYCHOLOGY §3 Loss aversion, §5 Financial shame, §14 Confirmation bias in trends`](FINANCIAL_PSYCHOLOGY.md).
-- [`DESIGN_SYSTEM §11 Cards, §14 FAB, §17 Accessibility`](DESIGN_SYSTEM.md).
+- [`DESIGN_SYSTEM §11 Cards, §14 Add button, §15.4a Daily spend bars, §17 Accessibility`](DESIGN_SYSTEM.md).
+- [`UX-2.4 Docked add button`, `UX-2.5 Shared page header`, `UX-5.4 Daily bars`](UX_DECISIONS.md).
 - [`PROJECT_MASTER_PLAN §7.2 Daily use`](PROJECT_MASTER_PLAN.md) — emotional arc target.
 
 ---
@@ -193,9 +206,20 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 ### Canonical composition
 
-- **Header.** Screen title, month scope filter (chip), search icon (opens inline search). No aggressive sort/filter chrome.
-- **List body.** Virtualised list of expense rows grouped by day. Each row: amount (right-aligned, monospaced), category (icon + label), note preview (truncated), date. Row is tappable to open the sheet in edit mode.
-- **Primary action.** FAB "Add expense" bottom-right within safe-area inset.
+- **Header.** Shared `PageHeader`: month switcher on the left; sync status, export/import, and help on the right.
+- **Month total.** The one figure the screen is anchored to, directly under the header.
+- **Controls cluster** (tighter rhythm than the page, so it reads as one tool):
+  1. **Search** field, with sort and "all months" as icon buttons on the same row.
+  2. **Filters and smart presets** in one horizontally scrolling chip row.
+  3. **Category chips** — each shows its colour as a dot; the selected chip takes the accent tint, never a solid category fill.
+  4. **Quick templates** and the day / category view toggle on one row.
+- **List body.** Grouped by day. Each day has a sticky header in the page colour (date, and that day's total on the right) over one card (`.list-group`) whose rows are separated by hairlines. Each row: tinted category icon, remark with category beneath, amount right-aligned in tabular figures. Recurring and "above usual" are small marks beside the remark, each with a text name.
+- **Row interaction.**
+  - **Tap** opens the row in the edit sheet.
+  - **Swipe left** reveals a tray with **Repeat** and **Delete**; a full swipe deletes. Delete is optimistic with an Undo toast (UX-4.2).
+  - **Select** (in the list toolbar, beside the count) switches the list into selection mode: rows and day headers gain checkboxes and the toolbar becomes "N selected · Delete · ✕". Bulk delete asks for confirmation. Leaving the mode clears the selection.
+  - **Pointer devices** show Duplicate / Edit / Delete on hover and focus instead of the swipe tray.
+- **Primary action.** The add button docked in the tab bar.
 - **Create/edit sheet (bottom sheet).**
   1. **Amount pad first.** Big numeric keypad, currency prefix visible, decimal handling per [`PRODUCT_PRINCIPLES §6.3`](PRODUCT_PRINCIPLES.md). One tap to `+`, one to save.
   2. **Category grid** second, with search fallback for long lists.
@@ -215,7 +239,8 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 - [`UX-4.1 Amount pad first`](UX_DECISIONS.md).
 - [`UX-3.x Sheet composition`](UX_DECISIONS.md).
-- [`DESIGN_SYSTEM §10 Inputs, §12 Bottom Sheets, §14 FAB`](DESIGN_SYSTEM.md).
+- [`DESIGN_SYSTEM §4.2a Category colour, §10 Inputs, §11 Cards and chips, §12 Bottom Sheets, §14 Add button`](DESIGN_SYSTEM.md).
+- [`UX-4.5 Expense row interaction`](UX_DECISIONS.md).
 - [`FINANCIAL_PSYCHOLOGY §8 Envelope bias`](FINANCIAL_PSYCHOLOGY.md) — category is optional per transaction.
 
 ---
@@ -232,7 +257,7 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 ### Canonical composition
 
-- **Header.** Month switcher (own row on mobile), 3M / 6M / 12M history selector (`?period=` in the URL), share, sync, help. On `< md` the selector and actions take a full-width second row so nothing is squeezed.
+- **Header.** Shared `PageHeader`: month switcher on the left; sync status, share, and help on the right. The 3M / 6M / 12M history selector (`?period=` in the URL) sits on its own row beneath, so nothing is squeezed at 320 px.
 - **Hero.** A single "Spent in [month]" number with budget context, a plain-language read of the month (≤ 3 sentences), the end-of-month projection labelled as an _estimate_ with its confidence, and any anomalies ("Worth a look"). No chart in the hero position.
 - **Below hero, in order.**
   1. **Category breakdown** — Month vs Month horizontal bars, zero-anchored, ordered by amount.
@@ -271,26 +296,34 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 ### Canonical composition
 
-- **Business dashboard hero.** Four KPI cards in a 2×2 grid on mobile (`[Expected, Received] / [Collection %, Overdue]`). Each card: label, monetary value, subtle delta from previous period (arrow only if the delta exceeds a statistical threshold).
-- **Below hero.**
-  1. **Active ledgers list** — grouped by status (Active, Awaiting, Closed). Each ledger row: name, expected amount, progress ring, due date, overdue tag if applicable.
-  2. **Recent payments feed** — the last N payments across all ledgers.
-- **Primary action.** FAB "Create ledger" or "Record payment" (contextual to current tab).
-- **Ledger detail screen.** Header with expected + received + progress ring; payment list below; "Record payment" primary action; "Send reminder" secondary (opt-in per ledger).
+- **Header.** Shared `PageHeader`: "Business" on the left; sync status and export on the right. At `lg+` a "New ledger" button joins the actions.
+- **Collection summary (one hero card, not a KPI grid).**
+  1. **Collected** — the hero amount.
+  2. "of [expected] expected" with the percentage, and a meter beneath.
+  3. One status sentence in plain words (for example, that most of what is expected is still outstanding). Amber dot only when there is something to act on.
+  4. Three counts on one row, separated by hairlines: **Active · Overdue · Completed**.
+- **Below the summary.**
+  1. **Monthly collections** — expected vs received bars, legend under the title beside the Table toggle.
+  2. **By tag** — a row per tag with received / expected and a meter; a compact empty state when no ledger is tagged.
+  3. **Ledgers** — title with the count, a full-width search field, then status chips (All · Active · Completed · Cancelled) that scroll rather than wrap. One card per ledger: name, status with icon, due date, received "of" expected, a progress bar with its percentage, and a chevron. The whole card is the link.
+- **Primary action.** The add button docked in the tab bar; on Business routes it reads "Add ledger" and takes the business accent.
+- **Navigation in Business mode.** Home · Expenses · + · Business · More. Analytics and Settings live under More, so the add button stays centred ([`DESIGN_SYSTEM §18.1`](DESIGN_SYSTEM.md)).
+- **Ledger detail screen.** A back link to Business with edit and delete on the right; a summary card with a progress ring, name, status, and due date, then Expected · Received · Remaining on one row, a progress bar, and tags; notes; then the payment list with its own "Log payment" action. The tab bar's add button is hidden here, because "add" on this screen means a payment.
 
 ### Five states
 
 - **Empty state.** "No active ledgers. Create one to start tracking what you're owed." One primary CTA. No demo data.
-- **Loading state.** Skeleton KPI cards match the final 2×2 grid footprint. List below renders progressively.
+- **Loading state.** A skeleton matches the summary card's footprint. The list below renders progressively.
 - **Error state.** KPI cards render last known values with an "Updated: X" line if fresh compute fails. Never render "0" as a fallback for a failed calculation — 0 is a truthful number and would mislead.
 - **Offline state.** Ledgers and payments are local-first; the entire business surface works offline. Overdue detection runs on local time and is reconciled on sync.
-- **Success state.** After recording a payment, the progress ring updates in-place (220 ms tween); the ledger row visually settles; no confetti even at 100% collection.
+- **Success state.** After recording a payment, the progress ring and bar update in place (220 ms tween); the ledger card settles; no confetti even at 100% collection.
 
 ### Owning references
 
 - [`SPRINT_BOARD M7 Business Ledger Polish & Reminders`](SPRINT_BOARD.md).
 - [`FINANCIAL_PSYCHOLOGY §5 Financial shame`](FINANCIAL_PSYCHOLOGY.md) — overdue is a state, not a moral judgement.
-- [`DESIGN_SYSTEM §11 Cards, §15 Charts`](DESIGN_SYSTEM.md) — progress ring pattern.
+- [`DESIGN_SYSTEM §11 Cards, §14 Add button, §15 Charts, §18.1 Tab bar`](DESIGN_SYSTEM.md).
+- [`UX-2.4 Docked add button and More`](UX_DECISIONS.md).
 - [`PROJECT_MASTER_PLAN §7.4 Business ledger flow`](PROJECT_MASTER_PLAN.md).
 
 ---
@@ -309,7 +342,7 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 - **Header.** Screen title + count of categories.
 - **List body.** Categories grouped by parent (if hierarchical). Each row: icon, name, monthly usage count, tap to edit.
-- **Primary action.** FAB "Add category".
+- **Primary action.** "Add category", inside the categories section itself. The tab bar's add button is not reused for it.
 - **Create/edit sheet.** Name, icon picker (from a fixed neutral set), optional colour (from a neutral palette — never assigns "good"/"bad" hues), optional parent. Delete option shows: "Deleting this category will not delete its transactions. They will become uncategorised."
 
 ### Five states
@@ -339,16 +372,14 @@ The five-states contract itself is defined in [`IMPLEMENTATION_RULES.md`](IMPLEM
 
 ### Canonical composition
 
-- **Header.** User identity chip (workspace + email/phone).
-- **Sections, in order:**
-  1. **Finances** — currency, monthly budget, envelope toggles.
-  2. **Appearance** — theme, density, personal / business toggle.
-  3. **Notifications** — per-category opt-in toggles (evening reminder, weekly digest, anomaly, payment reminder). Never a single blanket toggle.
-  4. **Security** — 2FA, device list, active sessions, link-a-device.
-  5. **Data** — export (CSV, JSON), backup, restore, purge cache.
-  6. **Members** (if applicable) — invite, roles, audit log link.
-  7. **About** — version, changelog link, privacy policy, terms.
-  8. **Danger zone** — sign out; delete account (one tap → one confirmation → receipt).
+- **Header.** A plain "Settings" title, then a search field that filters rows across every group.
+- **Jump chips (mobile).** One chip per group; tapping scrolls to it. At `lg+` the groups become tabs and only the active one shows.
+- **Groups, in order.** Each group is a sentence-case title over one `.list-group` card; each row is a disclosure (icon, title, one-line summary, chevron) that expands in place. A group whose rows are all filtered out by search disappears rather than leaving an empty shell.
+  1. **Account** — account and workspace, security (2FA, PIN lock), workspace members.
+  2. **Budget & categories** — monthly budget (currency, default, per-month override), categories and budgets, recurring expenses, savings goals, budget rollover.
+  3. **Data & automation** — smart rules, export and import, workspace removal.
+  4. **Preferences** — app mode (Personal / Business), multi-currency, notifications (per-channel opt-in, never a single blanket toggle), appearance (theme with live preview, sunset auto-theme, install, replay tour).
+- **Footer.** Log out, then legal links.
 - **No hidden nudges.** Every toggle is discoverable at its own path; nothing important is buried more than two taps deep.
 
 ### Five states
@@ -455,7 +486,7 @@ Full tokens: [`DESIGN_SYSTEM §8`](DESIGN_SYSTEM.md). Full principles: [`EXPERIE
 
 ## 18. Interaction Philosophy (screens-wide)
 
-- **One-handed by default on mobile.** Primary controls in the bottom third; FABs within safe-area inset.
+- **One-handed by default on mobile.** Primary controls in the bottom third; the add button is docked in the tab bar, never floating over content.
 - **Undo over confirmation** for reversible actions.
 - **Preview before commit** for setting changes.
 - **Progressive disclosure** for advanced options.
@@ -485,7 +516,7 @@ Why enumerate screens at all, when the design system defines the components?
 
 ## 21. Common Implementation Mistakes
 
-Fifteen mistakes reviewers and AI agents should flag on sight when reviewing a screen:
+Nineteen mistakes reviewers and AI agents should flag on sight when reviewing a screen:
 
 1. **Two heroes** on one screen (two big numbers competing for attention).
 2. **A chart in the hero position** where a number belongs.
@@ -502,6 +533,10 @@ Fifteen mistakes reviewers and AI agents should flag on sight when reviewing a s
 13. **A chart without a text alternative.**
 14. **Copy that judges a category or a decision.**
 15. **A screen that does not name which question it answers** — this doc has no entry for it because the screen has no purpose.
+16. **A card inside a card** — two borders around one idea. Use a well or hairline rows ([`DESIGN_SYSTEM §7.1, §11`](DESIGN_SYSTEM.md)).
+17. **A control floating over scrolling content**, or a tab bar whose slots move when a mode changes.
+18. **Uppercase micro-labels, italics, or monospace money** ([`DESIGN_SYSTEM §1.3`](DESIGN_SYSTEM.md)).
+19. **A category colour used as a fill behind text**, or `text-white` on a token fill ([`DESIGN_SYSTEM §4.2a`](DESIGN_SYSTEM.md)).
 
 If a PR triggers any of these, redesign the screen before requesting review.
 
@@ -516,4 +551,4 @@ If a PR triggers any of these, redesign the screen before requesting review.
 
 ---
 
-**Last reviewed:** 2026-07-24
+**Last reviewed:** 2026-12-02

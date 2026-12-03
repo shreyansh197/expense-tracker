@@ -30,8 +30,8 @@ export interface AnalyticsDeepDiveProps {
 function DeepDiveBlock({ title, info, children }: { title: string; info: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <div className="mb-2 flex items-center gap-1.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>{title}</h3>
+      <div className="mb-3 flex items-center gap-1.5">
+        <h3 className="text-section-title">{title}</h3>
         <InfoTooltip title={title}>{info}</InfoTooltip>
       </div>
       {children}
@@ -51,7 +51,7 @@ function DeepDiveContent({ month, year, monthExpenses, categories }: AnalyticsDe
   );
 
   return (
-    <div className="space-y-6 px-5 pb-5">
+    <div className="divide-y divide-[var(--border-subtle)] px-5 pb-5 [&>*+*]:pt-6 [&>*:not(:last-child)]:pb-6">
       <DeepDiveBlock title="Rolling Average" info={<p className="text-xs leading-relaxed">Daily spend over the chosen 30, 60 or 90 days, smoothed by a trailing {ROLLING_WINDOW_DAYS}-day mean. The band shows ±1 standard deviation — wider means less predictable spending.</p>}>
         <RollingAverageChart expenses={rangeExpenses} anchor={anchor} formatCurrency={formatCurrency} formatCurrencyCompact={formatCurrencyCompact} />
       </DeepDiveBlock>
@@ -85,16 +85,16 @@ export function AnalyticsDeepDive(props: AnalyticsDeepDiveProps) {
           className="flex min-h-[44px] w-full items-center justify-between gap-3 p-5 text-left"
         >
           <span>
-            <span className="block text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Deep Dive</span>
-            <span className="mt-0.5 block text-xs font-normal normal-case" style={{ color: "var(--text-tertiary)" }}>
+            <span className="text-section-title block">Deep dive</span>
+            <span className="mt-1 block text-xs font-normal" style={{ color: "var(--text-muted)" }}>
               Rolling average, category velocity, merchants and seasons
             </span>
           </span>
           <ChevronDown
-            size={16}
+            size={18}
             aria-hidden="true"
             className="shrink-0 transition-transform duration-200"
-            style={{ color: "var(--text-muted)", transform: open ? "rotate(180deg)" : undefined }}
+            style={{ color: "var(--text-tertiary)", transform: open ? "rotate(180deg)" : undefined }}
           />
         </button>
       </h2>

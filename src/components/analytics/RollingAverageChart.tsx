@@ -112,19 +112,19 @@ export function RollingAverageChart({ expenses, anchor, formatCurrency, formatCu
 
   return (
     <div>
-      <div role="group" aria-label="Rolling average period" className="mb-2 inline-flex overflow-hidden rounded-lg" style={{ border: "1px solid var(--border)" }}>
-        {ROLLING_PERIODS.map((p, i) => (
+      <div role="group" aria-label="Rolling average period" className="mb-2 inline-flex gap-0.5 rounded-ui-lg p-[3px]" style={{ background: "var(--surface-secondary)" }}>
+        {ROLLING_PERIODS.map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => setPeriod(p)}
             aria-pressed={period === p}
             aria-label={`Last ${p} days`}
-            className="min-h-[44px] min-w-[44px] px-3 text-xs font-semibold transition-colors"
+            className="min-h-[44px] min-w-[44px] rounded-ui-md px-3 text-[0.8125rem] transition-colors"
             style={{
-              background: period === p ? "var(--accent)" : "var(--surface-secondary)",
-              color: period === p ? "var(--text-inverse)" : "var(--text-muted)",
-              borderRight: i < ROLLING_PERIODS.length - 1 ? "1px solid var(--border)" : "none",
+              background: period === p ? "var(--surface-tertiary)" : "transparent",
+              color: period === p ? "var(--text-primary)" : "var(--text-muted)",
+              fontWeight: period === p ? 600 : 500,
             }}
           >
             {p}d
@@ -133,6 +133,7 @@ export function RollingAverageChart({ expenses, anchor, formatCurrency, formatCu
       </div>
 
       <DataTableView
+        toolbarClassName="-mt-[52px]"
         title={title}
         summary={latest ? `Latest ${ROLLING_WINDOW_DAYS}-day average ${formatCurrency(toCents(latest.mean))} per day.` : undefined}
         columns={columns}

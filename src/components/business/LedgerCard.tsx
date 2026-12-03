@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
+import { Clock, CheckCircle2, XCircle, AlertTriangle, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCurrency } from "@/hooks/useCurrency";
-import { LedgerProgressRing } from "./LedgerProgressRing";
 import type { Ledger } from "@/types";
 
 interface LedgerCardProps {
@@ -25,86 +24,94 @@ export function LedgerCard({ ledger, totalReceived }: LedgerCardProps) {
     : 0;
 
   const statusConfig = {
-    active: { icon: Clock, label: "Payment Pending", color: "text-[var(--biz-pending-text)] bg-[var(--biz-pending-bg)]" },
-    completed: { icon: CheckCircle2, label: "Paid", color: "text-[var(--biz-accent-text)] bg-[var(--biz-accent-soft)]" },
-    cancelled: { icon: XCircle, label: "Cancelled", color: "text-[var(--text-muted)] bg-[var(--surface-secondary)]" },
+    active: { icon: Clock, label: "Payment pending", color: "text-[var(--biz-pending-text)]" },
+    completed: { icon: CheckCircle2, label: "Paid", color: "text-[var(--biz-accent-text)]" },
+    cancelled: { icon: XCircle, label: "Cancelled", color: "text-[var(--text-muted)]" },
   };
 
   const status = statusConfig[ledger.status];
   const StatusIcon = status.icon;
 
   return (
-    <Link
-      href={`/business/${ledger.id}`}
-      className="card-interactive block p-4 transition-all active:scale-[0.98]"
-    >
+    <Link href={`/business/${ledger.id}`} className="card-interactive block p-4">
       <div className="flex items-start gap-3">
-        <LedgerProgressRing received={totalReceived} expected={ledger.expectedAmount} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {ledger.name}
-            </h3>
-            {isOverdue && (
-              <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-caption font-semibold bg-err-soft text-err">
-                <AlertTriangle size={10} />
+          <h3 className="truncate text-[0.9375rem] font-medium" style={{ color: "var(--text-primary)" }}>
+            {ledger.name}
+          </h3>
+          {/* Status is icon + words; colour only reinforces it */}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            {isOverdue ? (
+              <span className="inline-flex items-center gap-1 font-medium" style={{ color: "var(--danger-text)" }}>
+                <AlertTriangle size={12} aria-hidden="true" />
                 {overdueDays}d overdue
               </span>
+            ) : (
+              <span className={cn("inline-flex items-center gap-1 font-medium", status.color)}>
+                <StatusIcon size={12} aria-hidden="true" />
+                {status.label}
+              </span>
             )}
-          </div>
-          <div className="mt-1 flex items-center gap-2">
-            <span className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-caption font-medium", status.color)}>
-              <StatusIcon size={10} />
-              {status.label}
-            </span>
             {ledger.dueDate && (
-              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              <span>
                 Due {new Date(ledger.dueDate).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
               </span>
             )}
-          </div>
+          </p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+        <div className="shrink-0 text-right">
+          <p className="text-[0.9375rem] font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
             {formatCurrency(totalReceived)}
           </p>
-          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            {ledger.expectedAmount > 0 ? `of ${formatCurrency(ledger.expectedAmount)}` : 'No target set'}
+          <p className="mt-1 text-xs font-numeric" style={{ color: "var(--text-muted)" }}>
+            {ledger.expectedAmount > 0 ? `of ${formatCurrency(ledger.expectedAmount)}` : "No target set"}
           </p>
         </div>
+        <ChevronRight size={18} className="mt-0.5 shrink-0" style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
       </div>
 
       {/* Progress bar */}
-      <div className="mt-3">
-        <div className="h-2 w-full rounded-full" style={{ background: 'var(--surface-secondary)' }} role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} aria-label="Collection progress">
+      <div className="mt-3.5 flex items-center gap-2.5">
+        <div
+          className="meter-track h-1.5 flex-1"
+          style={{ background: "var(--surface-secondary)" }}
+          role="progressbar"
+          aria-valuenow={Math.round(Math.min(percent, 100))}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Collection progress"
+        >
           <div
             className={cn(
-              "h-2 rounded-full transition-all duration-500",
+              "meter-fill rounded-full",
               percent >= 100
                 ? "bg-biz"
                 : isOverdue
                 ? "bg-err"
                 : "bg-[var(--biz-pending-text)]"
             )}
-            style={{ width: `${Math.min(percent, 100)}%` }}
+            style={{ "--fill": Math.min(percent, 100) / 100 } as React.CSSProperties}
           />
         </div>
+        <span className="w-9 shrink-0 text-right text-xs font-numeric" style={{ color: "var(--text-muted)" }}>
+          {Math.round(percent)}%
+        </span>
       </div>
 
       {/* Tags */}
       {ledger.tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {ledger.tags.slice(0, 3).map((tag) => (
             <span
               key={tag}
-              className="rounded-full px-1.5 py-0.5 text-caption"
-              style={{ background: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
+              className="rounded-full px-2 py-0.5 text-xs"
+              style={{ background: "var(--surface-secondary)", color: "var(--text-secondary)" }}
             >
               {tag}
             </span>
           ))}
           {ledger.tags.length > 3 && (
-            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>+{ledger.tags.length - 3}</span>
+            <span className="text-xs" style={{ color: "var(--text-muted)" }}>+{ledger.tags.length - 3}</span>
           )}
         </div>
       )}

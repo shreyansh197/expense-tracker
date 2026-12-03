@@ -22,13 +22,13 @@ export function AnomalyCallout({ anomalies, formatCurrency, categoryLabels }: An
   if (anomalies.length === 0) return null;
 
   return (
-    <div>
+    <div className="border-t pt-5" style={{ borderColor: "var(--border-subtle)" }}>
       <div className="mb-3 flex items-center gap-2">
-        <AlertTriangle size={14} aria-hidden="true" style={{ color: "var(--warning-text)" }} />
-        <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+        <AlertTriangle size={16} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--warning-text)" }} />
+        <h3 className="text-section-title">
           Worth a look
         </h3>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: "var(--warning-soft)", color: "var(--warning-text)" }}>
+        <span className="rounded-full px-2 py-0.5 text-xs font-semibold font-numeric" style={{ background: "var(--warning-soft)", color: "var(--warning-text)" }}>
           {anomalies.length}
           <span className="sr-only"> unusual {anomalies.length === 1 ? "expense" : "expenses"}</span>
         </span>
@@ -49,10 +49,10 @@ export function AnomalyCallout({ anomalies, formatCurrency, categoryLabels }: An
             <m.li
               key={a.expense.id}
               variants={fadeUpSmall}
-              className="flex items-start gap-3 rounded-xl p-3"
-              style={{ background: "var(--warning-soft)", border: "1px solid var(--warning-border)" }}
+              className="flex items-start gap-3 rounded-ui-lg p-3.5"
+              style={{ background: "var(--warning-soft)" }}
             >
-              <span aria-hidden="true" className="mt-1.5 block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: "var(--warning-text)" }} />
+              <span aria-hidden="true" className="mt-1.5 block h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--warning)" }} />
               <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -63,7 +63,7 @@ export function AnomalyCallout({ anomalies, formatCurrency, categoryLabels }: An
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-bold font-numeric" style={{ color: "var(--text-primary)" }}>
+                  <p className="text-sm font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
                     {formatCurrency(a.expense.amount)}
                   </p>
                   <p className="text-xs font-numeric" style={{ color: "var(--text-muted)" }}>

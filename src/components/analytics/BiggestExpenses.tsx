@@ -21,27 +21,28 @@ export function BiggestExpenses({ expenses, categories, formatCurrency }: Bigges
       {expenses.length === 0 ? (
         <p className="text-xs" style={{ color: "var(--text-muted)" }}>No expenses yet this month.</p>
       ) : (
-        <ol className="space-y-2.5">
+        <ol className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
           {expenses.map((e, i) => {
             const cat = categories[e.category];
             return (
-              <li key={e.id} className="flex items-center gap-3">
+              <li key={e.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0" style={{ borderColor: "var(--border-subtle)" }}>
                 <span
                   aria-hidden="true"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption font-bold"
-                  style={{ background: cat?.bgColor || "var(--surface-secondary)", color: cat?.color || "var(--text-muted)" }}
+                  className="w-4 shrink-0 text-center text-[0.8125rem] font-medium font-numeric"
+                  style={{ color: "var(--text-tertiary)" }}
                 >
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium" style={{ color: "var(--text-primary)" }}>
+                  <p className="truncate text-sm font-medium" style={{ color: "var(--text-primary)" }}>
                     {e.remark || cat?.label || e.category}
                   </p>
-                  <p className="text-caption" style={{ color: "var(--text-tertiary)" }}>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: cat?.color || "var(--category-fallback)" }} aria-hidden="true" />
                     {cat?.label || e.category} · Day {e.day}
                   </p>
                 </div>
-                <span className="shrink-0 text-sm font-bold font-numeric" style={{ color: "var(--text-primary)" }}>
+                <span className="shrink-0 text-sm font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
                   {formatCurrency(e.amount)}
                 </span>
               </li>

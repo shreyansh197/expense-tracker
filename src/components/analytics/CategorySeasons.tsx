@@ -140,20 +140,19 @@ export function CategorySeasons() {
 
   return (
     <m.div
-      className="card-terrain p-5"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.35 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
     >
-      <div className="flex items-center gap-2 mb-4">
-        <Layers size={16} style={{ color: "var(--accent)" }} />
-        <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-          Category Seasons
+      <div className="mb-3 flex items-center gap-2">
+        <Layers size={16} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--text-tertiary)" }} />
+        <h3 className="text-section-title">
+          Category seasons
         </h3>
       </div>
 
       {/* Stacked area chart — the data table is its text alternative */}
       <DataTableView
+        toolbarClassName="-mt-11"
         title="Category seasons"
         summary={`Top ${topCats.length} categories over the last ${stackedData.length} months.`}
         columns={seasonColumns}
@@ -191,7 +190,7 @@ export function CategorySeasons() {
 
       {/* Seasonal insight */}
       {insight && (
-        <div className="mt-3 rounded-lg p-3" style={{ background: "var(--surface-secondary)" }}>
+        <div className="card-stone mt-4 p-3.5">
           <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             Highest spending in <strong>{insight.highMonth}</strong>, lowest in <strong>{insight.lowMonth}</strong>.
             {insight.swingCategory && insight.swingAmount > 0 && (

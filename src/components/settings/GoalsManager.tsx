@@ -225,7 +225,7 @@ export function GoalsManager() {
             <button
               onClick={handleSave}
               disabled={!name.trim() || !targetAmount || parseFloat(targetAmount) <= 0}
-              className="w-full rounded-lg bg-data py-2 text-sm font-medium text-white transition-colors hover:bg-data-hover disabled:opacity-40"
+              className="w-full rounded-lg bg-data py-2 text-sm font-medium text-on-accent transition-colors hover:bg-data-hover disabled:opacity-40"
             >
               {editId ? "Update Goal" : "Create Goal"}
             </button>

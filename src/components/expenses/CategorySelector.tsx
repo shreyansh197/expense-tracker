@@ -87,12 +87,12 @@ export function CategorySelector({ categories, selected, onSelect, showError, ca
   const showBudgetHint = selected && selectedBudget > 0;
 
   return (
-    <div className="-mx-1 rounded-ui-lg px-3 py-2" style={{ background: 'var(--section-moss)' }}>
-      <label className="form-label mb-1.5 uppercase">
+    <div>
+      <label className="form-label mb-1.5">
         Category {showError && <span className="text-err normal-case">— please select</span>}
       </label>
 
-      <div ref={gridRef} onKeyDown={handleGridKeyDown} className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto" role="radiogroup" aria-label="Select category">
+      <div ref={gridRef} onKeyDown={handleGridKeyDown} className="flex max-h-[9.5rem] flex-wrap gap-2 overflow-y-auto" role="radiogroup" aria-label="Select category">
         {categories.map((cat) => {
           const budget = categoryBudgets?.[cat.id] ?? 0;
           const spent = spentMap.get(cat.id) ?? 0;
@@ -108,27 +108,27 @@ export function CategorySelector({ categories, selected, onSelect, showError, ca
               role="radio"
               aria-checked={selected === cat.id}
               className={cn(
-                "relative flex items-center gap-1.5 rounded-ui-full px-3 py-2 sm:py-2.5 text-xs font-medium transition-all overflow-hidden",
-                selected === cat.id ? "text-white shadow-sm" : ""
+                "relative flex min-h-9 items-center gap-1.5 overflow-hidden rounded-ui-full border px-3 text-[0.8125rem] font-medium transition-colors",
               )}
               style={
+                // Selected = a soft tint of the category's own colour with a matching
+                // edge. The label stays ink: loud user colours never sit behind text.
                 selected === cat.id
-                  ? { backgroundColor: cat.color }
+                  ? {
+                      background: `color-mix(in srgb, ${cat.color} 18%, var(--surface-elevated))`,
+                      borderColor: `color-mix(in srgb, ${cat.color} 65%, transparent)`,
+                      color: 'var(--text-primary)',
+                    }
                   : {
                       background: 'var(--surface-secondary)',
+                      borderColor: 'transparent',
                       color: 'var(--text-secondary)',
-                      opacity: selected ? 0.55 : 1,
-                      transform: selected ? 'scale(0.95)' : 'scale(1)',
-                      transition: 'opacity 0.2s ease, transform 0.2s ease',
                     }
               }
-              onMouseEnter={selected !== cat.id ? (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.style.background = 'var(--surface-tertiary)'; } : undefined}
-              onMouseLeave={selected !== cat.id ? (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.style.background = 'var(--surface-secondary)'; } : undefined}
-              whileTap={{ scale: 0.92 }}
-              animate={selected === cat.id ? { scale: [1, 1.08, 1] } : {}}
-              transition={{ duration: 0.2 }}
+              whileTap={{ scale: 0.96 }}
+              transition={{ duration: 0.15 }}
             >
-              {(() => { const Icon = cat.icon ? ICON_MAP[cat.icon] ?? Tag : Tag; return <Icon size={12} className="shrink-0" />; })()}
+              {(() => { const Icon = cat.icon ? ICON_MAP[cat.icon] ?? Tag : Tag; return <Icon size={14} className="shrink-0" style={{ color: `color-mix(in srgb, ${cat.color} 80%, var(--text-primary))` }} aria-hidden="true" />; })()}
               {cat.label}
               {/* Budget proximity dot */}
               {nearLimit && selected !== cat.id && (
@@ -144,7 +144,7 @@ export function CategorySelector({ categories, selected, onSelect, showError, ca
                   className="absolute bottom-0 left-0 h-0.5"
                   style={{
                     width: `${Math.min(pct, 100)}%`,
-                    background: overLimit ? "var(--danger)" : pct >= 80 ? "var(--warning)" : (selected === cat.id ? "rgba(255,255,255,0.5)" : "var(--accent)"),
+                    background: overLimit ? "var(--danger)" : pct >= 80 ? "var(--warning)" : "var(--accent)",
                   }}
                   aria-hidden
                 />
@@ -198,7 +198,7 @@ export function CategorySelector({ categories, selected, onSelect, showError, ca
                   onClick={handleSaveNewCategory}
                   disabled={!newName.trim()}
                   className="flex h-7 w-7 items-center justify-center rounded-lg transition-opacity disabled:opacity-40"
-                  style={{ background: "var(--accent)", color: "#fff" }}
+                  style={{ background: "var(--accent)", color: "var(--on-accent)" }}
                   aria-label="Save new category"
                 >
                   <Check size={13} />

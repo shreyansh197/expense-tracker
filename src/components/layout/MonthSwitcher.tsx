@@ -4,6 +4,7 @@ import { useRef, useEffect, useState, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useUIStore } from "@/stores/uiStore";
 import { getMonthName } from "@/lib/utils";
+import { duration } from "@/lib/motion/tokens";
 
 const HINT_KEY = "expenstream-month-hint-seen";
 
@@ -68,53 +69,57 @@ export function MonthSwitcher() {
 
   const now = new Date();
   const isCurrentYear = display.year === now.getFullYear();
-  const label = isCurrentYear
-    ? getMonthName(display.month)
-    : `${getMonthName(display.month)} ${display.year}`;
+  const monthName = getMonthName(display.month);
+  // Another year: short month keeps "Sep 2025" on one line next to the page actions.
+  const shortLabel = isCurrentYear ? monthName.slice(0, 3) : `${monthName.slice(0, 3)} ${display.year}`;
+  const label = isCurrentYear ? monthName : shortLabel;
+  const fullLabel = isCurrentYear ? monthName : `${monthName} ${display.year}`;
 
   return (
-    <div className="relative flex flex-col items-center">
-      <div className="flex items-center gap-1">
-      <button
-        onClick={handlePrev}
-        className="flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200 hover:scale-105 hover:bg-[var(--surface-secondary)] active:scale-92 active:bg-[var(--surface-tertiary)]"
-        style={{ color: 'var(--text-tertiary)' }}
-        aria-label="Previous month"
+    <div className="relative flex min-w-0 items-center">
+      <h2
+        key={label}
+        aria-live="polite"
+        aria-atomic="true"
+        aria-label={fullLabel}
+        className="font-display truncate text-[1.375rem] font-semibold leading-none"
+        style={{
+          color: "var(--text-primary)",
+          letterSpacing: "-0.03em",
+          animation: dir ? `month-slide-${dir} ${duration.normal}s var(--ease-out) both` : undefined,
+          viewTransitionName: "month-label",
+        }}
       >
-        <ChevronLeft size={18} />
-      </button>
-      <div className="relative min-w-[160px] overflow-hidden rounded-xl px-4 py-2" style={{ background: 'var(--surface-secondary)' }}>
-        <h2
-          key={label}
-          aria-live="polite"
-          aria-atomic="true"
-          className="text-center text-sm font-bold tracking-tight"
-          style={{
-            color: 'var(--text-primary)',
-            animation: dir ? `month-slide-${dir} 0.3s cubic-bezier(0.22, 1, 0.36, 1) both` : undefined,
-            viewTransitionName: 'month-label',
-          }}
+        {/* Under 360px the short month keeps the title whole beside the page actions */}
+        <span className="min-[360px]:hidden">{shortLabel}</span>
+        <span className="hidden min-[360px]:inline">{label}</span>
+      </h2>
+      <div className="ml-2 flex shrink-0 items-center">
+        <button
+          onClick={handlePrev}
+          className="-mx-1.5 flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)] active:bg-[var(--surface-hover)]"
+          style={{ color: "var(--text-tertiary)" }}
+          aria-label="Previous month"
         >
-          {label}
-        </h2>
-      </div>
-      <button
-        onClick={handleNext}
-        className="flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200 hover:scale-105 hover:bg-[var(--surface-secondary)] active:scale-92 active:bg-[var(--surface-tertiary)]"
-        style={{ color: 'var(--text-tertiary)' }}
-        aria-label="Next month"
-      >
-        <ChevronRight size={18} />
-      </button>
+          <ChevronLeft size={20} strokeWidth={1.9} aria-hidden="true" />
+        </button>
+        <button
+          onClick={handleNext}
+          className="-mx-1.5 flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)] active:bg-[var(--surface-hover)]"
+          style={{ color: "var(--text-tertiary)" }}
+          aria-label="Next month"
+        >
+          <ChevronRight size={20} strokeWidth={1.9} aria-hidden="true" />
+        </button>
       </div>
       {/* First-time hint */}
       {showHint && (
         <button
           onClick={dismissHint}
-          className="absolute -bottom-7 fade-in text-xs whitespace-nowrap rounded-md px-2.5 py-1"
-          style={{ color: "var(--text-muted)", background: "var(--surface-secondary)" }}
+          className="absolute left-0 top-full z-[5] mt-1 fade-in whitespace-nowrap rounded-ui-full px-3 py-1.5 text-xs"
+          style={{ color: "var(--text-secondary)", background: "var(--surface-secondary)", border: "1px solid var(--border)" }}
         >
-          ← Tap arrows or swipe to browse months
+          Tap the arrows or swipe to change month
         </button>
       )}
     </div>

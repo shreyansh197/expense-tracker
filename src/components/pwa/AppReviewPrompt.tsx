@@ -64,7 +64,7 @@ export function AppReviewPrompt() {
           target="_blank"
           rel="noopener noreferrer"
           onClick={dismiss}
-          className="flex-1 rounded-xl py-2 text-xs font-semibold text-center text-white transition-all active:scale-95"
+          className="flex-1 rounded-xl py-2 text-xs font-semibold text-center text-on-accent transition-all active:scale-95"
           style={{ background: "var(--accent)" }}
         >
           ⭐ Star on GitHub

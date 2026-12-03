@@ -44,7 +44,7 @@ ExpenStream uses an **offline-first, optimistic sync** architecture. All writes 
 
 1. User creates/edits/deletes an expense
 2. For expense actions and category reassignments, open an IndexedDB transaction covering expenses, mutations, and calculation caches.
-3. Write the local change and call `enqueueMutation()` in that transaction; asynchronous encryption is awaited with `Dexie.waitFor()` so the transaction stays alive. A queue failure rolls back the local change. The mutation contains:
+3. Encrypt the mutation payload first with `prepareMutation()` (WebCrypto is async and must **never** be awaited inside a Dexie transaction — it deadlocks the transaction until Dexie's 60 s `waitFor` timeout, rolls back the local change, and leaves an orphaned queue entry). Then, in the transaction, write the local change and call `enqueueMutation()`; a queue failure rolls back the local change. The mutation contains:
    - `idempotencyKey`: `${Date.now()}-${counter}-${Math.random()}`
    - `table`: "expenses" | "workspace_settings" | "business_ledgers" | "business_payments"
    - `operation`: "upsert" | "delete"

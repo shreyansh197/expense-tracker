@@ -110,7 +110,7 @@ export function BottomSheet({ open, onClose, children, label, className, springP
           className="fixed inset-0 z-[200] flex items-end justify-center md:items-center"
           onClick={handleBackdropClick}
           initial={{ backgroundColor: "rgba(0,0,0,0)" }}
-          animate={{ backgroundColor: "rgba(0,0,0,0.4)" }}
+          animate={{ backgroundColor: "rgba(0,0,0,0.55)" }}
           exit={{ backgroundColor: "rgba(0,0,0,0)" }}
           transition={{ duration: duration.fast, ease: ease.out }}
         >
@@ -119,10 +119,11 @@ export function BottomSheet({ open, onClose, children, label, className, springP
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            className={`w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-2xl shadow-lg md:max-h-none md:overflow-visible md:rounded-2xl ${className ?? ""}`}
+            className={`w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-[1.75rem] md:max-h-none md:overflow-visible md:rounded-[1.75rem] ${className ?? ""}`}
             style={{
-              background: "var(--surface)",
+              background: "var(--surface-modal)",
               border: "1px solid var(--border)",
+              boxShadow: "var(--shadow-lg)",
               paddingBottom: "env(safe-area-inset-bottom, 0px)",
               // Only apply drag transform. Keyboard lifting is handled by
               // scrollIntoView above — translateY during scroll causes jank

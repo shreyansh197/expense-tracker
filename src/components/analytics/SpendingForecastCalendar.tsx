@@ -126,42 +126,33 @@ export function SpendingForecastCalendar() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.3 }}
     >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <CalendarDays size={16} style={{ color: "var(--accent)" }} />
-          <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-            Spending Forecast
-          </h3>
-          <span
-            className="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase"
-            style={{
-              background: forecast.confidence === "high"
-                ? "color-mix(in srgb, var(--accent) 15%, transparent)"
-                : forecast.confidence === "medium"
-                  ? "rgba(var(--es-sage-rgb, 143,175,139), 0.2)"
-                  : "rgba(var(--es-clay-rgb, 181,101,74), 0.15)",
-              color: forecast.confidence === "high"
-                ? "var(--accent)"
-                : forecast.confidence === "medium"
-                  ? "var(--text-muted)"
-                  : "var(--es-clay)",
-            }}
-          >
-            {forecast.confidence}
-          </span>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <CalendarDays size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+            <h3 className="text-section-title">
+              Spending forecast
+            </h3>
+          </div>
+          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            Day-by-day projection · {forecast.confidence} confidence
+          </p>
         </div>
         {effectiveBudget > 0 && (
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Est. total: {formatCurrency(Math.round(actualSoFar + projectedFutureTotal))}
-          </span>
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
+              {formatCurrency(Math.round(actualSoFar + projectedFutureTotal))}
+            </p>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>est. month total</p>
+          </div>
         )}
       </div>
 
       {/* Day names header */}
       <div className="grid grid-cols-7 gap-1 mb-1">
         {DAY_NAMES.map((name) => (
-          <div key={name} className="text-center text-[10px] font-medium" style={{ color: "var(--text-muted)" }}>
-            {name}
+          <div key={name} className="text-center text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+            {name.slice(0, 2)}
           </div>
         ))}
       </div>
@@ -189,15 +180,16 @@ export function SpendingForecastCalendar() {
               tabIndex={isFocused ? 0 : -1}
               aria-label={cellLabel}
               onFocus={() => setFocusedDay(day.day)}
-              className="relative rounded-md p-1 text-center focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+              className="relative flex min-h-11 flex-col items-center justify-center rounded-ui-md text-center focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
               style={{
-                background: amount > 0
-                  ? isFuture
-                    ? `rgba(var(--es-sage-rgb, 143,175,139), ${intensity * 0.3})`
-                    : `color-mix(in srgb, var(--accent) ${Math.round(intensity * 40)}%, transparent)`
-                  : "transparent",
-                border: day.isToday ? "1.5px solid var(--accent)" : "1px solid var(--border)",
-                opacity: isFuture ? 0.75 : 1,
+                // Actual days are tinted with the accent; projected days stay neutral so
+                // what happened and what might happen never look alike.
+                background: isFuture
+                  ? `color-mix(in srgb, var(--text-primary) ${Math.round(3 + intensity * 7)}%, transparent)`
+                  : amount > 0
+                    ? `color-mix(in srgb, var(--accent) ${Math.round(10 + intensity * 34)}%, transparent)`
+                    : "var(--surface-secondary)",
+                boxShadow: day.isToday ? "inset 0 0 0 1.5px var(--accent)" : undefined,
               }}
               title={
                 day.isPast
@@ -205,23 +197,20 @@ export function SpendingForecastCalendar() {
                   : `Day ${day.day}: ~${formatCurrency(day.predicted)} predicted${day.recurring > 0 ? ` (incl. ${formatCurrency(day.recurring)} recurring)` : ""}`
               }
             >
-              <p className="text-[10px] font-medium" style={{ color: day.isToday ? "var(--accent)" : "var(--text-secondary)" }}>
+              <p className="text-xs font-medium leading-none font-numeric" style={{ color: day.isToday ? "var(--accent)" : isFuture ? "var(--text-secondary)" : "var(--text-primary)" }}>
                 {day.day}
               </p>
               {amount > 0 && (
                 <p
-                  className="text-[8px] font-numeric truncate"
-                  style={{
-                    color: isFuture ? "var(--text-muted)" : "var(--text-tertiary)",
-                    fontStyle: isFuture ? "italic" : "normal",
-                  }}
+                  className="mt-1 text-[10px] leading-none font-numeric"
+                  style={{ color: isFuture ? "var(--text-tertiary)" : "var(--text-secondary)" }}
                 >
-                  {amount >= 1000 ? `${Math.round(amount / 1000)}k` : Math.round(amount)}
+                  {isFuture ? "~" : ""}{amount >= 1000 ? `${Math.round(amount / 1000)}k` : Math.round(amount)}
                 </p>
               )}
               {day.recurring > 0 && isFuture && (
                 <div
-                  className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full"
+                  className="absolute right-1 top-1 h-1 w-1 rounded-full"
                   style={{ background: "var(--accent)" }}
                   title="Has recurring expense"
                 />
@@ -232,19 +221,19 @@ export function SpendingForecastCalendar() {
       </div>
 
       {/* Legend */}
-      <div className="mt-3 flex items-center gap-4 text-[10px]" style={{ color: "var(--text-muted)" }}>
-        <div className="flex items-center gap-1">
-          <div className="w-3 h-2 rounded-sm" style={{ background: "color-mix(in srgb, var(--accent) 30%, transparent)" }} />
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <div className="flex items-center gap-1.5">
+          <div className="h-2.5 w-2.5 rounded-[3px]" style={{ background: "color-mix(in srgb, var(--accent) 36%, transparent)" }} />
           <span>Actual</span>
         </div>
-        <div className="flex items-center gap-1">
-          <div className="w-3 h-2 rounded-sm" style={{ background: "rgba(var(--es-sage-rgb, 143,175,139), 0.2)" }} />
-          <span>Predicted</span>
+        <div className="flex items-center gap-1.5">
+          <div className="h-2.5 w-2.5 rounded-[3px]" style={{ background: "color-mix(in srgb, var(--text-primary) 9%, transparent)" }} />
+          <span>Projected</span>
         </div>
         {calendarData.some((d) => d.recurring > 0 && !d.isPast) && (
-          <div className="flex items-center gap-1">
-            <div className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--accent)" }} />
-            <span>Recurring</span>
+          <div className="flex items-center gap-1.5">
+            <div className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent)" }} />
+            <span>Recurring due</span>
           </div>
         )}
       </div>

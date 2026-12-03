@@ -98,7 +98,7 @@ export function EchoCard({ echo, onDismiss }: EchoCardProps) {
         >
           {/* Header */}
           <p
-            className="text-xs font-medium uppercase tracking-widest"
+            className="text-xs font-mediumst"
             style={{ color: "var(--accent)", fontFamily: "var(--font-body)" }}
           >
             Echo · {getCategoryLabel(echo.category)}

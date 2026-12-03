@@ -231,7 +231,7 @@ export function RecurringManager() {
       {showAdd ? (
         createPortal(
           <div
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4"
             style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
             onClick={(e) => { if (e.target === e.currentTarget) resetForm(); }}
           >
@@ -303,7 +303,7 @@ export function RecurringManager() {
               <div className="flex gap-2 pt-1">
                 <button
                   onClick={handleSave}
-                  className="rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-colors"
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium text-on-accent transition-colors"
                 style={{ background: 'var(--secondary)' }}
                 >
                   {editId ? "Update" : "Add"}

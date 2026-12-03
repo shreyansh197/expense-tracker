@@ -90,7 +90,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <PullToRefreshIndicator pulling={pulling} pullDistance={pullDistance} refreshing={refreshing} ready={ready} />
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[999] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[999] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-on-accent focus:shadow-lg"
       >
         Skip to main content
       </a>
@@ -113,7 +113,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Sidebar />
             <main
               id="main-content"
-              className="app-shell-content flex-1 overflow-y-auto pb-24 lg:pb-0"
+              className="app-shell-content flex-1 overflow-y-auto pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-0"
               onTouchStart={onTouchStart}
               onTouchEnd={onTouchEnd}
             >

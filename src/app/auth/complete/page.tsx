@@ -96,7 +96,7 @@ export default function AuthCompletePage() {
     >
       {/* ExpenStream wordmark */}
       <p
-        className="font-display italic text-2xl"
+        className="font-display font-semibold tracking-tight text-2xl"
         style={{
           color: "var(--accent)",
           animation: "es-fade-in 0.4s ease forwards",

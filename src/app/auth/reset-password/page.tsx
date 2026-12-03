@@ -81,7 +81,7 @@ function ResetPasswordForm() {
           </p>
           <button
             onClick={() => router.replace("/")}
-            className="mt-6 w-full rounded-xl py-3 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 active:translate-y-0"
+            className="mt-6 w-full rounded-xl py-3 text-sm font-semibold text-on-accent transition-all hover:-translate-y-0.5 active:translate-y-0"
             style={{
               background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, var(--accent) 100%)",
               boxShadow: "0 6px 20px color-mix(in srgb, var(--primary) 35%, transparent)",
@@ -100,7 +100,7 @@ function ResetPasswordForm() {
         <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full" style={{ background: 'var(--es-chalk)', border: '1px solid var(--border)' }}>
           <KeyRound className="h-5 w-5" style={{ color: 'var(--accent)' }} />
         </div>
-        <h2 className="mt-3 font-display italic text-2xl" style={{ color: 'var(--text-primary)' }}>
+        <h2 className="mt-3 font-display font-semibold tracking-tight text-2xl" style={{ color: 'var(--text-primary)' }}>
           New password.
         </h2>
         <p className="mt-1.5 text-sm mb-7" style={{ color: 'var(--text-secondary)' }}>
@@ -157,7 +157,7 @@ function ResetPasswordForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full py-3.5 text-base font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="w-full rounded-full py-3.5 text-base font-semibold text-on-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             style={{ background: 'var(--accent)' }}
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}

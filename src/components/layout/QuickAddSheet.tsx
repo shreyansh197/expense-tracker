@@ -130,7 +130,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
               </button>
             </div>
 
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+            <p className="mb-3 text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
               Quick add
             </p>
 
@@ -175,7 +175,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
             {/* Full form button */}
             <button
               onClick={handleOpenFull}
-              className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold text-white transition-colors"
+              className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold text-on-accent transition-colors"
               style={{ background: "var(--accent)" }}
             >
               <span>Open full form</span>

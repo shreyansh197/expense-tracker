@@ -146,7 +146,7 @@ export function PaymentForm({ ledgerId, onSubmit, onCancel }: PaymentFormProps) 
         <m.button
           type="submit"
           disabled={submitting || !amount}
-          className="flex-1 rounded-xl px-3 py-2.5 text-xs font-semibold text-white shadow-sm active:scale-[0.97] disabled:opacity-50 transition-colors"
+          className="flex-1 rounded-xl px-3 py-2.5 text-xs font-semibold text-on-accent shadow-sm active:scale-[0.97] disabled:opacity-50 transition-colors"
           style={{ background: 'var(--biz-accent)', boxShadow: '0 1px 3px var(--focus-ring-biz)' }}
           whileTap={{ scale: 0.95 }}
         >

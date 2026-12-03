@@ -308,7 +308,7 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/40"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
@@ -398,7 +398,7 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
               ))}
               <button
                 onClick={handlePreview}
-                className="w-full rounded-xl py-2.5 text-sm font-semibold text-white"
+                className="w-full rounded-xl py-2.5 text-sm font-semibold text-on-accent"
                 style={{ background: "var(--accent)" }}
               >
                 Preview {rawRows.length} rows →
@@ -469,7 +469,7 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
                 <button
                   onClick={handleImport}
                   disabled={importing || validRows.length === 0}
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-on-accent disabled:opacity-50"
                   style={{ background: "var(--accent)" }}
                 >
                   {importing ? "Importing…" : `Import ${validRows.length} expenses`}
@@ -495,7 +495,7 @@ export function CSVImportWizard({ month, year, onClose }: CSVImportWizardProps) 
               </p>
               <button
                 onClick={onClose}
-                className="rounded-xl px-8 py-2.5 text-sm font-semibold text-white"
+                className="rounded-xl px-8 py-2.5 text-sm font-semibold text-on-accent"
                 style={{ background: "var(--accent)" }}
               >
                 Done

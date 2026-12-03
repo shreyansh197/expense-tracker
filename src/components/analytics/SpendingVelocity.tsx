@@ -48,6 +48,7 @@ export function SpendingVelocity({ weeks, budget, daysInMonth, formatCurrency, f
         <p className="text-xs" style={{ color: "var(--text-muted)" }}>No spending logged this month yet.</p>
       ) : (
         <DataTableView
+          toolbarClassName="-mt-11"
           title="Spending velocity"
           summary={model.idealWeekly > 0 ? `Budget pace ${formatCurrency(model.idealWeekly)} per week.` : undefined}
           columns={columns}
@@ -60,11 +61,11 @@ export function SpendingVelocity({ weeks, budget, daysInMonth, formatCurrency, f
                 {model.rows.map((r, i) => (
                   <div key={r.label} className="flex h-full flex-1 items-end">
                     <div
-                      className="w-full rounded-t-md transition-[height] duration-500"
+                      className="w-full rounded-t-[5px] transition-[height] duration-500"
                       style={{
                         height: `${Math.max(r.pct, r.total > 0 ? 4 : 0)}%`,
-                        background: r.overPace ? "var(--es-clay)" : "var(--accent)",
-                        opacity: i === model.rows.length - 1 ? 0.9 : 0.5,
+                        background: r.overPace ? "var(--warning)" : "var(--accent)",
+                        opacity: i === model.rows.length - 1 ? 1 : 0.55,
                       }}
                     />
                   </div>
@@ -72,8 +73,8 @@ export function SpendingVelocity({ weeks, budget, daysInMonth, formatCurrency, f
               </div>
               {model.paceLinePct !== null && (
                 <div
-                  className="absolute inset-x-0 border-t-2 border-dashed"
-                  style={{ bottom: `${model.paceLinePct}%`, borderColor: "var(--text-muted)" }}
+                  className="absolute inset-x-0 border-t border-dashed"
+                  style={{ bottom: `${model.paceLinePct}%`, borderColor: "var(--text-tertiary)" }}
                 />
               )}
             </div>
@@ -83,12 +84,12 @@ export function SpendingVelocity({ weeks, budget, daysInMonth, formatCurrency, f
                   <span className="text-xs font-medium" style={{ color: "var(--text-tertiary)" }}>{r.label}</span>
                   <span
                     className="text-caption font-numeric tabular-nums"
-                    style={{ color: r.overPace ? "var(--danger-text)" : "var(--text-secondary)" }}
+                    style={{ color: r.overPace ? "var(--warning-text)" : "var(--text-secondary)" }}
                   >
                     {formatCurrencyCompact(r.total)}
                   </span>
                   {r.overPace && (
-                    <span className="text-caption font-semibold" style={{ color: "var(--danger-text)" }}>▲ pace</span>
+                    <span className="text-caption font-medium" style={{ color: "var(--warning-text)" }}>over pace</span>
                   )}
                   {r.changePct !== null && (
                     <span className="text-caption" style={{ color: "var(--text-muted)" }}>{formatSignedPercent(r.changePct)}</span>
@@ -100,7 +101,7 @@ export function SpendingVelocity({ weeks, budget, daysInMonth, formatCurrency, f
           <p className="mt-3 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
             {model.idealWeekly > 0 ? (
               <>
-                <span aria-hidden="true" className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: "var(--text-muted)" }} />
+                <span aria-hidden="true" className="inline-block w-4 border-t border-dashed" style={{ borderColor: "var(--text-tertiary)" }} />
                 Budget pace {formatCurrencyCompact(model.idealWeekly)}/week
               </>
             ) : (

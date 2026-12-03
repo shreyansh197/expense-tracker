@@ -187,7 +187,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
             <CategoryIcon icon={meta?.icon} color={categoryColor} size={32} />
           </span>
           <h1
-            className="font-display italic text-2xl leading-tight"
+            className="font-display font-semibold tracking-tight text-2xl leading-tight"
             style={{ color: "var(--text-primary)" }}
           >
             {categoryLabel}
@@ -221,7 +221,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
           {/* Pattern Whisper ambient insight */}
           {patternWhisper && (
             <p
-              className="mt-4 font-display italic text-sm"
+              className="mt-4 text-sm"
               style={{ color: "var(--text-secondary)", opacity: 0.75 }}
             >
               {patternWhisper}
@@ -266,7 +266,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
         {/* RidgeLine 6-month trend */}
         {trendData.some((d) => d.total > 0) ? (
           <RevealOnScroll className="card-terrain p-5">
-            <h3 className="mb-1 font-display italic text-sm" style={{ color: "var(--text-secondary)" }}>
+            <h3 className="text-section-title mb-1">
               6-month trend
             </h3>
             <RidgeLine
@@ -300,13 +300,13 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
         {categoryExpenses.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-8">
             <TargetIllustration size={80} />
-            <p className="font-display italic text-sm" style={{ color: "var(--text-muted)" }}>
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
               No expenses in {categoryLabel} this month.
             </p>
           </div>
         ) : (
           <div>
-            <h3 className="mb-3 px-1 font-display italic text-sm" style={{ color: "var(--text-secondary)" }}>
+            <h3 className="text-section-title mb-3 px-1">
               All transactions
             </h3>
             <div>
@@ -322,7 +322,7 @@ export default function CategoryPage({ params }: { params: Promise<{ slug: strin
                     {e.remark ? (
                       <p className="truncate text-sm font-body-terrain" style={{ color: "var(--text-primary)" }}>{e.remark}</p>
                     ) : (
-                      <p className="font-display italic text-sm" style={{ color: "var(--text-muted)" }}>No remark</p>
+                      <p className="text-sm" style={{ color: "var(--text-muted)" }}>No remark</p>
                     )}
                     <p className="text-xs font-body-terrain" style={{ color: "var(--text-muted)" }}>
                       {e.day} {getMonthName(month).slice(0, 3)}

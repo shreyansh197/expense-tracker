@@ -19,6 +19,8 @@ interface CategoryChartProps {
   categoryBudgets?: Record<string, number>;
   expenses?: Expense[];
   headerLeft?: ReactNode;
+  /** CategoryLegend only: show the top N categories (all when omitted). */
+  limit?: number;
 }
 
 export function CategoryChart({ categoryTotals, onCategoryClick, categoryBudgets, expenses, headerLeft }: CategoryChartProps) {
@@ -172,75 +174,75 @@ export function CategoryChart({ categoryTotals, onCategoryClick, categoryBudgets
   );
 }
 
-export function CategoryLegend({ categoryTotals, onCategoryClick, categoryBudgets }: CategoryChartProps) {
+export function CategoryLegend({ categoryTotals, onCategoryClick, categoryBudgets, limit }: CategoryChartProps) {
   const { settings } = useSettings();
   const { formatCurrency } = useCurrency();
   const catMap = buildCategoryMap(settings.customCategories);
   const budgets = categoryBudgets || {};
   const nonZero = categoryTotals.filter((c) => c.total > 0);
   const total = nonZero.reduce((sum, c) => sum + c.total, 0);
+  const sorted = [...nonZero].sort((a, b) => b.total - a.total);
+  const rows = limit ? sorted.slice(0, limit) : sorted;
 
   return (
-    <div className="space-y-2">
-      {nonZero
-        .sort((a, b) => b.total - a.total)
-        .map((c) => {
-          const meta = catMap[c.category];
-          const pct = total > 0 ? Math.round((c.total / total) * 100) : 0;
-          const budget = budgets[c.category];
-          const budgetPct = budget ? Math.round((c.total / budget) * 100) : 0;
-          const isOverBudget = budget && c.total > budget;
-          const isNearBudget = budget && budgetPct >= 80 && !isOverBudget;
-          return (
-            <div
-              key={c.category}
-              className="rounded-lg px-1 py-0.5 transition-colors hover:bg-[var(--surface-secondary)]"
-              style={{ cursor: onCategoryClick ? "pointer" : undefined }}
-              onClick={() => onCategoryClick?.(c.category)}
-              role={onCategoryClick ? "button" : undefined}
-              tabIndex={onCategoryClick ? 0 : undefined}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onCategoryClick?.(c.category); }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="h-3 w-3 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: meta?.color }}
-                />
-                <span className="flex-1 text-sm" style={{ color: 'var(--text-primary)' }}>
+    <div className="-mx-2">
+      {rows.map((c) => {
+        const meta = catMap[c.category];
+        const share = total > 0 ? c.total / total : 0;
+        const pct = Math.round(share * 100);
+        const budget = budgets[c.category];
+        const budgetPct = budget ? Math.round((c.total / budget) * 100) : 0;
+        const isOverBudget = budget && c.total > budget;
+        const isNearBudget = budget && budgetPct >= 80 && !isOverBudget;
+        const color = meta?.color || "var(--category-fallback)";
+        return (
+          <div
+            key={c.category}
+            className="rounded-ui-md px-2 py-2.5 transition-colors hover:bg-[var(--surface-secondary)]"
+            style={{ cursor: onCategoryClick ? "pointer" : undefined }}
+            onClick={() => onCategoryClick?.(c.category)}
+            role={onCategoryClick ? "button" : undefined}
+            tabIndex={onCategoryClick ? 0 : undefined}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onCategoryClick?.(c.category); }}
+          >
+            <div className="flex items-baseline gap-3">
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+                <span className="truncate text-sm" style={{ color: 'var(--text-primary)' }}>
                   {meta?.label || c.category}
                 </span>
-                <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                  {formatCurrency(c.total)}
-                </span>
-                <span className="w-10 text-right text-xs" style={{ color: 'var(--text-muted)' }}>{pct}%</span>
+              </span>
+              <span className="text-sm font-medium font-numeric" style={{ color: 'var(--text-primary)' }}>
+                {formatCurrency(c.total)}
+              </span>
+              <span className="w-9 text-right text-xs font-numeric" style={{ color: 'var(--text-muted)' }}>{pct}%</span>
+            </div>
+            {/* Without a budget the bar is share of the month; with one it is budget used. */}
+            <div className="mt-2 flex items-center gap-2 pl-[1.125rem]">
+              <div className="meter-track h-1 flex-1" style={{ background: 'var(--surface-secondary)' }}>
+                <div
+                  className={`meter-fill rounded-full ${
+                    budget ? (isOverBudget ? "bg-err" : isNearBudget ? "bg-warn" : "bg-ok") : ""
+                  }`}
+                  style={{
+                    "--fill": budget ? Math.min(budgetPct, 100) / 100 : Math.max(share, 0.01),
+                    ...(budget ? {} : { background: `color-mix(in srgb, ${color} 70%, var(--surface))` }),
+                  } as React.CSSProperties}
+                />
               </div>
               {budget ? (
-                <div className="ml-6 mt-1">
-                  <div className="flex items-center gap-2">
-                    <div className="meter-track h-1.5 flex-1" style={{ background: 'var(--surface-secondary)' }}>
-                      <div
-                        className={`meter-fill ${
-                          isOverBudget ? "bg-err" : isNearBudget ? "bg-warn" : "bg-ok"
-                        }`}
-                        style={{ "--fill": Math.min(budgetPct, 100) / 100 } as React.CSSProperties}
-                      />
-                    </div>
-                    <span className={`text-xs font-medium ${
-                      isOverBudget ? "text-err" : isNearBudget ? "text-warn" : ""
-                    }`} style={!isOverBudget && !isNearBudget ? { color: 'var(--text-muted)' } : undefined}>
-                      {budgetPct}%
-                    </span>
-                  </div>
-                  {isOverBudget && (
-                    <p className="text-xs text-err mt-0.5">
-                      Over by {formatCurrency(c.total - budget)}
-                    </p>
-                  )}
-                </div>
+                <span className={`shrink-0 text-xs font-numeric ${
+                  isOverBudget ? "text-err-text font-medium" : isNearBudget ? "text-warn-text font-medium" : ""
+                }`} style={!isOverBudget && !isNearBudget ? { color: 'var(--text-muted)' } : undefined}>
+                  {isOverBudget
+                    ? `Over by ${formatCurrency(c.total - budget)}`
+                    : `${budgetPct}% of ${formatCurrency(budget)}`}
+                </span>
               ) : null}
             </div>
-          );
-        })}
+          </div>
+        );
+      })}
     </div>
   );
 }

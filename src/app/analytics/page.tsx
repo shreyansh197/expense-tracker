@@ -126,7 +126,7 @@ function AnalyticsContent() {
   const count = current?.count ?? 0;
 
   return (
-    <div className="relative mx-auto min-h-[80vh] max-w-4xl space-y-5 p-4 sm:p-6 lg:p-8 xl:max-w-6xl">
+    <div className="relative mx-auto min-h-[80vh] max-w-4xl space-y-4 p-4 sm:p-6 lg:p-8 xl:max-w-6xl">
       <h1 className="sr-only">Analytics</h1>
       <AnalyticsHeader period={period} onPeriodChange={setPeriod} onShare={hasAnyData ? handleShare : undefined} />
 
@@ -143,7 +143,7 @@ function AnalyticsContent() {
           {count > 0 && count < MIN_EXPENSES_FOR_FULL_VIEW && (
             <p
               role="status"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm"
+              className="flex items-center gap-3 rounded-[var(--radius-card)] px-4 py-3 text-sm"
               style={{ background: "var(--accent-soft)", color: "var(--text-secondary)" }}
             >
               <BarChart3 size={15} aria-hidden="true" style={{ color: "var(--accent)" }} />

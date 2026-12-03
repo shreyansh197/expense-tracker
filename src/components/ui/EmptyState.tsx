@@ -18,16 +18,18 @@ interface EmptyStateProps {
     onClick: () => void;
     color?: "indigo" | "emerald";
   };
+  /** Inside a card the page-scale padding reads as a hole; compact trims it. */
+  compact?: boolean;
 }
 
-export function EmptyState({ icon: Icon, secondaryIcon: SecondaryIcon, illustration, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, secondaryIcon: SecondaryIcon, illustration, title, description, action, compact = false }: EmptyStateProps) {
   const btnColor = action?.color === "emerald"
     ? ""
     : "bg-accent hover:brightness-110";
 
   return (
     <m.div
-      className="relative flex flex-col items-center justify-center gap-3 py-16"
+      className={`relative flex flex-col items-center justify-center gap-3 ${compact ? "py-6" : "py-16"}`}
       variants={staggerContainer}
       initial="initial"
       animate="animate"
@@ -59,7 +61,7 @@ export function EmptyState({ icon: Icon, secondaryIcon: SecondaryIcon, illustrat
       {action && (
         <m.button
           onClick={action.onClick}
-          className={`mt-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all press-scale ${btnColor}`}
+          className={`mt-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition-all press-scale ${btnColor}`}
           style={action.color === "emerald" ? { background: 'var(--biz-accent)' } : undefined}
           variants={fadeUpSmall}
           whileTap={{ scale: scaleTokens.tapButton }}

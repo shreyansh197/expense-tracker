@@ -56,38 +56,38 @@ export function MonthRidge({ months, selected, period, budget, formatCurrency, f
       }
     >
       <DataTableView
+        toolbarClassName="-mt-11"
         title={title}
         summary={budget > 0 ? `Budget ${formatCurrency(budget)} per month.` : undefined}
         columns={columns}
         rows={model.rows}
         getRowKey={(r) => r.key}
       >
-        <ul className="mt-1 space-y-2" aria-label={`${title}, ${model.rows.length} months`}>
+        <ul className="mt-1 space-y-3" aria-label={`${title}, ${model.rows.length} months`}>
           {model.rows.map((r) => (
             <li key={r.key} className="flex items-center gap-3">
               <span
-                className="w-16 shrink-0 text-right text-xs font-medium"
+                className="w-14 shrink-0 text-xs font-medium"
                 style={{ color: r.isSelected ? "var(--text-primary)" : "var(--text-tertiary)" }}
               >
                 {r.label}
               </span>
               <div
-                className="relative h-5 flex-1 overflow-hidden rounded-lg"
+                className="relative h-3 flex-1 overflow-hidden rounded-full"
                 style={{ background: "var(--surface-secondary)" }}
                 aria-hidden="true"
               >
                 <div
-                  className="h-full rounded-lg transition-[width] duration-500"
+                  className="h-full rounded-full transition-[width] duration-500"
                   style={{
                     width: `${Math.max(r.pct, r.total > 0 ? 1 : 0)}%`,
-                    background: r.isSelected ? "var(--accent)" : "var(--es-sage, var(--text-muted))",
-                    opacity: r.isSelected ? 1 : 0.45,
+                    background: r.isSelected ? "var(--accent)" : "color-mix(in srgb, var(--accent) 40%, var(--surface))",
                   }}
                 />
                 {model.budgetPct !== null && (
                   <div
-                    className="absolute inset-y-0 border-l-2 border-dashed"
-                    style={{ left: `${model.budgetPct}%`, borderColor: "var(--es-clay, var(--danger))" }}
+                    className="absolute inset-y-0 w-0.5"
+                    style={{ left: `clamp(0px, calc(${model.budgetPct}% - 1px), calc(100% - 2px))`, background: "var(--text-primary)" }}
                   />
                 )}
               </div>
@@ -104,7 +104,7 @@ export function MonthRidge({ months, selected, period, budget, formatCurrency, f
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
           {model.budgetPct !== null && (
             <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="inline-block h-3 border-l-2 border-dashed" style={{ borderColor: "var(--es-clay, var(--danger))" }} />
+              <span aria-hidden="true" className="inline-block h-3 w-0.5" style={{ background: "var(--text-primary)" }} />
               Budget {formatCurrencyCompact(budget)}
             </span>
           )}

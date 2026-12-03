@@ -241,12 +241,12 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
       <button
         ref={btnRef}
         onClick={() => setShowMenu(!showMenu)}
-        className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors hover:bg-[var(--surface-secondary)] min-h-[44px]"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-ui-full text-xs font-medium transition-colors hover:bg-[var(--surface-secondary)] active:bg-[var(--surface-hover)] sm:px-3"
         style={{ color: "var(--text-secondary)" }}
         title="Export expenses"
         aria-label="Export expenses"
       >
-        <Download size={14} />
+        <Download size={19} strokeWidth={1.7} aria-hidden="true" />
         <span className="hidden sm:inline">Export</span>
       </button>
 
@@ -254,8 +254,8 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
         <>
           <div className="fixed inset-0 z-[50]" onClick={() => setShowMenu(false)} />
           <div
-            className="fixed z-[50] min-w-[160px] rounded-xl border p-2 shadow-lg"
-            style={{ background: "var(--surface)", borderColor: "var(--border)", top: menuPos.top, right: menuPos.right }}
+            className="fixed z-[50] min-w-[200px] rounded-2xl border p-1.5"
+            style={{ background: "var(--surface-popover)", borderColor: "var(--border)", boxShadow: "var(--shadow-lg)", top: menuPos.top, right: menuPos.right }}
           >
             {onImport && (
               <>
@@ -268,7 +268,7 @@ export function ExpenseExport({ expenses, month, year, onImport }: ExpenseExport
                   <Upload size={14} />
                   Import from CSV
                 </button>
-                <div className="my-1 border-t" style={{ borderColor: "var(--border-color)" }} />
+                <div className="my-1 border-t" style={{ borderColor: "var(--border-subtle)" }} />
               </>
             )}
             <button

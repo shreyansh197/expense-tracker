@@ -297,7 +297,7 @@ Journeys are described end-to-end. Each step names the surface, the state contra
 ### 7.2 Daily use
 
 1. Open PWA → dashboard first paint < 1 s.
-2. Add expense via floating action → save → sheet dismisses → optimistic update.
+2. Add expense via the add button → save → sheet dismisses → optimistic update.
 3. Evening reminder push (if enabled) at user-local time.
 4. Weekly digest surfaces trends and any anomaly.
 
