@@ -24,6 +24,11 @@ export interface DataTableViewProps<Row> {
   /** The visual chart, shown until the user switches to the table. */
   children: ReactNode;
   className?: string;
+  /**
+   * Extra classes for the toggle row. Cards with a title row pass a negative
+   * top margin so the toggle sits in that row instead of taking a line of its own.
+   */
+  toolbarClassName?: string;
 }
 
 /**
@@ -43,6 +48,7 @@ export function DataTableView<Row>({
   getRowKey,
   children,
   className,
+  toolbarClassName,
 }: DataTableViewProps<Row>) {
   const [showTable, setShowTable] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -60,7 +66,7 @@ export function DataTableView<Row>({
 
   return (
     <div className={className}>
-      <div className="flex justify-end">
+      <div className={cn("pointer-events-none relative z-[1] -mr-2 flex justify-end", toolbarClassName)}>
         <button
           type="button"
           onClick={toggle}
@@ -68,16 +74,13 @@ export function DataTableView<Row>({
           aria-controls={regionId}
           aria-label={`Data table for ${title}`}
           className={cn(
-            "inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
+            "pointer-events-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-ui-full px-3 text-xs font-medium transition-colors",
             "hover:bg-[var(--surface-secondary)]",
           )}
-          style={{
-            color: showTable ? "var(--accent)" : "var(--text-muted)",
-            background: showTable ? "var(--accent-soft)" : "transparent",
-          }}
+          style={{ color: showTable ? "var(--accent)" : "var(--text-tertiary)" }}
         >
-          <Table2 size={14} aria-hidden="true" />
-          <span>Table</span>
+          <Table2 size={15} aria-hidden="true" />
+          <span>{showTable ? "Chart" : "Table"}</span>
         </button>
       </div>
 
@@ -88,7 +91,7 @@ export function DataTableView<Row>({
       <div id={regionId}>
         {showTable ? (
           <div
-            className="max-h-72 overflow-y-auto rounded-lg"
+            className="max-h-72 overflow-y-auto rounded-ui-md"
             role="region"
             aria-label={`${title} data`}
             tabIndex={0}

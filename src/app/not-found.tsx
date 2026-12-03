@@ -11,7 +11,7 @@ export default function NotFound() {
 
       <div className="space-y-2">
         <h1
-          className="font-display italic text-2xl"
+          className="font-display font-semibold tracking-tight text-2xl"
           style={{ color: "var(--text-primary)" }}
         >
           You&apos;ve wandered off the trail.
@@ -26,7 +26,7 @@ export default function NotFound() {
 
       <Link
         href="/"
-        className="rounded-full px-6 py-2.5 text-sm font-medium text-white transition-all active:scale-95 hover:opacity-90"
+        className="rounded-full px-6 py-2.5 text-sm font-medium text-on-accent transition-all active:scale-95 hover:opacity-90"
         style={{ background: "var(--accent)" }}
       >
         Head back

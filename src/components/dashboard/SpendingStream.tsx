@@ -1,14 +1,19 @@
 "use client";
 
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { m, useReducedMotion } from "framer-motion";
+import { duration, ease } from "@/lib/motion/tokens";
 
-/* ── Layout constants ── */
+/* ── Layout constants (SVG user units) ── */
 const VB_W = 360;
-const VB_H = 160;
-const PAD_X = 10;
+const VB_H = 96;
+const TOP_PAD = 8;
+const BASE_Y = VB_H - 2;
+const PLOT_H = BASE_Y - TOP_PAD;
+/** Day numbers printed under the plot — the first of each calendar week. */
+const AXIS_DAYS = [1, 8, 15, 22, 29];
 
-/** Navigate stones with Left/Right arrow keys */
+/** Navigate days-with-spend with Left/Right arrow keys */
 function useStoneKeyNav(
   stones: { day: number }[],
   activeStone: number | null,
@@ -38,7 +43,7 @@ interface SpendingStreamProps {
   dailyValues?: number[];
   /** Total days in the month */
   daysInMonth?: number;
-  /** Daily budget pace (budget ÷ days) for baseline line */
+  /** Daily budget pace (budget ÷ days) for the dashed reference line */
   dailyBudgetPace?: number;
   /** Anomaly day numbers to highlight */
   anomalyDays?: Set<number>;
@@ -52,6 +57,14 @@ interface SpendingStreamProps {
   className?: string;
 }
 
+/**
+ * Daily spend — one bar per day of the month.
+ *
+ * Heights use a square-root scale so a single large bill (rent, a card payment)
+ * does not flatten every other day into the baseline; the dashed pace line is
+ * drawn on the same scale, so "above / below pace" always reads true. Exact
+ * values live in the tooltip and the screen-reader label.
+ */
 export function SpendingStream({
   budgetUsedPercent,
   dailyValues = [],
@@ -67,32 +80,11 @@ export function SpendingStream({
   const prefersReduced = useReducedMotion();
   const clamped = Math.min(Math.max(budgetUsedPercent, 0), 120);
   const [activeStone, setActiveStone] = useState<number | null>(null);
-  const [isHovering, setIsHovering] = useState(false);
-
-  // Pause animations when the browser tab is hidden to save battery
-  const [isPageVisible, setIsPageVisible] = useState(true);
-  useEffect(() => {
-    const handleVisibility = () => setIsPageVisible(!document.hidden);
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, []);
 
   const fmt = useCallback(
     (n: number) => (formatCurrency ? formatCurrency(n) : `₹${n.toLocaleString()}`),
     [formatCurrency],
   );
-
-  /* ── Water geometry ── */
-  const waterHeight = 14 + (clamped / 100) * 90;
-  const waveY = VB_H - waterHeight;
-  const baseOpacity = 0.12 + (clamped / 100) * 0.2;
-
-  /* ── Smooth color intensity (layered overlay approach) ── */
-  const warningIntensity = clamped > 50 ? Math.min((clamped - 50) / 35, 1) : 0;
-  const dangerIntensity = clamped > 80 ? Math.min((clamped - 80) / 30, 1) : 0;
-
-  /* ── Budget horizon line Y position (100% mark) ── */
-  const budgetHorizonY = VB_H - (14 + 90);
 
   /* ── Today marker — only meaningful when viewing the actual current month ── */
   const today = useMemo(() => {
@@ -101,166 +93,51 @@ export function SpendingStream({
     return isCurrentMonth ? now.getDate() : -1;
   }, [month, year]);
 
-  /* ── Daily budget baseline Y (mapped into same weight-space as stones) ── */
-  const baselineY = useMemo(() => {
-    if (!dailyBudgetPace || dailyBudgetPace <= 0) return null;
-    const maxVal = Math.max(...dailyValues.filter((v) => v > 0), 1);
-    if (maxVal <= 0) return null;
-    const weight = Math.log2(dailyBudgetPace + 1) / Math.log2(maxVal + 1);
-    const clampedWeight = Math.min(Math.max(weight, 0), 1);
-    return waveY + clampedWeight * 50;
-  }, [dailyBudgetPace, dailyValues, waveY]);
+  const days = Math.max(daysInMonth, 1);
+  const slotW = VB_W / days;
+  const barW = Math.max(slotW * 0.58, 2.5);
 
-  /* ── Expense stones ── */
-  const stones = useMemo(() => {
-    const span = VB_W - PAD_X * 2;
-    const maxVal = Math.max(...dailyValues.filter((v) => v > 0), 1);
-    return dailyValues
-      .map((v, i) => {
-        const weight = v > 0 ? Math.log2(v + 1) / Math.log2(maxVal + 1) : 0;
-        return {
-          day: i + 1,
-          value: v,
-          x: (i / Math.max(daysInMonth - 1, 1)) * span + PAD_X,
-          isToday: i + 1 === today,
-          weight,
-          isAnomaly: anomalyDays?.has(i + 1) ?? false,
-        };
-      })
-      .filter((s) => s.value > 0);
-  }, [dailyValues, daysInMonth, today, anomalyDays]);
-
-  /* ── 2 wave layers (back + front — extended beyond edges for seamless animation) ── */
-  const wavePaths = useMemo(() => {
-    const y = waveY;
-    // Extend paths from -80 to 440 so the shift animation never exposes edges
-    return [
-      {
-        d: `M-80,${y + 6} C-30,${y + 2} 20,${y + 8} 80,${y + 4} S160,${y + 9} 220,${y + 2} S280,${y + 6} 340,${y + 5} S400,${y + 3} 440,${y + 7} V${VB_H} H-80Z`,
-        speed: 16,
-        opacity: 0.35,
-        shift: [-40, 30],
-      },
-      {
-        d: `M-80,${y} C-40,${y - 3} 0,${y + 4} 50,${y - 1} S130,${y + 5} 190,${y - 2} S260,${y + 2} 320,${y + 1} S390,${y - 1} 440,${y + 3} V${VB_H} H-80Z`,
-        speed: 9,
-        opacity: 0.7,
-        shift: [-30, 40],
-      },
-    ];
-  }, [waveY]);
-
-  /* ── Terrain ridges (static background) ── */
-  const ridges = useMemo(() => {
-    const y = waveY;
-    return [
-      `M0,${y + 12} Q60,${y} 120,${y + 7} Q180,${y - 2} 240,${y + 10} Q300,${y + 2} 360,${y + 8} V${VB_H} H0Z`,
-      `M0,${y + 16} Q45,${y + 6} 90,${y + 12} Q135,${y + 3} 180,${y + 14} Q225,${y + 5} 270,${y + 10} Q315,${y + 8} 360,${y + 12} V${VB_H} H0Z`,
-    ];
-  }, [waveY]);
-
-  /* ── Gauge marks (right edge) at 50%, 75%, 100% ── */
-  const gaugeMarks = useMemo(() => {
-    return [50, 75, 100].map((pct) => {
-      const h = 14 + (pct / 100) * 90;
-      return { pct, y: VB_H - h };
-    });
-  }, []);
-
-  /* ── Week bands (alternating subtle background) ── */
-  const weekBands = useMemo(() => {
-    const span = VB_W - PAD_X * 2;
-    const dayWidth = span / Math.max(daysInMonth - 1, 1);
-    const bands: { x: number; w: number; week: number }[] = [];
-    let weekStart = 0;
-    for (let d = 0; d < daysInMonth; d++) {
-      if (d > 0 && d % 7 === 0) {
-        const x = PAD_X + weekStart * dayWidth - dayWidth * 0.5;
-        const w = (d - weekStart) * dayWidth;
-        bands.push({ x, w, week: Math.floor(weekStart / 7) });
-        weekStart = d;
-      }
-    }
-    const x = PAD_X + weekStart * dayWidth - dayWidth * 0.5;
-    const w = (daysInMonth - weekStart) * dayWidth + dayWidth * 0.5;
-    bands.push({ x, w, week: Math.floor(weekStart / 7) });
-    return bands;
-  }, [daysInMonth]);
-
-  /* ── Stone color: sage → moss → clay by weight, accent for anomalies ── */
-  const stoneColor = useCallback(
-    (weight: number, isAnomaly: boolean) => {
-      if (isAnomaly) return "var(--accent)";
-      if (weight < 0.4) return "var(--secondary)";
-      if (weight < 0.7) return "var(--primary)";
-      return "var(--accent-deep)";
-    },
-    [],
+  /* ── Scale: sqrt, topped out by the larger of the busiest day and the pace ── */
+  const scaleMax = useMemo(
+    () => Math.max(...dailyValues, dailyBudgetPace > 0 ? dailyBudgetPace : 0, 1),
+    [dailyValues, dailyBudgetPace],
+  );
+  const heightFor = useCallback(
+    (v: number) => (v > 0 ? Math.max(Math.sqrt(v / scaleMax) * PLOT_H, 3) : 0),
+    [scaleMax],
   );
 
-  const handleStoneEnter = useCallback((day: number) => {
-    setActiveStone(day);
-  }, []);
+  const bars = useMemo(
+    () =>
+      Array.from({ length: days }, (_, i) => {
+        const day = i + 1;
+        const value = dailyValues[i] ?? 0;
+        return {
+          day,
+          value,
+          x: i * slotW + (slotW - barW) / 2,
+          h: heightFor(value),
+          isToday: day === today,
+          isFuture: today > 0 && day > today,
+          isAnomaly: anomalyDays?.has(day) ?? false,
+        };
+      }),
+    [days, dailyValues, slotW, barW, heightFor, today, anomalyDays],
+  );
 
-  const handleStoneLeave = useCallback(() => {
-    setActiveStone(null);
-  }, []);
-
+  /** Days that carry spend — the keyboard-navigable set. */
+  const stones = useMemo(() => bars.filter((b) => b.value > 0), [bars]);
   const handleKeyDown = useStoneKeyNav(stones, activeStone, setActiveStone);
 
-  /* ═══════════════════════════════════════════════════════
-     Reduced-motion fallback — static gradient bar + stones
-     ═══════════════════════════════════════════════════════ */
-  if (prefersReduced) {
-    const barColor =
-      dangerIntensity > 0
-        ? "var(--danger)"
-        : warningIntensity > 0
-          ? "var(--accent)"
-          : "var(--primary)";
-    return (
-      <div
-        className={className}
-        style={{ position: "relative", height: 12, borderRadius: 6 }}
-        role="img"
-        aria-label={`Spending stream: ${Math.round(clamped)}% of budget used`}
-      >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            borderRadius: 6,
-            background: `linear-gradient(90deg, var(--primary) 0%, ${barColor} 50%, var(--primary) 100%)`,
-            opacity: baseOpacity + 0.2,
-          }}
-        />
-        <svg
-          viewBox={`0 0 ${VB_W} 12`}
-          preserveAspectRatio="none"
-          style={{ position: "absolute", inset: 0 }}
-          width="100%"
-          height="100%"
-          aria-hidden="true"
-        >
-          {stones.map((s) => (
-            <circle
-              key={s.day}
-              cx={s.x}
-              cy={6}
-              r={Math.min(1.5 + Math.log2(s.value + 1) * 0.5, 3.5)}
-              fill={stoneColor(s.weight, s.isAnomaly)}
-              opacity={s.isToday ? 0.5 : 0.35}
-            />
-          ))}
-        </svg>
-      </div>
-    );
-  }
+  const paceY = dailyBudgetPace > 0 ? BASE_Y - heightFor(dailyBudgetPace) : null;
+  const dailyBudget = effectiveBudget > 0 ? effectiveBudget / days : 0;
+  const active = activeStone !== null ? bars.find((b) => b.day === activeStone) : undefined;
 
-  /* ═══════════════════════════════════════════════════
-     Full visualization — layered terrain-water scene
-     ═══════════════════════════════════════════════════ */
-  const dailyBudget = effectiveBudget > 0 ? effectiveBudget / daysInMonth : 0;
+  const barFill = (b: (typeof bars)[number]) => {
+    if (b.isAnomaly) return "var(--warning)";
+    if (b.isToday || b.day === activeStone) return "var(--accent)";
+    return "color-mix(in srgb, var(--accent) 42%, var(--surface))";
+  };
 
   return (
     <div
@@ -270,48 +147,41 @@ export function SpendingStream({
       aria-label={`Spending stream: ${Math.round(clamped)}% of budget used${activeStone ? `. Day ${activeStone} selected` : ". Use arrow keys to explore daily spending"}`}
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={() => setIsHovering(false)}
-      onFocus={() => setIsHovering(true)}
-      onBlur={() => setIsHovering(false)}
+      onBlur={() => setActiveStone(null)}
     >
-      {/* Active stone tooltip — HTML above SVG, never clipped */}
-      {activeStone !== null && (() => {
-        const stone = stones.find((s) => s.day === activeStone);
-        if (!stone) return null;
-        const leftPct = (stone.x / VB_W) * 100;
-        const pctOfDaily = dailyBudget > 0 ? Math.round((stone.value / dailyBudget) * 100) : null;
-        // Clamp tooltip so it doesn't overflow left/right edges
-        // Anchor tooltip transform based on position: left-align near left edge, right-align near right edge
-        const translateX = leftPct < 15 ? "0%" : leftPct > 85 ? "-100%" : "-50%";
+      {/* Tooltip — HTML above the SVG so it is never clipped or stretched */}
+      {active && (() => {
+        const leftPct = ((active.x + barW / 2) / VB_W) * 100;
+        const pctOfDaily = dailyBudget > 0 ? Math.round((active.value / dailyBudget) * 100) : null;
+        const translateX = leftPct < 18 ? "0%" : leftPct > 82 ? "-100%" : "-50%";
         return (
           <div
             style={{
               position: "absolute",
-              top: -6,
+              top: 0,
               left: `${leftPct}%`,
-              transform: `translate(${translateX}, -100%)`,
+              transform: `translate(${translateX}, calc(-100% - 6px))`,
               zIndex: 10,
               pointerEvents: "none",
             }}
           >
             <div
-              className="rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap"
+              className="whitespace-nowrap rounded-ui-md px-2.5 py-1.5 text-xs"
               style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                color: "var(--text-primary)",
-                boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
+                background: "var(--chart-tooltip-bg)",
+                border: "1px solid var(--chart-tooltip-border)",
+                color: "var(--chart-tooltip-fg)",
+                boxShadow: "var(--shadow-md)",
               }}
             >
-              <div>Day {stone.day}: {fmt(stone.value)}</div>
-              {pctOfDaily !== null && (
+              <div className="font-semibold font-numeric">
+                {active.value > 0 ? fmt(active.value) : "No spend"}
+                <span className="font-normal" style={{ color: "var(--text-muted)" }}> · Day {active.day}</span>
+              </div>
+              {pctOfDaily !== null && active.value > 0 && (
                 <div
-                  style={{
-                    fontSize: 10,
-                    color: pctOfDaily > 100 ? "var(--accent)" : "var(--text-muted)",
-                    marginTop: 1,
-                  }}
+                  className="mt-0.5 text-[11px]"
+                  style={{ color: pctOfDaily > 100 ? "var(--warning-text)" : "var(--text-muted)" }}
                 >
                   {pctOfDaily}% of daily budget
                 </div>
@@ -321,283 +191,115 @@ export function SpendingStream({
         );
       })()}
 
-      {/* ── Gauge labels as HTML — shown only on hover/focus to fix WCAG AA 9px contrast ── */}
-      {gaugeMarks.map((g) => (
-        <div
-          key={g.pct}
-          style={{
-            position: "absolute",
-            right: 4,
-            top: `${(g.y / VB_H) * 100}%`,
-            transform: "translateY(-50%)",
-            fontSize: 9,
-            lineHeight: 1,
-            color: "var(--text-muted)",
-            opacity: isHovering ? 0.8 : 0,
-            transition: "opacity 0.2s ease",
-            pointerEvents: "none",
-            userSelect: "none",
-            fontVariantNumeric: "tabular-nums",
-          }}
-          aria-hidden="true"
-        >
-          {g.pct}%
-        </div>
-      ))}
-
-      <div style={{ overflow: "hidden", height: VB_H }}>
       <svg
         viewBox={`0 0 ${VB_W} ${VB_H}`}
         preserveAspectRatio="none"
         width="100%"
-        height="100%"
+        height={VB_H}
         aria-hidden="true"
+        style={{ display: "block", overflow: "visible" }}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") setActiveStone(null); }}
       >
-        <defs>
-          {/* Base water gradient — simplified 2-tone */}
-          <linearGradient id="ss-base" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity={baseOpacity * 0.8} />
-            <stop offset="50%" stopColor="var(--secondary)" stopOpacity={baseOpacity} />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity={baseOpacity * 0.8} />
-          </linearGradient>
+        {/* Baseline */}
+        <line
+          x1={0}
+          x2={VB_W}
+          y1={BASE_Y + 1.5}
+          y2={BASE_Y + 1.5}
+          stroke="var(--border)"
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
 
-          {/* Warning overlay (clay) — fades in above 50% */}
-          <linearGradient id="ss-warn" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0} />
-            <stop offset="30%" stopColor="var(--accent)" stopOpacity={warningIntensity * 0.25} />
-            <stop offset="70%" stopColor="var(--accent)" stopOpacity={warningIntensity * 0.25} />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-          </linearGradient>
-
-          {/* Danger overlay (ember) — fades in above 80% */}
-          <linearGradient id="ss-danger" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--danger)" stopOpacity={0} />
-            <stop offset="40%" stopColor="var(--danger)" stopOpacity={dangerIntensity * 0.3} />
-            <stop offset="60%" stopColor="var(--danger)" stopOpacity={dangerIntensity * 0.3} />
-            <stop offset="100%" stopColor="var(--danger)" stopOpacity={0} />
-          </linearGradient>
-
-          {/* Vertical depth tint */}
-          <linearGradient id="ss-depth" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.02} />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity={baseOpacity * 0.4} />
-          </linearGradient>
-
-          {/* Top-edge fade mask */}
-          <linearGradient id="ss-fade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="white" stopOpacity={0} />
-            <stop offset="12%" stopColor="white" stopOpacity={1} />
-            <stop offset="100%" stopColor="white" stopOpacity={1} />
-          </linearGradient>
-          <mask id="ss-mask">
-            <rect width={VB_W} height={VB_H} fill="url(#ss-fade)" />
-          </mask>
-
-          {/* Stone drop-shadow */}
-          <filter id="ss-shadow" x="-50%" y="-50%" width="200%" height="200%">
-            <feDropShadow dx="0" dy="0.5" stdDeviation="0.8" floodOpacity="0.25" />
-          </filter>
-
-          {/* Anomaly glow */}
-          <filter id="ss-anomaly-glow" x="-100%" y="-100%" width="300%" height="300%">
-            <feGaussianBlur stdDeviation="2.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        <g mask="url(#ss-mask)">
-          {/* ── Week bands (subtle alternating background) ── */}
-          {weekBands.map((band) => (
-            band.week % 2 === 1 ? (
-              <rect
-                key={band.week}
-                x={band.x}
-                y={0}
-                width={band.w}
-                height={VB_H}
-                fill="var(--primary)"
-                opacity={0.03}
-              />
-            ) : null
-          ))}
-
-          {/* ── Terrain ridges (static background hills) ── */}
-          <path d={ridges[0]} fill="var(--primary)" opacity={0.06} />
-          <path d={ridges[1]} fill="var(--primary)" opacity={0.10} />
-
-          {/* ── Depth fill beneath waterline ── */}
-          <rect
-            x={0}
-            y={waveY + 10}
-            width={VB_W}
-            height={VB_H - waveY - 10}
-            fill="url(#ss-depth)"
-          />
-
-          {/* ── Budget horizon line (dashed, at 100% mark) ── */}
+        {/* Daily pace reference */}
+        {paceY !== null && (
           <line
-            x1={PAD_X}
-            x2={VB_W - PAD_X}
-            y1={budgetHorizonY}
-            y2={budgetHorizonY}
-            stroke="var(--danger)"
-            strokeWidth={0.5}
-            strokeDasharray="4 3"
-            opacity={0.35}
+            x1={0}
+            x2={VB_W}
+            y1={paceY}
+            y2={paceY}
+            stroke="var(--text-tertiary)"
+            strokeWidth={1}
+            strokeDasharray="3 4"
+            vectorEffect="non-scaling-stroke"
+            opacity={0.7}
           />
+        )}
 
-          {/* ── Daily budget baseline (calm dashed line) ── */}
-          {baselineY !== null && (
-            <line
-              x1={PAD_X}
-              x2={VB_W - PAD_X}
-              y1={baselineY}
-              y2={baselineY}
-              stroke="var(--secondary)"
-              strokeWidth={0.8}
-              strokeDasharray="6 4"
-              opacity={0.5}
-            />
-          )}
-
-          {/* ── Right-edge gauge tick marks only (labels rendered as HTML) ── */}
-          {gaugeMarks.map((g) => (
-            <line
-              key={g.pct}
-              x1={VB_W - 6}
-              x2={VB_W}
-              y1={g.y}
-              y2={g.y}
-              stroke="var(--text-muted)"
-              strokeWidth={0.5}
-              opacity={0.4}
-            />
-          ))}
-
-          {/* ── 2 wave layers (back + front) ── */}
-          {wavePaths.map((w, i) => (
-            <m.path
-              key={`wave-${i}`}
-              d={w.d}
-              fill="url(#ss-base)"
-              opacity={w.opacity}
-              animate={{ x: [w.shift[0], w.shift[1], w.shift[0]] }}
-              transition={{ duration: w.speed, ease: "linear", repeat: isPageVisible ? Infinity : 0 }}
-            />
-          ))}
-
-          {/* ── Color overlays (clay / ember) ── */}
-          {warningIntensity > 0 && (
-            <m.path
-              d={wavePaths[0].d}
-              fill="url(#ss-warn)"
-              animate={{
-                x: [wavePaths[0].shift[0], wavePaths[0].shift[1], wavePaths[0].shift[0]],
-              }}
-              transition={{
-                duration: wavePaths[0].speed,
-                ease: "linear",
-                repeat: isPageVisible ? Infinity : 0,
-              }}
-            />
-          )}
-          {dangerIntensity > 0 && (
-            <m.path
-              d={wavePaths[1].d}
-              fill="url(#ss-danger)"
-              animate={{
-                x: [wavePaths[1].shift[0], wavePaths[1].shift[1], wavePaths[1].shift[0]],
-              }}
-              transition={{
-                duration: wavePaths[1].speed,
-                ease: "linear",
-                repeat: isPageVisible ? Infinity : 0,
-              }}
-            />
-          )}
-
-          {/* ── Expense stones (weight-positioned, drifting) ── */}
-          {stones.map((stone) => {
-            const r = Math.min(1.5 + Math.log2(stone.value + 1) * 0.7, 5);
-            const rx = r * 0.65;
-            const ry = r;
-            const isActive = activeStone === stone.day;
-            const stoneY = waveY + stone.weight * 50;
-            const bobAmp = 1.2 - stone.weight * 0.8;
-            const bobDuration = 3 + (stone.day % 4) * 0.8;
-            const driftAmp = 1 - stone.weight * 0.5;
-            const fill = stoneColor(stone.weight, stone.isAnomaly);
-            return (
-              <m.g
-                key={stone.day}
-                style={{ cursor: "pointer" }}
-                onPointerEnter={() => handleStoneEnter(stone.day)}
-                onPointerLeave={handleStoneLeave}
-                animate={{
-                  x: [0, driftAmp, -driftAmp * 0.6, 0],
-                  y: [0, -bobAmp, bobAmp * 0.4, 0],
-                }}
+        {bars.map((b, i) => (
+          <g key={b.day}>
+            {b.value > 0 ? (
+              <m.rect
+                x={b.x}
+                y={BASE_Y - b.h}
+                width={barW}
+                height={b.h}
+                rx={Math.min(barW / 2, 2)}
+                fill={barFill(b)}
+                style={{ originX: 0.5, originY: 1 }}
+                initial={prefersReduced ? false : { scaleY: 0 }}
+                animate={{ scaleY: 1 }}
                 transition={{
-                  duration: bobDuration,
-                  ease: "easeInOut",
-                  repeat: isPageVisible ? Infinity : 0,
-                  delay: (stone.day % 7) * 0.3,
+                  duration: duration.emphasis,
+                  ease: ease.settle,
+                  delay: prefersReduced ? 0 : Math.min(i * 0.008, 0.24),
                 }}
-              >
-                {/* Today glow pulse */}
-                {stone.isToday && (
-                  <m.circle
-                    cx={stone.x}
-                    cy={stoneY}
-                    r={r + 3}
-                    fill="var(--accent)"
-                    initial={{ opacity: 0.3 }}
-                    animate={{ opacity: [0.3, 0.08, 0.3] }}
-                    transition={{
-                      duration: 2.5,
-                      ease: "easeInOut",
-                      repeat: isPageVisible ? Infinity : 0,
-                    }}
-                  />
-                )}
-
-                {/* Anomaly glow ring */}
-                {stone.isAnomaly && !stone.isToday && (
-                  <ellipse
-                    cx={stone.x}
-                    cy={stoneY}
-                    rx={rx + 3}
-                    ry={ry + 3}
-                    fill="var(--accent)"
-                    opacity={0.15}
-                    filter="url(#ss-anomaly-glow)"
-                  />
-                )}
-
-                {/* Stone body — ellipse pebble with lift on hover */}
-                <m.ellipse
-                  cx={stone.x}
-                  cy={stoneY}
-                  rx={rx}
-                  ry={ry}
-                  fill={fill}
-                  opacity={isActive ? 0.55 : 0.38}
-                  filter="url(#ss-shadow)"
-                  animate={isActive ? { y: -2 } : { y: 0 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                />
-              </m.g>
-            );
-          })}
-
-          {/* ── Forecast end marker ── */}
-        </g>
+              />
+            ) : (
+              /* No spend: a tick on the baseline — quieter for days still to come */
+              <rect
+                x={b.x + barW / 2 - 1}
+                y={BASE_Y - 2}
+                width={2}
+                height={2}
+                rx={1}
+                fill={b.isToday ? "var(--accent)" : "var(--border-strong)"}
+                opacity={b.isFuture ? 0.5 : 1}
+              />
+            )}
+            {/* Full-height hit area: a thin bar is not a fair touch target */}
+            <rect
+              x={i * slotW}
+              y={0}
+              width={slotW}
+              height={VB_H}
+              fill="transparent"
+              onPointerEnter={(e) => { if (e.pointerType === "mouse") setActiveStone(b.day); }}
+              onClick={() => setActiveStone((d) => (d === b.day ? null : b.day))}
+            />
+          </g>
+        ))}
       </svg>
-      </div>
 
+      {/* Day axis — HTML so the type never stretches with the plot */}
+      <div className="relative mt-1.5 h-3.5" aria-hidden="true">
+        {AXIS_DAYS.filter((d) => d <= days).map((d) => (
+          <span
+            key={d}
+            className="absolute top-0 -translate-x-1/2 text-[10px] leading-none font-numeric"
+            style={{
+              left: `${(((d - 1) * slotW + slotW / 2) / VB_W) * 100}%`,
+              color: d === today ? "var(--accent)" : "var(--text-tertiary)",
+              fontWeight: d === today ? 600 : 400,
+            }}
+          >
+            {d}
+          </span>
+        ))}
+        {today > 0 && !AXIS_DAYS.includes(today) && (
+          <span
+            className="absolute top-0 -translate-x-1/2 text-[10px] font-semibold leading-none font-numeric"
+            style={{
+              left: `${(((today - 1) * slotW + slotW / 2) / VB_W) * 100}%`,
+              color: "var(--accent)",
+              background: "var(--surface)",
+              padding: "0 3px",
+            }}
+          >
+            {today}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

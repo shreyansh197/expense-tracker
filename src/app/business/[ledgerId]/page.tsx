@@ -99,36 +99,35 @@ export default function LedgerDetailPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-3xl xl:max-w-5xl space-y-6 p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-3xl xl:max-w-5xl space-y-4 p-4 sm:p-6 lg:p-8">
         {/* Back + Actions */}
-        <div className="flex items-center justify-between">
+        <div className="flex min-h-11 items-center justify-between">
           <button
             onClick={() => router.push("/business")}
-            className="flex items-center gap-1.5 text-sm hover:opacity-70 transition-opacity"
-            style={{ color: 'var(--text-tertiary)' }}
+            className="-ml-2 flex min-h-11 items-center gap-1 rounded-ui-full pl-1.5 pr-3 text-sm font-medium transition-colors hover:bg-[var(--surface-secondary)]"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <ArrowLeft size={16} />
-            Back
+            <ArrowLeft size={18} aria-hidden="true" />
+            Business
           </button>
-          <div className="flex items-center gap-2">
+          <div className="-mr-2.5 flex items-center [&>*+*]:-ml-1">
             <button
               onClick={() => setShowEditForm(!showEditForm)}
-              className="rounded-lg p-2 transition-colors"
-              style={{ color: 'var(--text-tertiary)' }}
+              className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)]"
+              style={{ color: 'var(--text-secondary)' }}
               title="Edit ledger"
               aria-label="Edit ledger"
             >
-              <Edit3 size={16} />
+              <Edit3 size={19} strokeWidth={1.7} aria-hidden="true" />
             </button>
             <button
               onClick={handleDelete}
-              className="rounded-lg p-2 transition-colors" style={{ color: 'var(--text-muted)' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--danger-soft)'; e.currentTarget.style.color = 'var(--danger-text)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--text-muted)'; }}
+              className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-err-soft hover:text-err-text"
+              style={{ color: 'var(--text-secondary)' }}
               title="Delete ledger"
               aria-label="Delete ledger"
             >
-              <Trash2 size={16} />
+              <Trash2 size={19} strokeWidth={1.7} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -138,7 +137,7 @@ export default function LedgerDetailPage() {
           <div className="flex flex-wrap items-start gap-4">
             <LedgerProgressRing received={totalReceived} expected={ledger.expectedAmount} size={64} strokeWidth={5} withDataTable />
             <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{ledger.name}</h1>
+              <h1 className="font-display text-xl font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>{ledger.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", status.color)}>
                   <StatusIcon size={12} />
@@ -160,29 +159,29 @@ export default function LedgerDetailPage() {
           </div>
 
           {/* Amount breakdown */}
-          <div className="mt-4 grid grid-cols-1 gap-3 pt-4 sm:grid-cols-3" style={{ borderTop: '1px solid var(--border)' }}>
-            <div>
-              <p className="text-meta font-medium">Expected</p>
-              <p className="text-sm font-bold text-amount" style={{ color: 'var(--text-primary)' }}>{formatCurrency(ledger.expectedAmount)}</p>
+          <div className="mt-5 grid grid-cols-3 gap-3 pt-4" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+            <div className="min-w-0">
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Expected</p>
+              <p className="mt-1 text-[0.9375rem] font-semibold text-amount font-numeric" style={{ color: 'var(--text-primary)' }}>{formatCurrency(ledger.expectedAmount)}</p>
             </div>
-            <div>
-              <p className="text-meta font-medium">Received</p>
-              <p className="text-sm font-bold text-amount" style={{ color: 'var(--biz-accent-text)' }}>{formatCurrency(totalReceived)}</p>
+            <div className="min-w-0">
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Received</p>
+              <p className="mt-1 text-[0.9375rem] font-semibold text-amount font-numeric" style={{ color: 'var(--biz-accent-text)' }}>{formatCurrency(totalReceived)}</p>
             </div>
-            <div>
-              <p className="text-meta font-medium">Remaining</p>
-              <p className="text-sm font-bold text-amount" style={{ color: remaining <= 0 ? 'var(--biz-accent-text)' : 'var(--warning-text)' }}>
+            <div className="min-w-0">
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Remaining</p>
+              <p className="mt-1 text-[0.9375rem] font-semibold text-amount font-numeric" style={{ color: remaining <= 0 ? 'var(--biz-accent-text)' : 'var(--warning-text)' }}>
                 {formatCurrency(Math.max(0, remaining))}
               </p>
             </div>
           </div>
 
           {/* Progress bar */}
-          <div className="mt-3">
+          <div className="mt-4">
             <div className="meter-track h-2 w-full" style={{ background: 'var(--surface-secondary)' }}>
               <div
                 className={cn(
-                  "meter-fill",
+                  "meter-fill rounded-full",
                   totalReceived >= ledger.expectedAmount
                     ? "bg-[var(--biz-accent)]"
                     : isOverdue
@@ -211,7 +210,7 @@ export default function LedgerDetailPage() {
 
           {/* Fully paid prompt */}
           {isFullyPaid && (
-            <div className="mt-4 flex items-center gap-3 rounded-lg p-3" style={{ background: 'var(--biz-accent-soft)' }}>
+            <div className="mt-4 flex items-center gap-3 rounded-ui-lg p-3.5" style={{ background: 'var(--biz-accent-soft)' }}>
               <CheckCircle2 size={18} style={{ color: 'var(--biz-accent-text)' }} />
               <div className="flex-1">
                 <p className="text-xs font-medium" style={{ color: 'var(--biz-accent-text)' }}>
@@ -220,9 +219,7 @@ export default function LedgerDetailPage() {
               </div>
               <button
                 onClick={() => completeLedger(ledger.id)}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-white" style={{ background: 'var(--biz-accent)' }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--biz-accent-hover)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--biz-accent)'; }}
+                className="min-h-9 rounded-ui-full px-3.5 text-xs font-semibold text-on-accent" style={{ background: 'var(--biz-accent)' }}
               >
                 Complete
               </button>
@@ -253,7 +250,7 @@ export default function LedgerDetailPage() {
         {/* Notes */}
         {ledger.notes && !showEditForm && (
           <div className="card p-5">
-            <h3 className="text-meta font-semibold mb-2">Notes</h3>
+            <h3 className="text-section-title mb-2">Notes</h3>
             <p className="whitespace-pre-wrap text-sm" style={{ color: 'var(--text-secondary)' }}>{ledger.notes}</p>
           </div>
         )}
@@ -261,17 +258,17 @@ export default function LedgerDetailPage() {
         {/* Payments Section */}
         <div className="card p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-card-title">
-              Payments ({payments.length})
+            <h3 className="text-section-title">
+              Payments <span className="font-numeric font-normal" style={{ color: 'var(--text-muted)' }}>{payments.length}</span>
             </h3>
             {ledger.status === "active" && (
               <button
                 onClick={() => setShowPaymentForm(!showPaymentForm)}
-                className="flex items-center gap-1 text-xs font-medium transition-colors"
+                className="-my-2 -mr-2 flex min-h-11 items-center gap-1.5 rounded-ui-full px-3 text-[0.8125rem] font-semibold transition-colors hover:bg-[var(--biz-accent-soft)]"
                 style={{ color: 'var(--biz-accent-text)' }}
               >
-                <PlusCircle size={14} />
-                Log Payment
+                <PlusCircle size={16} aria-hidden="true" />
+                Log payment
               </button>
             )}
           </div>

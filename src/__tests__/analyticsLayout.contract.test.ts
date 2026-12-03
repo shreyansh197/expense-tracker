@@ -28,15 +28,19 @@ describe("AnalyticsPeriodSelector contract", () => {
 describe("AnalyticsHeader contract (regression: squeezed 3M/6M/12M hid the month controls)", () => {
   const src = readSource("components/analytics/AnalyticsHeader.tsx");
 
-  test("stacks on mobile and joins into one row from md", () => {
+  test("uses the shared page header and gives the period selector a row of its own", () => {
     expectBaselineContract(src);
-    expect(src).toContain("<header");
-    expect(src).toContain("flex flex-col gap-3 md:flex-row md:items-center md:justify-between");
-    expect(src).toContain('className="flex-1 md:flex-none"');
+    expect(src).toContain("<PageHeader");
+    // The selector is a sibling AFTER the page header, never inside its actions.
+    expect(src).toMatch(/<\/PageHeader>\s*<AnalyticsPeriodSelector/);
+    expect(src).toContain('className="w-full md:max-w-xs"');
   });
 
-  test("keeps the month switcher on its own row and never shrinks it away", () => {
-    expect(src).toMatch(/<div className="flex min-w-0 justify-center md:justify-start">\s*<MonthSwitcher \/>/);
+  test("keeps the month switcher as the header's leading content and never shrinks it away", () => {
+    expect(src).toMatch(/>\s*<MonthSwitcher \/>\s*<\/PageHeader>/);
+    const header = readSource("components/layout/PageHeader.tsx");
+    expect(header).toContain("<header");
+    expect(header).toContain('<div className="min-w-0 flex-1">{children}</div>');
     expect(src).not.toMatch(/shrink-0 items-center gap-2">\s*\{\/\* Lookback/);
   });
 

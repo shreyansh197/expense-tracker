@@ -182,7 +182,7 @@ export function WorkspaceMembersCard() {
           <button
             onClick={createInvite}
             disabled={creatingInvite}
-            className="rounded-lg px-4 py-2 text-xs font-medium text-white disabled:opacity-50 transition-colors"
+            className="rounded-lg px-4 py-2 text-xs font-medium text-on-accent disabled:opacity-50 transition-colors"
             style={{ background: 'var(--secondary)' }}
           >
             {creatingInvite ? "Creating..." : "Create Invite Link"}

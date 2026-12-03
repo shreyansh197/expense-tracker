@@ -223,27 +223,19 @@ export default function SettingsPage() {
   return (
     <AppShell>
         <div className="relative mx-auto max-w-4xl xl:max-w-6xl space-y-4 sm:space-y-6 p-4 sm:p-6 lg:p-8">
-        <div className="relative mb-4 card-terrain p-6 rounded-2xl">
-          {/* Lora italic watermark behind header */}
-          <p
-            className="pointer-events-none absolute inset-0 select-none font-display italic text-6xl font-bold leading-none text-[var(--text-primary)] opacity-[0.04] overflow-hidden"
-            aria-hidden="true"
-          >
-            Settings
-          </p>
-          <h1 className="font-display italic text-2xl sm:text-3xl relative z-10 text-[var(--text-primary)]">Settings</h1>
-          <p className="text-sm mt-1 relative z-10 font-body-terrain text-[var(--text-secondary)]">Customize your experience.</p>
-        </div>
+        <header className="flex min-h-11 items-center">
+          <h1 className="font-display text-[1.375rem] font-semibold leading-none text-[var(--text-primary)]" style={{ letterSpacing: "-0.03em" }}>Settings</h1>
+        </header>
 
         {/* Search bar */}
-        <div className="relative mb-2">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]" />
+        <div className="relative">
+          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" aria-hidden="true" />
           <input
             type="text"
-            placeholder="Search settings…"
+            placeholder="Search settings"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-full border py-2.5 pl-9 pr-3 text-sm transition-colors focus:outline-none focus:ring-2 bg-[var(--surface)] border-[var(--border)] text-[var(--text-primary)]"
+            className="h-11 w-full rounded-ui-full border pl-10 pr-4 text-sm transition-colors placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-accent/40 bg-[var(--surface)] border-[var(--border)] text-[var(--text-primary)]"
             aria-label="Search settings"
           />
           {searchQuery.trim() && (
@@ -253,35 +245,26 @@ export default function SettingsPage() {
           )}
         </div>
 
-        {/* Mobile TOC — icon + short label grid, no scroll needed */}
-        <div className="grid grid-cols-4 gap-1 lg:hidden rounded-xl p-1" style={{ background: "var(--surface-secondary)" }}>
-          {zones.map((z) => {
-            const ZoneIcon = z.icon;
-            const isActiveZone = activeZone === z.id;
-            return (
-              <button
-                key={z.id}
-                onClick={() => {
-                  setActiveZone(z.id);
-                  document.getElementById(z.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="flex flex-col items-center gap-1 rounded-lg py-2 transition-all"
-                style={
-                  isActiveZone
-                    ? { background: "var(--primary-soft)", color: "var(--primary)" }
-                    : { color: "var(--text-secondary)" }
-                }
-                title={z.label}
-              >
-                <ZoneIcon size={16} strokeWidth={isActiveZone ? 2.2 : 1.5} />
-                <span className="text-[10px] font-semibold leading-none">{z.shortLabel}</span>
-              </button>
-            );
-          })}
+        {/* Mobile jump chips — one tap to each group */}
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide lg:hidden">
+          {zones.map((z) => (
+            <button
+              key={z.id}
+              onClick={() => {
+                setActiveZone(z.id);
+                document.getElementById(z.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="chip"
+              data-active={activeZone === z.id}
+              title={z.label}
+            >
+              {z.shortLabel}
+            </button>
+          ))}
         </div>
 
         {/* Tab navigation — desktop: shows only active zone; mobile: all zones visible */}
-        <div role="tablist" aria-label="Settings sections" className="hidden lg:flex sticky top-0 z-10 gap-1.5 rounded-xl p-1.5 mb-4 backdrop-blur-md" style={{ background: 'color-mix(in srgb, var(--surface) 85%, transparent)', border: '1px solid var(--border-subtle)' }}>
+        <div role="tablist" aria-label="Settings sections" className="sticky top-0 z-10 hidden gap-1 rounded-[var(--radius-card)] p-1.5 lg:flex" style={{ background: 'var(--surface)', border: '1px solid var(--border-card)' }}>
           {zones.map((z) => (
             <button
               key={z.id}
@@ -292,15 +275,15 @@ export default function SettingsPage() {
               onClick={() => {
                 setActiveZone(z.id);
               }}
-              className="rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--surface-secondary)]"
+              className="rounded-ui-lg px-3.5 py-2 text-left transition-colors hover:bg-[var(--surface-secondary)]"
               style={
                 activeZone === z.id
-                  ? { background: 'var(--primary-soft)', color: 'var(--primary)' }
+                  ? { background: 'var(--surface-hover)', color: 'var(--text-primary)' }
                   : { color: 'var(--text-secondary)' }
               }
             >
-              <span className="block text-xs font-semibold">{z.label}</span>
-              <span className="block text-overline font-normal opacity-70">{z.description}</span>
+              <span className="block text-[0.8125rem] font-semibold">{z.label}</span>
+              <span className="block text-xs font-normal" style={{ color: 'var(--text-muted)' }}>{z.description}</span>
             </button>
           ))}
         </div>
@@ -310,8 +293,8 @@ export default function SettingsPage() {
           {/* Quick-start banner for new users who haven't set budget */}
           {!searchQuery && settings.salary <= 0 && (
             <div
-              className="flex items-center gap-3 rounded-xl px-4 py-3 mb-3"
-              style={{ background: "color-mix(in srgb, var(--accent) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--accent) 20%, transparent)" }}
+              className="flex items-center gap-3 rounded-[var(--radius-card)] px-4 py-3"
+              style={{ background: "color-mix(in srgb, var(--accent) 10%, var(--surface))", border: "1px solid color-mix(in srgb, var(--accent) 25%, transparent)" }}
             >
               <Target size={16} style={{ color: "var(--accent)" }} />
               <div className="flex-1 min-w-0">
@@ -323,7 +306,7 @@ export default function SettingsPage() {
                   const el = document.getElementById("budget");
                   if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
-                className="flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                className="flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-on-accent"
                 style={{ background: "var(--accent)" }}
               >
                 Set budget
@@ -338,10 +321,11 @@ export default function SettingsPage() {
           )}
 
           {/* ━━━ YOUR ACCOUNT — indigo zone ━━━ */}
-          <div id="zone-account" role="tabpanel" aria-labelledby="tab-zone-account" className={`space-y-3 scroll-mt-16 ${activeZone !== 'zone-account' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-account') ? 'hidden' : ''}`}>
-          <h3 className="sticky top-0 z-10 lg:static text-xs font-bold uppercase tracking-wider pb-1 px-1 py-1 text-[var(--text-tertiary)] backdrop-blur-sm lg:backdrop-blur-none" style={{ background: 'color-mix(in srgb, var(--canvas, var(--surface)) 92%, transparent)' }}>
-            Identity
+          <div id="zone-account" role="tabpanel" aria-labelledby="tab-zone-account" className={`space-y-2 scroll-mt-4 ${activeZone !== 'zone-account' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-account') ? 'hidden' : ''}`}>
+          <h3 className="px-1 text-[0.8125rem] font-medium text-[var(--text-muted)]">
+            Account
           </h3>
+          <div className="list-group">
 
           {/* ─── Account & Workspace ─── */}
           {isSectionVisible('account') && <AccordionSection
@@ -378,12 +362,14 @@ export default function SettingsPage() {
             <WorkspaceMembersCard />
           </AccordionSection>}
           </div>
+          </div>
 
           {/* ━━━ FINANCES — teal zone ━━━ */}
-          <div id="zone-finances" role="tabpanel" aria-labelledby="tab-zone-finances" className={`space-y-3 scroll-mt-16 ${activeZone !== 'zone-finances' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-finances') ? 'hidden' : ''}`}>
-          <h3 className="sticky top-0 z-10 lg:static text-xs font-bold uppercase tracking-wider pt-2 pb-1 px-1 py-1 text-[var(--text-tertiary)] backdrop-blur-sm lg:backdrop-blur-none" style={{ background: 'color-mix(in srgb, var(--canvas, var(--surface)) 92%, transparent)' }}>
-            Ledger
+          <div id="zone-finances" role="tabpanel" aria-labelledby="tab-zone-finances" className={`space-y-2 scroll-mt-4 ${activeZone !== 'zone-finances' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-finances') ? 'hidden' : ''}`}>
+          <h3 className="px-1 text-[0.8125rem] font-medium text-[var(--text-muted)]">
+            Budget & categories
           </h3>
+          <div className="list-group">
 
           {/* ─── Monthly Budget ─── */}
           <AccordionSection
@@ -609,12 +595,14 @@ export default function SettingsPage() {
             </div>
           </AccordionSection>
           </div>
+          </div>
 
           {/* ━━━ AUTOMATION & DATA — violet zone ━━━ */}
-          <div id="zone-automation" role="tabpanel" aria-labelledby="tab-zone-automation" className={`space-y-3 scroll-mt-16 ${activeZone !== 'zone-automation' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-automation') ? 'hidden' : ''}`}>
-          <h3 className="sticky top-0 z-10 lg:static text-xs font-bold uppercase tracking-wider pt-2 pb-1 px-1 py-1 text-[var(--text-tertiary)] backdrop-blur-sm lg:backdrop-blur-none" style={{ background: 'color-mix(in srgb, var(--canvas, var(--surface)) 92%, transparent)' }}>
-            Mechanisms
+          <div id="zone-automation" role="tabpanel" aria-labelledby="tab-zone-automation" className={`space-y-2 scroll-mt-4 ${activeZone !== 'zone-automation' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-automation') ? 'hidden' : ''}`}>
+          <h3 className="px-1 text-[0.8125rem] font-medium text-[var(--text-muted)]">
+            Data & automation
           </h3>
+          <div className="list-group">
 
           {/* ─── Smart Rules ─── */}
           <AccordionSection
@@ -641,7 +629,6 @@ export default function SettingsPage() {
           </AccordionSection>
 
           {/* ─── Workspace Removal ─── */}
-          <div className="rounded-2xl p-[2px] bg-[var(--danger-border)]">
           <AccordionSection
             id="data-management"
             icon={<Database size={18} />}
@@ -656,10 +643,11 @@ export default function SettingsPage() {
           </div>
 
           {/* ━━━ PREFERENCES — indigo zone ━━━ */}
-          <div id="zone-preferences" role="tabpanel" aria-labelledby="tab-zone-preferences" className={`space-y-3 scroll-mt-16 ${activeZone !== 'zone-preferences' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-preferences') ? 'hidden' : ''}`}>
-          <h3 className="sticky top-0 z-10 lg:static text-xs font-bold uppercase tracking-wider pt-2 pb-1 px-1 py-1 text-[var(--text-tertiary)] backdrop-blur-sm lg:backdrop-blur-none" style={{ background: 'color-mix(in srgb, var(--canvas, var(--surface)) 92%, transparent)' }}>
-            Atmosphere
+          <div id="zone-preferences" role="tabpanel" aria-labelledby="tab-zone-preferences" className={`space-y-2 scroll-mt-4 ${activeZone !== 'zone-preferences' ? 'lg:hidden' : ''} ${!isZoneVisible('zone-preferences') ? 'hidden' : ''}`}>
+          <h3 className="px-1 text-[0.8125rem] font-medium text-[var(--text-muted)]">
+            Preferences
           </h3>
+          <div className="list-group">
 
           {/* ─── App Mode ─── */}
           <AccordionSection
@@ -898,6 +886,7 @@ export default function SettingsPage() {
               </div>
             </div>
           </AccordionSection>
+          </div>
           </div>
 
         </SettingsAccordion>

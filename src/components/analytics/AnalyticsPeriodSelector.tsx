@@ -19,8 +19,8 @@ export function AnalyticsPeriodSelector({ value, onChange, className }: Analytic
     <div
       role="group"
       aria-label="History period"
-      className={cn("flex items-center gap-0.5 rounded-xl p-0.5", className)}
-      style={{ background: "var(--surface-secondary)" }}
+      className={cn("flex items-center gap-0.5 rounded-ui-lg p-[3px]", className)}
+      style={{ background: "var(--surface)", border: "1px solid var(--border-card)" }}
     >
       {ANALYTICS_PERIODS.map((n) => {
         const active = value === n;
@@ -31,14 +31,14 @@ export function AnalyticsPeriodSelector({ value, onChange, className }: Analytic
             onClick={() => onChange(n)}
             aria-pressed={active}
             aria-label={`Last ${n} months`}
-            className="min-h-[44px] min-w-[44px] flex-1 rounded-lg px-3 text-xs font-semibold transition-colors"
+            className="min-h-[44px] min-w-[44px] flex-1 rounded-ui-md px-3 text-[0.8125rem] transition-colors"
             style={{
-              background: active ? "var(--surface)" : "transparent",
+              background: active ? "var(--surface-hover)" : "transparent",
               color: active ? "var(--text-primary)" : "var(--text-muted)",
-              boxShadow: active ? "var(--shadow-sm)" : "none",
+              fontWeight: active ? 600 : 500,
             }}
           >
-            {n}M
+            {n} months
           </button>
         );
       })}

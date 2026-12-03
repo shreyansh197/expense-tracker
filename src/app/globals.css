@@ -42,7 +42,7 @@ select {
   --text-label: clamp(0.75rem, 0.741rem + 0.045vw, 0.8125rem);
   --text-overline: clamp(0.75rem, 0.741rem + 0.045vw, 0.8125rem);
   /* ── Fluid amount sizes ── */
-  --text-amount-hero: clamp(2.75rem, 6vw, 4.5rem);
+  --text-amount-hero: clamp(2.5rem, 1.9rem + 3vw, 4rem);
   --text-amount-large: clamp(1.25rem, 1.107rem + 0.714vw, 1.75rem);
   --text-amount-medium: clamp(1rem, 0.929rem + 0.357vw, 1.25rem);
   /* ── Z-index scale ── */
@@ -56,6 +56,8 @@ select {
   --z-max: 999;
   --z-splash: 9999;
   --z-confetti: 9999;
+  /* ── Shell metrics ── */
+  --nav-height: 4rem;
   /* ── Spacing scale ── */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -67,35 +69,42 @@ select {
   --space-10: 2.5rem;
   --space-12: 3rem;
   /* ── Surfaces ── */
-  --background: #FAF7F2;
-  --foreground: #1A1B2E;
-  --surface: #FAF7F2;
-  --surface-secondary: #F0EBE0;
-  --surface-hover: #E8E0D0;
-  --surface-tertiary: #D8CFC0;
-  --surface-elevated: #FAF7F2;
+  --background: #F6F3EE;
+  --foreground: #17181F;
+  --surface: #FFFEFC;
+  --surface-secondary: #F2EEE7;
+  --surface-hover: #EAE4DA;
+  --surface-tertiary: #DDD5C8;
+  --surface-elevated: #FFFEFC;
   /* ── Borders ── */
-  --border: #D8CFC0;
-  --border-subtle: #E8E0D0;
-  --border-card: #D8CFC0;
+  --border: #E3DCD0;
+  --border-subtle: #EDE8DF;
+  --border-card: #E8E2D7;
   /* ── Text ── */
-  --text-primary: #1A1B2E;
-  --text-secondary: #4A4E6B;
-  --text-tertiary: #545870;
-  --text-muted: #595D73;
+  --text-primary: #17181F;
+  --text-secondary: #4A4D5B;
+  --text-tertiary: #5F6272;
+  --text-muted: #676A7A;
   --text-inverse: #FFFFFF;
+  /* Text/icon colour on top of an --accent fill */
+  --on-accent: #FFFFFF;
   /* ── Semantic surfaces ── */
-  --surface-modal: #FAF7F2;
-  --surface-popover: #FAF7F2;
+  --surface-modal: #FFFEFC;
+  --surface-popover: #FFFEFC;
   /* ── Semantic borders ── */
-  --border-strong: #C5BAA8;
+  --border-strong: #CFC6B7;
   --border-focus: var(--primary);
+  /* Legacy aliases — older components reference these names; keep them resolving
+     to the real tokens instead of silently falling back to currentColor. */
+  --border-default: var(--border);
+  --border-color: var(--border);
+  --brand: var(--primary);
   /* ── Radius scale ── */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
-  --radius-card: 1rem;
+  --radius-card: 1.25rem;
   /* ── Card padding ── */
   --card-padding: var(--space-5);
   --card-padding-sm: var(--space-4);
@@ -190,10 +199,10 @@ select {
   --goal-exceeded-bg: #FAE8E8;
   --goal-exceeded-text: #C0392B;
   /* ── General ── */
-  --overlay: rgba(0, 0, 0, 0.4);
+  --overlay: rgba(16, 17, 22, 0.45);
   --category-fallback: #6B7280;
   /* ── Quiet grouping surface ── */
-  --surface-quiet: rgba(0, 0, 0, 0.015);
+  --surface-quiet: rgba(23, 24, 31, 0.025);
   /* ── Section zone washes (subtle tinted backgrounds) ── */
   --section-moss: rgba(45, 107, 90, 0.04);
   --section-sage: rgba(123, 175, 158, 0.04);
@@ -208,17 +217,17 @@ select {
   --gradient-hero: linear-gradient(135deg, rgba(45, 107, 90, 0.08) 0%, rgba(181, 101, 74, 0.06) 60%, rgba(197, 187, 173, 0.04) 100%);
   --hero-glow: rgba(45, 107, 90, 0.04);
   /* ── Elevation (3-level shadow system) ── */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 2px rgba(23, 24, 31, 0.04), 0 1px 1px rgba(23, 24, 31, 0.03);
+  --shadow-md: 0 6px 16px -4px rgba(23, 24, 31, 0.08), 0 2px 4px rgba(23, 24, 31, 0.04);
+  --shadow-lg: 0 16px 40px -8px rgba(23, 24, 31, 0.14), 0 4px 10px rgba(23, 24, 31, 0.05);
   --card-shadow: var(--shadow-sm);
   --card-shadow-hover: var(--shadow-md);
   --section-gap: 1.5rem;
   --section-gap-lg: 2.5rem;
   /* ── Charts ── */
-  --chart-tooltip-bg: #FAF7F2;
-  --chart-tooltip-fg: #1A1B2E;
-  --chart-tooltip-border: #D8CFC0;
+  --chart-tooltip-bg: #FFFEFC;
+  --chart-tooltip-fg: #17181F;
+  --chart-tooltip-border: #E3DCD0;
   /* ── Auth hero (fixed dark palette — terrain-inspired) ── */
   --auth-hero-bg: linear-gradient(135deg, #1A1B2E 0%, #2D3A2E 45%, #1A2A1E 100%);
   --auth-hero-cyan: #5EEAD4;
@@ -253,45 +262,51 @@ select {
   --es-biz-surface: #F0F4F8;
   --es-biz-bg: #EBF0F5;
   /* ── Page background (adapts with budget health) ── */
-  --page-bg: #FAF7F2;
+  --page-bg: #F6F3EE;
   /* ── Elevation shadows (depth-first surface language) ── */
   --elevation-0: none;
-  --elevation-1: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-  --elevation-2: 0 4px 16px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.06);
-  --elevation-3: 0 12px 32px rgba(0,0,0,0.14), 0 4px 8px rgba(0,0,0,0.08);
+  --elevation-1: 0 1px 2px rgba(23,24,31,0.04), 0 1px 1px rgba(23,24,31,0.03);
+  --elevation-2: 0 6px 16px -4px rgba(23,24,31,0.08), 0 2px 4px rgba(23,24,31,0.04);
+  --elevation-3: 0 16px 40px -8px rgba(23,24,31,0.14), 0 4px 10px rgba(23,24,31,0.05);
   /* ── Business surface overrides ── */
   --biz-surface: #F4F7FA;
   /* ── Terrain font families ── */
   --font-display: var(--font-sora, 'Sora', Inter, system-ui, sans-serif);
   --font-body: var(--font-jakarta, 'Plus Jakarta Sans', Inter, system-ui, sans-serif);
-  --font-numeric: var(--font-dm-mono, 'DM Mono', 'Courier New', monospace);
+  --font-numeric: var(--font-body);
 }
 
 .dark {
   /* ── Spacing scale (inherited from :root) ── */
   /* ── Surfaces (obsidian depth layers) ── */
-  --background: #0A0A0F;
-  --foreground: #E8E8F0;
-  --surface: #111118;
-  --surface-secondary: #1C1C27;
-  --surface-hover: #252532;
-  --surface-tertiary: #2E2E3C;
-  --surface-elevated: #1C1C27;
+  --background: #0C0D10;
+  --foreground: #EDEEF2;
+  --surface: #15161B;
+  --surface-secondary: #20232B;
+  --surface-hover: #292C36;
+  --surface-tertiary: #333744;
+  --surface-elevated: #181A20;
   /* ── Borders ── */
-  --border: #2A2A38;
-  --border-subtle: #1C1C27;
-  --border-card: #2A2A38;
+  --border: #2A2D36;
+  --border-subtle: #1F2128;
+  --border-card: #24262E;
   /* ── Text ── */
-  --text-primary: #E8E8F0;
-  --text-secondary: #9E9EB8;
-  --text-tertiary: #7A7A90;
-  --text-muted: #AAAABF;
-  --text-inverse: #0A0A0F;
+  --text-primary: #EDEEF2;
+  --text-secondary: #A6A9B6;
+  --text-tertiary: #888B99;
+  --text-muted: #9093A1;
+  --text-inverse: #0C0D10;
+  /* Dark accents are light pastels, so ink text keeps AA on the fill */
+  --on-accent: #0C0D10;
+  /* In dark, depth is a lighter surface + hairline, not a shadow */
+  --elevation-1: none;
+  --elevation-2: 0 8px 20px -6px rgba(0,0,0,0.5);
+  --elevation-3: 0 20px 48px -12px rgba(0,0,0,0.65);
   /* ── Semantic surfaces ── */
-  --surface-modal: #1C1C27;
-  --surface-popover: #1C1C27;
+  --surface-modal: #181A20;
+  --surface-popover: #1C1E25;
   /* ── Semantic borders ── */
-  --border-strong: #383848;
+  --border-strong: #3B3F4C;
   --border-focus: var(--primary);
   /* ── Primary (Sage-Teal — light terrain for dark mode) ── */
   --primary: #7BAF9E;
@@ -378,10 +393,10 @@ select {
   --biz-other-bg: var(--surface-secondary);
   --biz-other-text: var(--text-secondary);
   /* ── General ── */
-  --overlay: rgba(0, 0, 0, 0.6);
+  --overlay: rgba(0, 0, 0, 0.62);
   --category-fallback: #6B7280;
   /* ── Quiet grouping surface ── */
-  --surface-quiet: rgba(255, 255, 255, 0.02);
+  --surface-quiet: rgba(255, 255, 255, 0.025);
   /* ── Section zone washes ── */
   --section-moss: rgba(123, 175, 158, 0.05);
   --section-sage: rgba(189, 217, 208, 0.05);
@@ -396,25 +411,26 @@ select {
   --gradient-hero: linear-gradient(135deg, rgba(123, 175, 158, 0.10) 0%, rgba(212, 144, 106, 0.08) 60%, rgba(45, 107, 90, 0.05) 100%);
   --hero-glow: rgba(123, 175, 158, 0.05);
   /* ── Elevation (3-level shadow system) ── */
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 18px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 8px 36px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 20px 48px -12px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.35);
+  /* @deprecated 2026.2: unused; accent glows are no longer part of the system. Remove in the next major DS revision (DESIGN_SYSTEM.md §5.4). */
   --shadow-glow: 0 0 24px rgba(245, 158, 11, 0.18), 0 0 60px rgba(245, 158, 11, 0.08);
   --card-shadow: var(--shadow-sm);
   --card-shadow-hover: var(--shadow-md);
   /* ── Charts ── */
-  --chart-tooltip-bg: #111118;
-  --chart-tooltip-fg: #E8E8F0;
-  --chart-tooltip-border: #2A2A38;
+  --chart-tooltip-bg: #1C1E25;
+  --chart-tooltip-fg: #EDEEF2;
+  --chart-tooltip-border: #2A2D36;
   /* ── Auth decorative orbs ── */
   --auth-orb-1: rgba(123, 175, 158, 0.1);
   --auth-orb-2: rgba(212, 144, 106, 0.08);
   --auth-badge-bg: rgba(123, 175, 158, 0.15);
   --auth-badge-ring: rgba(123, 175, 158, 0.4);
   /* ── Living Terrain 2026 — Dark overrides ── */
-  --es-chalk: #0A0A0F;
-  --es-parchment: #111118;
-  --es-vellum: #1C1C27;
+  --es-chalk: #0C0D10;
+  --es-parchment: #15161B;
+  --es-vellum: #20232B;
   --es-moss: #5EEAD4;
   --es-sage: #2DD4BF;
   --es-mist: rgba(94, 234, 212, 0.15);
@@ -426,7 +442,7 @@ select {
   --es-ember: #F87171;
   --es-biz-surface: #1A2332;
   --es-biz-bg: #111827;
-  --page-bg: #0A0A0F;
+  --page-bg: #0C0D10;
 }
 
 @theme inline {
@@ -453,6 +469,7 @@ select {
   /* Accent */
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
   /* Coral track (→ accent alias for backward compat) */
   --color-coral: var(--accent);
   --color-coral-soft: var(--accent-soft);
@@ -517,40 +534,21 @@ select {
 
 body {
   background-color: var(--page-bg);
-  background-image:
-    radial-gradient(ellipse at 15% 5%, rgba(61, 90, 62, 0.07), transparent 50%),
-    radial-gradient(ellipse at 85% 95%, rgba(181, 101, 74, 0.05), transparent 50%);
   color: var(--foreground);
   font-family: var(--font-body), 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  line-height: 1.6;
+  line-height: 1.55;
+  text-rendering: optimizeLegibility;
   /* background-color transition is handled by useBudgetHealthBg hook (0.8s) */
 }
 
-.dark body {
-  background-image:
-    radial-gradient(ellipse at 20% 10%, rgba(245, 158, 11, 0.04), transparent 45%),
-    radial-gradient(ellipse at 80% 90%, rgba(245, 158, 11, 0.03), transparent 45%);
-}
-
-.app-shell {
-  background: var(--background);
-}
-
+/* One flat page colour behind everything. Depth comes from the cards on top of
+   it, never from gradients or ambient glows on the page itself. */
+.app-shell,
 .app-shell-content {
-  background: linear-gradient(180deg, var(--surface-secondary), transparent 200px);
-}
-
-@media (max-width: 1023px) {
-  .app-shell {
-    background: var(--page-bg);
-  }
-
-  .app-shell-content {
-    background: linear-gradient(180deg, var(--page-bg), var(--surface-secondary) 80px, transparent 200px);
-  }
+  background: var(--page-bg);
 }
 
 @media (display-mode: standalone) {
@@ -623,6 +621,7 @@ html {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: "tnum", "lnum";
+  letter-spacing: -0.01em;
 }
 .font-body-terrain {
   font-family: var(--font-body);
@@ -638,10 +637,7 @@ html {
 /* ── Grain texture (scoped to card surfaces via ::after) ── */
 :root {
   --grain-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  --grain-opacity: 0.025;
-}
-.dark {
-  --grain-opacity: 0.04;
+  --grain-opacity: 0;
 }
 button, a {
   transition: color 0.15s, background-color 0.15s, border-color 0.15s, opacity 0.15s;
@@ -651,7 +647,6 @@ button, a {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 0.375rem;
 }
 
 
@@ -680,59 +675,42 @@ button, a {
   .zone-header { padding: 1.25rem; }
 }
 
-/* ── Card utility classes ──────────────────────────────────── */
-.card-accent-moss {
-  background: var(--surface-accent-moss);
-  border: 1px solid rgba(61, 90, 62, 0.30);
-  border-radius: 1rem;
-  box-shadow: var(--card-shadow);
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
-}
-.card-accent-sage {
-  background: var(--surface-accent-sage);
-  border: 1px solid rgba(143, 175, 139, 0.30);
-  border-radius: 1rem;
-  box-shadow: var(--card-shadow);
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
-}
-.card-accent-coral {
-  background: var(--surface-accent-coral);
-  border: 1px solid rgba(181, 101, 74, 0.30);
-  border-radius: 1rem;
-  box-shadow: var(--card-shadow);
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
-}
-.dark .card-accent-moss {
-  border-color: var(--border-card);
-}
-.dark .card-accent-sage {
-  border-color: var(--border-card);
-}
-.dark .card-accent-coral {
-  border-color: var(--border-card);
-}
-
+/* ── Card utility classes ──────────────────────────────────
+   One card language: a flat surface one step above the page, a hairline border,
+   and (light theme only) a whisper of shadow. No grain, no inset highlights, no
+   glow. The legacy names below are kept as aliases so every screen inherits the
+   same material. */
+.card-terrain,
+.card-interactive,
+.card-gradient,
+.card-accent-moss,
+.card-accent-sage,
+.card-accent-coral,
 .card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border-card);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
+  transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out);
 }
-/* Interactive cards: clickable/navigable. Hover shifts border + shadow (no float);
-   press seats the card 1px, like a physical key. */
+.card-terrain {
+  overflow: hidden;
+  contain: paint;
+}
+.card-accent-moss { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.card-accent-sage { background: color-mix(in srgb, var(--secondary) 7%, var(--surface)); }
+.card-accent-coral { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+
+/* Interactive cards: hover shifts the border (no float); press seats 1px. */
 .card-interactive {
-  background: var(--surface);
-  border: 1px solid var(--border-card);
-  border-radius: 1rem;
-  box-shadow: var(--card-shadow);
   cursor: pointer;
   transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out), transform 200ms var(--ease-settle);
 }
 @media (hover: hover) {
   .card-interactive:hover {
     box-shadow: var(--card-shadow-hover);
-    border-color: color-mix(in srgb, var(--primary) 15%, var(--border-card));
+    border-color: var(--border-strong);
   }
 }
 .card-interactive:active {
@@ -745,150 +723,125 @@ button, a {
   background: var(--surface);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
+  transition: border-color var(--duration-normal) var(--ease-out);
 }
 @media (hover: hover) {
   .card-sm:hover {
-    box-shadow: var(--card-shadow);
-    border-color: color-mix(in srgb, var(--primary) 12%, var(--border-card));
+    border-color: var(--border-strong);
   }
 }
+/* Hero card: same material as .card; the hierarchy comes from its content. */
 .card-hero {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-card);
-  border-radius: 1.25rem;
-  box-shadow: var(--shadow-lg);
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.25s var(--ease-out);
-}
-.card-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at top right, var(--hero-glow) 0%, transparent 60%);
-}
-/* Elevated card for premium surfaces (auth). Flat surface + border + one shadow step —
-   no backdrop blur, no saturation boost. */
-.card-glass {
-  position: relative;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  border: 1px solid var(--border-card);
-  border-radius: 1.25rem;
-  box-shadow: var(--shadow-md);
-  transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out);
-}
-.dark .card-glass {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-}
-/* Gradient card — for premium dashboard sections */
-.card-gradient {
   position: relative;
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border-card);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
 }
-.card-gradient::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--gradient-hero);
-  opacity: 0.5;
-}
-
-/* ── Terrain Material Cards ──────────────────────────────── */
-
-/* Terrain card — matte surface with grain texture, organic radius.
-   (No backdrop-filter: ~25 of these render per session and a blur layer each
-   buys nothing over a flat page background.) */
-.card-terrain {
+/* Elevated card for auth surfaces: flat surface + border + one shadow step. */
+.card-glass {
   position: relative;
   overflow: hidden;
-  contain: paint;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border-card) 50%, transparent);
-  border-radius: 1.5rem;
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in srgb, white 6%, transparent),
-    var(--shadow-md);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-md);
   transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out);
 }
-.card-terrain::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: var(--grain-texture);
-  mix-blend-mode: overlay;
-}
-.dark .card-terrain {
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  border-color: color-mix(in srgb, var(--border-card) 35%, transparent);
-}
 
-/* Stone card — matte, warm shadow, for KPI markers */
+/* Inset tile: sits INSIDE a card (KPI tiles, sub-groups). One step off the card
+   surface, no border, no shadow, so it never reads as a card-in-a-card. */
 .card-stone {
   position: relative;
   overflow: hidden;
   background: var(--surface-secondary);
-  border: 1px solid var(--border-default);
-  border-radius: 1.25rem;
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--text-primary) 4%, transparent),
-    0 4px 12px color-mix(in srgb, var(--text-primary) 6%, transparent);
-  transition: box-shadow var(--duration-normal) var(--ease-out);
-}
-@media (hover: hover) {
-  .card-stone:hover {
-    box-shadow:
-      0 2px 4px color-mix(in srgb, var(--text-primary) 6%, transparent),
-      0 8px 20px color-mix(in srgb, var(--text-primary) 8%, transparent);
-  }
-}
-.dark .card-stone {
-  background: var(--surface-secondary);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, black 15%, transparent),
-    0 4px 12px color-mix(in srgb, black 25%, transparent);
-}
-.card-stone::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: var(--grain-texture);
-  mix-blend-mode: overlay;
+  border: 0;
+  border-radius: var(--radius-lg);
 }
 
-/* Parchment card — flat textured surface for narrative insight cards */
+/* Narrative insight card: same material as .card, signalled by its icon. */
 .card-parchment {
   position: relative;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 95%, var(--clay-base, #B5654A) 5%);
-  border: 1px solid color-mix(in srgb, var(--border-card) 70%, var(--clay-base, #B5654A) 8%);
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--text-primary) 3%, transparent);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
 }
-.card-parchment::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: calc(var(--grain-opacity) * 1.5);
-  background-image: var(--grain-texture);
-  mix-blend-mode: multiply;
+
+/* Grouped list: rows inside one card, separated by hairlines (settings, expenses). */
+.list-group {
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
 }
-.dark .card-parchment {
-  background: color-mix(in srgb, var(--surface) 92%, var(--clay-base, #B5654A) 8%);
-  border-color: color-mix(in srgb, var(--border-card) 50%, var(--clay-base, #B5654A) 6%);
+.list-group > :not(.hidden) ~ :not(.hidden) {
+  border-top: 1px solid var(--border-subtle);
 }
+/* A group whose rows are all filtered out leaves no empty shell behind */
+.list-group:not(:has(> :not(.hidden))) {
+  display: none;
+}
+
+/* Hairline divider that matches card borders */
+.hairline {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* Chip: the single pill language for filters, presets, templates, categories. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), transform 200ms var(--ease-settle);
+}
+.chip:active {
+  transform: scale(0.97);
+  transition-duration: var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-instant);
+}
+@media (hover: hover) {
+  .chip:hover { border-color: var(--border-strong); color: var(--text-primary); }
+}
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"],
+.chip[data-active="true"] {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* Quiet icon button: toolbar actions in page headers. 44px target, no chrome. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border-radius: 9999px;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .icon-btn:hover { color: var(--text-primary); background: var(--surface-secondary); }
+}
+.icon-btn:active { background: var(--surface-hover); }
 
 /* ── Bottom Sheet ────────────────────────────────────────── */
 .bottom-sheet-backdrop {
@@ -910,42 +863,45 @@ button, a {
   max-height: 92vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--surface);
+  background: var(--surface-elevated);
   border-radius: 1.5rem 1.5rem 0 0;
-  box-shadow: 0 -4px 32px color-mix(in srgb, black 12%, transparent);
+  box-shadow: 0 -8px 40px color-mix(in srgb, black 18%, transparent);
   padding-bottom: env(safe-area-inset-bottom);
   touch-action: pan-y;
 }
 .bottom-sheet-handle {
-  width: 2.5rem;
+  width: 2.25rem;
   height: 0.25rem;
-  background: var(--border-default);
+  background: var(--border-strong);
   border-radius: 9999px;
   margin: 0.75rem auto 0.5rem;
 }
 
 /* ── Typography scale (fluid clamp) ────────────────────────── */
 .text-display {
+  font-family: var(--font-display);
   font-size: var(--text-display);
-  font-weight: 800;
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.05;
   letter-spacing: -0.035em;
   color: var(--text-primary);
 }
 .text-page-title {
+  font-family: var(--font-display);
   font-size: var(--text-h1);
-  font-weight: 700;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1.15;
   letter-spacing: -0.03em;
   color: var(--text-primary);
 }
+/* Section / card title: sentence case, quiet weight. Nothing in the product
+   shouts in uppercase; hierarchy comes from size, weight and colour. */
 .text-section-title {
-  font-size: var(--text-overline);
+  font-size: var(--text-h4);
   font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
 }
 .text-card-title {
   font-size: var(--text-caption-size);
@@ -993,10 +949,9 @@ button, a {
 }
 .text-overline {
   font-size: var(--text-overline);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
 .text-amount {
@@ -1008,9 +963,9 @@ button, a {
 .text-hero-amount {
   font-family: var(--font-display);
   font-size: var(--text-amount-hero);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
   font-optical-sizing: auto;
   font-feature-settings: "tnum", "cv01";
@@ -1023,7 +978,7 @@ button, a {
 }
 .text-amount-lg {
   font-size: var(--text-amount-large);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -1031,7 +986,7 @@ button, a {
 }
 .text-amount-md {
   font-size: var(--text-amount-medium);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
@@ -1050,8 +1005,9 @@ button, a {
 .segmented-control button {
   position: relative;
   isolation: isolate;
-  padding: 5px 10px;
-  font-size: 0.75rem;
+  min-height: 2rem;
+  padding: 5px 12px;
+  font-size: 0.8125rem;
   font-weight: 500;
   border-radius: var(--radius-sm);
   color: var(--text-tertiary);
@@ -1076,7 +1032,11 @@ button, a {
   z-index: -1;
   background: var(--surface);
   border-radius: var(--radius-sm);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 0 0 1px var(--border-subtle);
+}
+.dark .segmented-thumb {
+  background: var(--surface-tertiary);
+  box-shadow: none;
 }
 
 /* ── Form utility classes ──────────────────────────────────── */
@@ -1084,7 +1044,7 @@ button, a {
 .form-input {
   width: 100%;
   min-height: 2.75rem;
-  background: var(--surface);
+  background: var(--surface-secondary);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 0.625rem 0.75rem;
@@ -1108,7 +1068,7 @@ button, a {
 .form-select {
   width: 100%;
   min-height: 2.75rem;
-  background: var(--surface);
+  background-color: var(--surface-secondary);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 0.625rem 0.75rem;
@@ -1169,12 +1129,11 @@ button, a {
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--on-accent);
   background: var(--accent);
   border: none;
   border-radius: var(--radius-md);
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
   transition:
     background-color var(--duration-fast) var(--ease-out),
     transform 200ms var(--ease-settle),
@@ -1231,7 +1190,7 @@ button, a {
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--on-accent);
   background: var(--danger);
   border: none;
   border-radius: 0.75rem;
@@ -1269,7 +1228,10 @@ button, a {
   border-right-color: transparent;
   border-radius: 50%;
   animation: btn-spin 0.6s linear infinite;
-  color: #ffffff;
+  color: var(--on-accent);
+}
+.btn-danger.btn-loading::after {
+  color: var(--on-accent);
 }
 .btn-secondary.btn-loading::after,
 .btn-ghost.btn-loading::after {
@@ -1541,6 +1503,16 @@ input[type="password"]::-ms-clear {
   20%  { transform: translateX(-40px); }
   50%  { transform: translateX(-40px); }
   100% { transform: translateX(0); }
+}
+
+/* Month label: 8px directional settle when the month changes */
+@keyframes month-slide-left {
+  from { opacity: 0; transform: translateX(8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes month-slide-right {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 
 /* InfoTooltip enter animation */

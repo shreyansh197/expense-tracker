@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState, useCallback, useRef, useEffect } from "react";
-import { m, AnimatePresence, useScroll } from "framer-motion";
-import { Trash2, Edit3, Repeat, Receipt, CheckSquare, Square, X, Wallet, Copy } from "lucide-react";
+import { m, AnimatePresence } from "framer-motion";
+import { Trash2, Edit3, Repeat, Receipt, Check, X, Wallet, Copy } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSettings } from "@/hooks/useSettings";
-import { CategoryBadge } from "./CategoryChips";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { getAllCategories } from "@/lib/categories";
 import { useUIStore } from "@/stores/uiStore";
 import { useToast } from "@/components/ui/Toast";
@@ -18,10 +18,13 @@ import { filterExpenses, groupByDay, groupByFullDate, groupByCategory } from "@/
 import { formatCurrency as fmtCurrency } from "@/lib/utils";
 import { fetchRates, convert, getFallbackRates } from "@/lib/exchangeRates";
 import { staggerDelay, duration, ease } from "@/lib/motion/tokens";
-import type { Expense, CategoryId } from "@/types";
+import type { Expense, CategoryId, CategoryMeta } from "@/types";
 
-const SWIPE_THRESHOLD = 80;
-const FULL_DELETE_THRESHOLD = 200;
+/** Drag distance that commits the row to its open (actions revealed) position. */
+const SWIPE_THRESHOLD = 56;
+/** Width of the revealed action tray: Repeat + Delete, 72px each. */
+const REVEAL_WIDTH = 144;
+const FULL_DELETE_THRESHOLD = 220;
 
 function useSwipeToDelete(onDelete: () => void) {
   const touchStartX = useRef<number | null>(null);
@@ -81,8 +84,8 @@ function useSwipeToDelete(onDelete: () => void) {
       setOffsetX(-9999);
       setTimeout(() => onDelete(), 300);
     } else if (absOffset >= SWIPE_THRESHOLD) {
-      // Partial swipe — snap to reveal delete button
-      setOffsetX(-SWIPE_THRESHOLD);
+      // Partial swipe — snap open to reveal the Repeat + Delete actions
+      setOffsetX(-REVEAL_WIDTH);
     } else {
       // Below threshold — snap back
       setOffsetX(0);
@@ -107,8 +110,8 @@ function useSwipeToDelete(onDelete: () => void) {
 
 interface ExpenseListProps {
   expenses: Expense[];
-  onDelete: (id: string) => void;
-  onDeleteMany?: (ids: string[]) => void;
+  onDelete: (id: string) => void | Promise<void>;
+  onDeleteMany?: (ids: string[]) => void | Promise<void>;
   activeCategories: CategoryId[];
   searchQuery: string;
   amountMin?: number;
@@ -167,6 +170,8 @@ export function ExpenseList({
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Selection is a mode, not permanent chrome: rows show their category until asked.
+  const [selectMode, setSelectMode] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pendingDeletes, setPendingDeletes] = useState<Set<string>>(new Set());
   const pendingTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -189,14 +194,20 @@ export function ExpenseList({
     const expense = expenses.find(e => e.id === id);
     // Optimistically hide the expense and show undo toast
     setPendingDeletes((prev) => new Set(prev).add(id));
-    const timer = setTimeout(() => {
-      onDelete(id);
-      setPendingDeletes((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      pendingTimers.current.delete(id);
+    const timer = setTimeout(async () => {
+      try {
+        await onDelete(id);
+      } catch {
+        toast("Couldn't delete the expense. Please try again.", "error");
+      } finally {
+        // Keep it hidden until the delete has committed, otherwise it flashes back.
+        setPendingDeletes((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+        pendingTimers.current.delete(id);
+      }
     }, 10000);
     pendingTimers.current.set(id, timer);
     const msg = expense ? `${formatCurrency(expense.amount)} deleted` : "Expense deleted";
@@ -332,21 +343,51 @@ export function ExpenseList({
     });
     if (ok) {
       const ids = [...selectedIds];
-      if (onDeleteMany) {
-        await onDeleteMany(ids);
-      } else {
-        for (const id of ids) {
-          onDelete(id);
+      try {
+        if (onDeleteMany) {
+          await onDeleteMany(ids);
+        } else {
+          for (const id of ids) {
+            await onDelete(id);
+          }
         }
+      } catch {
+        toast("Couldn't delete the selected expenses. Please try again.", "error");
+        return;
       }
       setSelectedIds(new Set());
       toast(`${count} expense${count !== 1 ? "s" : ""} deleted`, "error");
     }
   };
 
-  // D4: scroll progress indicator — window scroll avoids ref-not-hydrated warning
   const listRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll();
+  const selecting = selectMode || selectedIds.size > 0;
+
+  const exitSelection = () => {
+    setSelectedIds(new Set());
+    setSelectMode(false);
+  };
+
+  /** "Today" / "Yesterday" / weekday for the last week, then the date. */
+  const dayLabel = (group: DayGroup): { primary: string; secondary?: string } => {
+    const groupMonth = group.month ?? currentMonth;
+    const groupYear = group.year ?? currentYear;
+    const d = new Date(groupYear, groupMonth - 1, group.day);
+    // Cross-month mode: always show full date e.g. "Mar 15, 2024"
+    if (crossMonth) {
+      const isThisYear = groupYear === new Date().getFullYear();
+      return { primary: d.toLocaleString("en", { month: "short", day: "numeric", year: isThisYear ? undefined : "numeric" }) };
+    }
+    const date = d.toLocaleString("en", { day: "numeric", month: "short" });
+    const today = new Date();
+    const todayDay = today.getDate(), todayMonth = today.getMonth() + 1, todayYear = today.getFullYear();
+    if (group.day === todayDay && groupMonth === todayMonth && groupYear === todayYear) return { primary: "Today", secondary: date };
+    const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+    if (group.day === yesterday.getDate() && groupMonth === yesterday.getMonth() + 1 && groupYear === yesterday.getFullYear()) return { primary: "Yesterday", secondary: date };
+    const diffDays = Math.round((today.getTime() - d.getTime()) / 86400000);
+    if (diffDays > 0 && diffDays <= 6) return { primary: d.toLocaleString("en", { weekday: "long" }), secondary: date };
+    return { primary: date, secondary: d.toLocaleString("en", { weekday: "short" }) };
+  };
 
   if (filtered.length === 0) {
     const hasFilters = !!(searchQuery || activeCategories.length > 0);
@@ -368,81 +409,91 @@ export function ExpenseList({
   }
 
   return (
-    <div ref={listRef} className="space-y-4" aria-live="polite">
-      {/* Scroll progress bar */}
-      <m.div
-        className="sticky top-0 z-[6] h-0.5 origin-left rounded-full"
-        style={{ scaleX: scrollYProgress, background: "var(--accent)", transformOrigin: "left" }}
-        aria-hidden="true"
-      />
+    <div ref={listRef} className="space-y-5" aria-live="polite">
       {/* Screen reader expense count announcement */}
       <p className="sr-only">{filtered.length} expense{filtered.length !== 1 ? "s" : ""} shown</p>
-      {/* Batch action bar */}
-      {selectedIds.size > 0 && (
-        <div className="sticky top-0 z-10 flex items-center justify-between rounded-xl border border-brand-border bg-brand-soft px-4 py-2.5">
-          <span className="text-sm font-medium text-brand-text">
-            {selectedIds.size} selected
-          </span>
-          <div className="flex items-center gap-2">
+
+      {/* List toolbar — count at rest, batch actions while selecting */}
+      <div
+        className={`-mb-3 flex min-h-11 items-center justify-between gap-3 px-1 ${selecting ? "sticky top-0 z-10" : ""}`}
+        style={selecting ? { background: "var(--page-bg)" } : undefined}
+      >
+        <span className="text-[0.8125rem]" style={{ color: selecting ? "var(--text-primary)" : "var(--text-muted)", fontWeight: selecting ? 600 : 400 }}>
+          {selecting
+            ? `${selectedIds.size} selected`
+            : `${filtered.length} expense${filtered.length !== 1 ? "s" : ""}`}
+        </span>
+        {selecting ? (
+          <div className="flex items-center gap-1">
             <button
               onClick={handleBulkDelete}
+              disabled={selectedIds.size === 0}
               className="btn-danger btn-sm"
             >
-              <Trash2 size={12} />
+              <Trash2 size={13} aria-hidden="true" />
               Delete
             </button>
             <button
-              onClick={() => setSelectedIds(new Set())}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-brand hover:bg-brand-soft"
+              onClick={exitSelection}
+              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)]"
+              style={{ color: "var(--text-secondary)" }}
               aria-label="Clear selection"
             >
-              <X size={14} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
-        </div>
-      )}
+        ) : (
+          <button
+            onClick={() => setSelectMode(true)}
+            className="-mr-2 flex min-h-11 items-center rounded-ui-full px-3 text-[0.8125rem] font-medium transition-colors hover:bg-[var(--surface-secondary)]"
+            style={{ color: "var(--accent)" }}
+          >
+            Select
+          </button>
+        )}
+      </div>
 
       {/* Category view mode */}
       {viewMode === "category" ? (
         <>
           {groupedByCategory.map((catGroup) => (
-            <div key={`${filterKey}-cat-${catGroup.category}`}>
+            <section key={`${filterKey}-cat-${catGroup.category}`}>
               {/* Category header */}
               <div
-                className="sticky top-0 z-[5] mb-2 flex items-center justify-between px-1 py-1.5 backdrop-blur-sm"
-                style={{ background: "color-mix(in srgb, var(--background) 90%, transparent)" }}
+                className="sticky top-0 z-[5] flex min-h-10 items-center justify-between gap-3 px-1 py-1.5"
+                style={{ background: "var(--page-bg)" }}
               >
-                <div className="flex items-center gap-2">
-                  <div
-                    className="h-3 w-3 shrink-0 rounded-full"
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span
+                    className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full"
                     style={{ background: catGroup.color }}
                     aria-hidden="true"
                   />
-                  <span
-                    className="font-display italic text-base leading-tight"
-                    style={{ color: "var(--text-primary)" }}
-                  >
+                  <h3 className="truncate text-[0.9375rem] font-semibold" style={{ color: "var(--text-primary)" }}>
                     {catGroup.label}
-                  </span>
-                  <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                  </h3>
+                  <span className="shrink-0 text-xs" style={{ color: "var(--text-muted)" }}>
                     {catGroup.expenses.length} item{catGroup.expenses.length !== 1 ? "s" : ""}
                   </span>
                 </div>
                 <span
-                  className="font-numeric text-xs font-semibold tabular-nums"
+                  className="shrink-0 font-numeric text-[0.8125rem] font-medium"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   {formatCurrency(catGroup.total)}
                 </span>
               </div>
               {/* Expenses in this category */}
-              <div className="space-y-1.5">
+              <div className="list-group">
                 <AnimatePresence initial={false}>
                   {catGroup.expenses.map((expense, idx) => (
                     <SwipeableExpenseItem
                       key={expense.id}
                       expense={expense}
                       idx={idx}
+                      meta={categoryMetaMap.get(expense.category)}
+                      subtitle="date"
+                      selecting={selecting}
                       selectedIds={selectedIds}
                       formatCurrency={formatCurrency}
                       toggleSelect={toggleSelect}
@@ -457,64 +508,45 @@ export function ExpenseList({
                   ))}
                 </AnimatePresence>
               </div>
-            </div>
+            </section>
           ))}
         </>
       ) : (
         <>
 
-      {paginatedGroups.map((group, gIdx) => (
-        <div key={`${filterKey}-${group.day}`}>
-          {/* Day header — Lora italic with terracotta underline */}
+      {paginatedGroups.map((group, gIdx) => {
+        const label = dayLabel(group);
+        const allSelected = group.expenses.every((e) => selectedIds.has(e.id));
+        return (
+        <section key={`${filterKey}-${group.day}`}>
+          {/* Day header — opaque in the page colour so rows pass cleanly beneath it */}
           <div
-            className="sticky top-0 z-[5] mb-2 flex items-center justify-between px-1 py-1.5 backdrop-blur-sm"
-            style={{ background: "color-mix(in srgb, var(--background) 90%, transparent)" }}
+            className="sticky top-0 z-[5] flex min-h-10 items-center justify-between gap-3 px-1 py-1.5"
+            style={{ background: "var(--page-bg)" }}
           >
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => toggleSelectDay(group.expenses)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
-                style={{ color: "var(--text-muted)" }}
-                aria-label={`Select all day ${group.day}`}
-              >
-                {group.expenses.every((e) => selectedIds.has(e.id)) ? (
-                  <CheckSquare size={14} className="text-data" />
-                ) : (
-                  <Square size={14} />
-                )}
-              </button>
-              <div className="flex flex-col">
-                <span
-                  className="font-display italic text-base leading-tight"
-                  style={{ color: "var(--text-primary)" }}
+            <div className="flex min-w-0 items-center gap-1">
+              {selecting && (
+                <button
+                  onClick={() => toggleSelectDay(group.expenses)}
+                  className="-my-1 -ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-full"
+                  role="checkbox"
+                  aria-checked={allSelected}
+                  aria-label={`Select all day ${group.day}`}
                 >
-                  {(() => {
-                    const groupMonth = group.month ?? currentMonth;
-                    const groupYear = group.year ?? currentYear;
-                    const d = new Date(groupYear, groupMonth - 1, group.day);
-                    // Cross-month mode: always show full date e.g. "Mar 15, 2024"
-                    if (crossMonth) {
-                      const isThisYear = groupYear === new Date().getFullYear();
-                      return d.toLocaleString("en", { month: "short", day: "numeric", year: isThisYear ? undefined : "numeric" });
-                    }
-                    const today = new Date();
-                    const todayDay = today.getDate(), todayMonth = today.getMonth() + 1, todayYear = today.getFullYear();
-                    if (group.day === todayDay && groupMonth === todayMonth && groupYear === todayYear) return "Today";
-                    const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
-                    if (group.day === yesterday.getDate() && groupMonth === yesterday.getMonth() + 1 && groupYear === yesterday.getFullYear()) return "Yesterday";
-                    const dayName = d.toLocaleString("en", { weekday: "long" });
-                    const diffDays = Math.round((today.getTime() - d.getTime()) / 86400000);
-                    return diffDays <= 6 ? `Last ${dayName}` : d.toLocaleString("en", { month: "short", day: "numeric" });
-                  })()}
-                </span>
-                <div
-                  className="mt-0.5 rounded-full"
-                  style={{ height: 1, width: 24, background: "var(--es-clay, #B5654A)", opacity: 0.6 }}
-                />
+                  <SelectMark checked={allSelected} />
+                </button>
+              )}
+              <div className="flex min-w-0 items-baseline gap-2">
+                <h3 className="truncate text-[0.9375rem] font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {label.primary}
+                </h3>
+                {label.secondary && (
+                  <span className="shrink-0 text-xs" style={{ color: "var(--text-muted)" }}>{label.secondary}</span>
+                )}
               </div>
             </div>
             <span
-              className="font-numeric text-xs font-semibold tabular-nums"
+              className="shrink-0 font-numeric text-[0.8125rem] font-medium"
               style={{ color: "var(--text-secondary)" }}
             >
               {formatCurrency(group.expenses.reduce((s, e) => s + toBase(e), 0))}
@@ -522,13 +554,16 @@ export function ExpenseList({
           </div>
 
           {/* Expense items */}
-          <div className="space-y-1.5">
+          <div className="list-group">
             <AnimatePresence initial={false}>
             {group.expenses.map((expense, idx) => (
               <SwipeableExpenseItem
                 key={expense.id}
                 expense={expense}
                 idx={idx}
+                meta={categoryMetaMap.get(expense.category)}
+                subtitle="category"
+                selecting={selecting}
                 selectedIds={selectedIds}
                 formatCurrency={formatCurrency}
                 toggleSelect={toggleSelect}
@@ -543,8 +578,9 @@ export function ExpenseList({
             ))}
             </AnimatePresence>
           </div>
-        </div>
-      ))}
+        </section>
+        );
+      })}
 
         </>
       )}
@@ -554,6 +590,23 @@ export function ExpenseList({
         <InfiniteScrollSentinel onIntersect={() => setVisibleCount((v) => v + PAGE_SIZE)} />
       )}
     </div>
+  );
+}
+
+/** Round selection mark shared by rows and day headers. */
+function SelectMark({ checked }: { checked: boolean }) {
+  return (
+    <span
+      className="flex h-[22px] w-[22px] items-center justify-center rounded-full transition-colors"
+      style={{
+        background: checked ? "var(--accent)" : "transparent",
+        border: checked ? "1.5px solid var(--accent)" : "1.5px solid var(--border-strong)",
+        color: "var(--on-accent)",
+      }}
+      aria-hidden="true"
+    >
+      {checked && <Check size={13} strokeWidth={3} />}
+    </span>
   );
 }
 
@@ -585,6 +638,9 @@ function InfiniteScrollSentinel({ onIntersect }: { onIntersect: () => void }) {
 function SwipeableExpenseItem({
   expense,
   idx,
+  meta,
+  subtitle,
+  selecting,
   selectedIds,
   formatCurrency,
   toggleSelect,
@@ -598,6 +654,12 @@ function SwipeableExpenseItem({
 }: {
   expense: Expense;
   idx: number;
+  /** Category metadata (includes custom categories). */
+  meta?: CategoryMeta;
+  /** What the second line carries: the category (day view) or the date (category view). */
+  subtitle: "category" | "date";
+  /** True while the list is in selection mode — the icon becomes a checkbox. */
+  selecting: boolean;
   selectedIds: Set<string>;
   formatCurrency: (n: number) => string;
   toggleSelect: (id: string) => void;
@@ -611,65 +673,79 @@ function SwipeableExpenseItem({
 }) {
   const deleteCallback = useCallback(() => { handleDelete(expense.id); }, [handleDelete, expense.id]);
   const { offsetX, deleting, onTouchStart, onTouchMove, onTouchEnd, snapBack, confirmDelete } = useSwipeToDelete(deleteCallback);
-  const [remarkExpanded, setRemarkExpanded] = useState(false);
 
   const isSelected = selectedIds.has(expense.id);
   const absOffset = Math.abs(offsetX);
   const isRevealing = absOffset > 10;
-
-  // Stream aging visual properties — uniform opacity for readability
-  const streamOpacity = 1;
-  const allCats = useMemo(() => getAllCategories([], []), []);
-  const catColor = useMemo(() => {
-    const meta = allCats.find((c) => c.id === expense.category);
-    return meta?.color || "var(--es-clay, #B5654A)";
-  }, [allCats, expense.category]);
-  const streamBorderLeft = `3px solid ${catColor}`;
   const isHighSpend = categoryMedian !== undefined && categoryMedian > 0 && expense.amount > categoryMedian * 2;
   const isFullSwipe = absOffset >= FULL_DELETE_THRESHOLD;
   const isDragging = absOffset > 0 && absOffset < 9000;
+
+  const categoryLabel = meta?.label ?? expense.category;
+  const title = expense.remark?.trim() || categoryLabel;
+  const dateLabel = new Date(expense.year, expense.month - 1, expense.day).toLocaleString("en", { day: "numeric", month: "short" });
+  // Second line: never repeat the title, so an expense with no remark stays one line.
+  const secondary = subtitle === "date" ? dateLabel : expense.remark?.trim() ? categoryLabel : "";
+
+  const duplicate = () => {
+    snapBack();
+    useUIStore.getState().openAddForm({
+      amount: expense.amount,
+      category: expense.category,
+      remark: expense.remark,
+    });
+  };
 
   return (
     <m.div
       layout
       initial={{ opacity: 0, y: 6 }}
-      animate={deleting ? { opacity: 0, height: 0, marginBottom: 0 } : { opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -80, height: 0, marginBottom: 0 }}
+      animate={deleting ? { opacity: 0, height: 0 } : { opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: -80, height: 0 }}
       transition={deleting
         ? { duration: duration.normal, ease: ease.out }
         : { delay: staggerDelay(idx), duration: duration.normal, ease: ease.out }
       }
-      className="relative overflow-hidden rounded-ui-lg"
+      className="relative overflow-hidden"
     >
 
-      {/* Red delete action — full-width behind the row, revealed by card translate */}
+      {/* Action tray — sits behind the row, revealed as the row slides left */}
       {(absOffset > 0 || swipeHint) && (
         <div
-          className="absolute inset-0 flex items-center justify-end overflow-hidden rounded-ui-lg"
+          className="absolute inset-0 flex items-stretch justify-end"
           style={{
-            background: isFullSwipe
-              ? 'var(--danger)'
-              : 'linear-gradient(to left, var(--danger) 0%, var(--danger) 40%, transparent 100%)',
-            transition: isDragging ? 'none' : 'background 0.2s',
+            background: isFullSwipe ? "var(--danger)" : "var(--surface-secondary)",
+            transition: isDragging ? "none" : "background 0.2s",
           }}
           aria-hidden
         >
+          {!isFullSwipe && (
+            <button
+              onClick={duplicate}
+              className="flex w-[72px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+              style={{ color: "var(--text-secondary)" }}
+              tabIndex={-1}
+            >
+              <Copy size={18} strokeWidth={1.8} />
+              Repeat
+            </button>
+          )}
           <button
             onClick={confirmDelete}
-            className="flex h-full w-full items-center justify-end gap-1.5 pr-4 text-white"
-            style={{ minWidth: '70px' }}
+            className="flex w-[72px] flex-col items-center justify-center gap-1 text-[11px] font-semibold"
+            style={{ background: "var(--danger)", color: "var(--on-accent)" }}
             tabIndex={-1}
           >
-            <Trash2 size={15} strokeWidth={2.2} />
-            <span className="text-xs font-bold tracking-wide">Delete</span>
+            <Trash2 size={18} strokeWidth={1.9} />
+            Delete
           </button>
         </div>
       )}
 
-      {/* Foreground expense card */}
+      {/* Foreground row */}
       <div
         tabIndex={0}
-        aria-description="Swipe left or press Delete to remove"
+        aria-description="Swipe left for Repeat and Delete, or press Delete to remove"
         onKeyDown={(e) => {
           if (e.key === "Enter") openEditForm(expense.id);
           if (e.key === "Delete" || e.key === "Backspace") handleDelete(expense.id);
@@ -679,142 +755,101 @@ function SwipeableExpenseItem({
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onClick={() => {
-          if (absOffset === SWIPE_THRESHOLD) { snapBack(); return; }
-          if (absOffset === 0) openEditForm(expense.id);
+          if (absOffset === REVEAL_WIDTH) { snapBack(); return; }
+          if (absOffset !== 0) return;
+          if (selecting) toggleSelect(expense.id);
+          else openEditForm(expense.id);
         }}
-        className={`group relative rounded-ui-lg border focus:outline-none focus:ring-2 focus:ring-brand/40 ${
-          isSelected ? "border-brand-border" : ""
-        }`}
+        className="group relative flex min-h-[60px] cursor-pointer items-center gap-3 px-4 py-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
         style={{
           background: isSelected
-            ? 'color-mix(in srgb, var(--brand) 10%, var(--surface))'
-            : 'var(--surface)',
-          borderColor: isSelected ? undefined : 'var(--border)',
-          borderLeft: isSelected ? undefined : streamBorderLeft,
-          opacity: streamOpacity,
+            ? "color-mix(in srgb, var(--accent) 9%, var(--surface))"
+            : "var(--surface)",
           transform: `translateX(${offsetX > -9000 ? offsetX : -window.innerWidth}px)`,
-          transition: isDragging ? 'none' : 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
-          willChange: isRevealing ? 'transform' : undefined,
-          animation: swipeHint && absOffset === 0 ? 'swipe-hint 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.8s' : undefined,
+          transition: isDragging ? "none" : "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s",
+          willChange: isRevealing ? "transform" : undefined,
+          animation: swipeHint && absOffset === 0 ? "swipe-hint 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.8s" : undefined,
         }}
       >
-        {/* Main row */}
-        <div className="flex items-center gap-3 px-4 py-3.5">
-        <button
-          onClick={(e) => { e.stopPropagation(); toggleSelect(expense.id); }}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors"
-          style={{ color: 'var(--text-muted)' }}
-          role="checkbox"
-          aria-checked={isSelected}
-          aria-label="Select expense"
-        >
-          {isSelected ? (
-            <CheckSquare size={14} className="text-brand" />
-          ) : (
-            <Square size={14} />
-          )}
-        </button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <CategoryBadge category={expense.category} />
-            {expense.isRecurring && (
-              <span aria-label="Recurring" style={{ color: 'var(--es-mist, #BDD9D0)' }}>
-                <Repeat size={10} />
-              </span>
-            )}
-            {expense.remark && (
-              <span
-                className={`text-xs cursor-pointer ${remarkExpanded ? "" : "truncate"}`}
-                style={{ color: 'var(--text-muted)' }}
-                onClick={(e) => { e.stopPropagation(); setRemarkExpanded(!remarkExpanded); }}
-                title={remarkExpanded ? undefined : expense.remark}
-              >
-                {expense.remark}
-              </span>
-            )}
+        {selecting ? (
+          <button
+            onClick={(e) => { e.stopPropagation(); toggleSelect(expense.id); }}
+            className="-mx-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-full"
+            role="checkbox"
+            aria-checked={isSelected}
+            aria-label="Select expense"
+          >
+            <SelectMark checked={isSelected} />
+          </button>
+        ) : (
+          <CategoryIcon icon={meta?.icon} color={meta?.color} />
+        )}
 
-          </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[0.9375rem] font-medium leading-snug" style={{ color: "var(--text-primary)" }} title={expense.remark || undefined}>
+            {title}
+          </p>
+          {(secondary || expense.isRecurring) && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
+              {secondary && <span className="truncate">{secondary}</span>}
+              {expense.isRecurring && (
+                <span className="flex shrink-0 items-center gap-1" aria-label="Recurring">
+                  {secondary && <span aria-hidden="true">·</span>}
+                  <Repeat size={11} aria-hidden="true" />
+                  <span>Recurring</span>
+                </span>
+              )}
+            </p>
+          )}
         </div>
-        <div className="flex flex-col items-end">
+
+        <div className="flex shrink-0 flex-col items-end">
           <div className="flex items-center gap-1">
             {isHighSpend && (
-              <span className="text-[10px] font-bold leading-none" style={{ color: 'var(--es-clay, #B5654A)' }} aria-label="Above usual">↑</span>
+              <span className="text-xs font-semibold leading-none" style={{ color: "var(--warning-text)" }} aria-label="Above usual" title="Above usual for this category">↑</span>
             )}
-            <span className="text-amount text-base font-bold font-numeric" style={{ color: 'var(--text-primary)' }}>
+            <span className="text-amount text-[0.9375rem] font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
               {multiCurrency && expense.currency && expense.currency !== baseCurrency
                 ? fmtCurrency(expense.amount, expense.currency)
                 : formatCurrency(expense.amount)}
             </span>
           </div>
           {multiCurrency && expense.currency && expense.currency !== baseCurrency && (
-            <span className="text-xs text-amount" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-xs text-amount font-numeric" style={{ color: "var(--text-muted)" }}>
               ≈ {fmtCurrency(convert(expense.amount, expense.currency, baseCurrency, rates ?? getFallbackRates(baseCurrency)), baseCurrency)}
             </span>
           )}
         </div>
 
-        {/* Mobile: compact Copy + Delete icon buttons (tap row = edit, swipe = delete) */}
-        <div className="sm:hidden flex items-center gap-0.5 shrink-0">
+        {/* Row actions. From sm up they appear on hover/focus. On phones touch uses the
+            swipe tray, so these stay in the accessibility tree (visually hidden until
+            focused) — otherwise screen-reader users would have no Repeat or Delete. */}
+        <div className="-mr-2 flex items-center transition-opacity max-sm:sr-only max-sm:focus-within:not-sr-only sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              useUIStore.getState().openAddForm({
-                amount: expense.amount,
-                category: expense.category,
-                remark: expense.remark,
-              });
-            }}
-            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:bg-[var(--surface-secondary)]"
-            style={{ color: 'var(--text-muted)', opacity: 0.6 }}
+            onClick={(e) => { e.stopPropagation(); duplicate(); }}
+            className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]"
+            style={{ color: "var(--text-tertiary)" }}
             aria-label="Duplicate expense"
           >
-            <Copy size={13} />
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); handleDelete(expense.id); }}
-            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors active:bg-err-soft active:text-err"
-            style={{ color: 'var(--text-muted)', opacity: 0.6 }}
-            aria-label="Delete expense"
-          >
-            <Trash2 size={13} />
-          </button>
-        </div>
-
-        {/* Desktop: 3 action buttons revealed on hover */}
-        <div className="hidden sm:flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              useUIStore.getState().openAddForm({
-                amount: expense.amount,
-                category: expense.category,
-                remark: expense.remark,
-              });
-            }}
-            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--text-secondary)]"
-            style={{ color: 'var(--text-muted)' }}
-            aria-label="Duplicate expense"
-          >
-            <Copy size={16} />
+            <Copy size={16} aria-hidden="true" />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); openEditForm(expense.id); }}
-            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--text-secondary)]"
-            style={{ color: 'var(--text-muted)' }}
+            className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]"
+            style={{ color: "var(--text-tertiary)" }}
             aria-label="Edit expense"
           >
-            <Edit3 size={16} />
+            <Edit3 size={16} aria-hidden="true" />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); handleDelete(expense.id); }}
-            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-err-soft hover:text-err"
-            style={{ color: 'var(--text-muted)' }}
+            className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-err-soft hover:text-err-text"
+            style={{ color: "var(--text-tertiary)" }}
             aria-label="Delete expense"
           >
-            <Trash2 size={16} />
+            <Trash2 size={16} aria-hidden="true" />
           </button>
         </div>
-        </div>{/* end main row */}
       </div>
     </m.div>
   );

@@ -65,8 +65,8 @@ function HelpPanelContent({
   return (
     <>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-primary)" }}>
-          Quick Tips
+        <h3 className="text-section-title">
+          Quick tips
         </h3>
         <button type="button" onClick={onClose} style={{ color: "var(--text-muted)" }} className="flex h-11 w-11 -mr-3 -my-3 items-center justify-center transition-colors hover:opacity-80" aria-label="Close quick tips">
           <X size={14} aria-hidden="true" />
@@ -75,7 +75,7 @@ function HelpPanelContent({
 
       {pageTips && pageTips.length > 0 && (
         <>
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--accent)" }}>
+          <p className="mb-1.5 text-xs font-semibold" style={{ color: "var(--accent)" }}>
             {pageLabel ?? "This page"}
           </p>
           <ul className={`space-y-1.5${!pageOnly ? " mb-3" : ""}`}>
@@ -89,7 +89,7 @@ function HelpPanelContent({
           {!pageOnly && (
             <>
               <div className="mb-3 border-t" style={{ borderColor: "var(--border)" }} />
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+              <p className="mb-1.5 text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                 General
               </p>
             </>
@@ -110,8 +110,8 @@ function HelpPanelContent({
 
           {!isTouch && (
             <div className="mt-3 border-t pt-3" style={{ borderColor: "var(--border)" }}>
-              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-primary)" }}>
-                Keyboard Shortcuts
+              <h4 className="mb-2 text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
+                Keyboard shortcuts
               </h4>
               <div className="space-y-1">
                 {shortcuts.map((s, i) => (
@@ -185,9 +185,9 @@ export function QuickHelpButton({ variant = "icon", pageTips, pageLabel, showGen
   const close = () => setOpen(false);
 
   const panelStyle = {
-    background: "var(--surface)",
+    background: "var(--surface-popover)",
     borderColor: "var(--border)",
-    boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+    boxShadow: "var(--shadow-lg)",
   };
 
   return (
@@ -199,9 +199,11 @@ export function QuickHelpButton({ variant = "icon", pageTips, pageLabel, showGen
           "flex items-center transition-colors",
           variant === "sidebar"
             ? "gap-2 rounded-lg px-2 py-1.5 text-xs w-full min-h-[44px]"
-            : "h-11 w-11 justify-center rounded-lg"
+            : "h-11 w-11 justify-center rounded-ui-full hover:bg-[var(--surface-secondary)] active:bg-[var(--surface-hover)]"
         )}
-        style={{ color: "var(--text-primary)", background: "var(--surface)", border: "1px solid var(--border)", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}
+        style={variant === "sidebar"
+          ? { color: "var(--text-primary)", background: "var(--surface)", border: "1px solid var(--border)" }
+          : { color: "var(--text-secondary)" }}
         onMouseEnter={variant === "sidebar" ? (e) => { e.currentTarget.style.background = "var(--surface-secondary)"; } : undefined}
         onMouseLeave={variant === "sidebar" ? (e) => { e.currentTarget.style.background = ""; } : undefined}
         aria-label="Quick help"
@@ -209,14 +211,15 @@ export function QuickHelpButton({ variant = "icon", pageTips, pageLabel, showGen
         aria-controls={open ? panelId : undefined}
         type="button"
       >
-        <HelpCircle size={variant === "sidebar" ? 14 : 18} aria-hidden="true" />
+        <HelpCircle size={variant === "sidebar" ? 14 : 20} strokeWidth={1.7} aria-hidden="true" />
         {variant === "sidebar" && "Help & Tips"}
       </button>
 
       {open && variant !== "sidebar" && createPortal(
         <>
           <div
-            className="fixed inset-0 z-[450] bg-black/20 backdrop-blur-[1px] sm:hidden"
+            className="fixed inset-0 z-[450] sm:hidden"
+            style={{ background: "var(--overlay)" }}
             onClick={close}
             aria-hidden="true"
           />
@@ -226,7 +229,7 @@ export function QuickHelpButton({ variant = "icon", pageTips, pageLabel, showGen
             tabIndex={-1}
             role="dialog"
             aria-label="Quick tips"
-            className="fixed inset-x-3 top-20 z-[500] w-auto sm:inset-x-auto sm:w-72 sm:right-6 sm:top-16 rounded-xl border p-4 shadow-xl max-h-[70vh] overflow-y-auto"
+            className="fixed inset-x-3 top-20 z-[500] w-auto sm:inset-x-auto sm:w-72 sm:right-6 sm:top-16 rounded-2xl border p-4 max-h-[70vh] overflow-y-auto"
             style={panelStyle}
           >
             <HelpPanelContent tips={tips} shortcuts={shortcuts} isTouch={isTouch} onClose={close} pageTips={pageTips} pageLabel={pageLabel} showGeneral={showGeneral} />

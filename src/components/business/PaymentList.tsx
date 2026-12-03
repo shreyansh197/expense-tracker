@@ -81,7 +81,7 @@ function PaymentDetailModal({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[200] bg-black/40 backdrop-blur-[2px]"
+        className="fixed inset-0 z-[200] bg-black/40-[2px]"
         onClick={onClose}
       />
 
@@ -198,7 +198,7 @@ function DetailRow({
     <div className="flex items-start gap-3 py-3">
       <span className="mt-0.5 shrink-0" style={{ color: 'var(--text-tertiary)' }}>{icon}</span>
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--text-tertiary)' }}>{label}</p>
+        <p className="text-xs font-medium" style={{ color: 'var(--text-tertiary)' }}>{label}</p>
         <p
           className={`mt-0.5 text-sm ${mono ? "font-mono" : ""} ${multiline ? "whitespace-pre-wrap" : "break-all"}`}
           style={{ color: 'var(--text-secondary)' }}
@@ -291,7 +291,7 @@ export function PaymentList({ payments, onDelete }: PaymentListProps) {
 
                 {/* Notes preview */}
                 {p.notes && (
-                  <p className="mt-0.5 truncate text-xs italic" style={{ color: 'var(--text-tertiary)' }}>
+                  <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--text-tertiary)' }}>
                     {p.notes}
                   </p>
                 )}

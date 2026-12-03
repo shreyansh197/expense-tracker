@@ -36,6 +36,9 @@ export function useMonthUrlSync() {
   // 2. Store → URL (shallow replace)
   useEffect(() => {
     if (!initialized.current) return;
+    // Replacing with the URL we are already on still produces a fresh `searchParams`
+    // object, which re-ran this effect forever (an endless stream of RSC requests).
+    if (searchParams.get("m") === String(currentMonth) && searchParams.get("y") === String(currentYear)) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("m", String(currentMonth));
     params.set("y", String(currentYear));

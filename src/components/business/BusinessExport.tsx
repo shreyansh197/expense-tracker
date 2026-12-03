@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, FileDown } from "lucide-react";
 import type { Ledger, Payment } from "@/types";
 import { subMoney } from "@/lib/money";
 
@@ -12,15 +12,7 @@ interface BusinessExportProps {
 }
 
 export function BusinessExport({ ledgers, allPayments, receivedByLedger }: BusinessExportProps) {
-  const [format, setFormat] = useState<"csv" | "json">("csv");
-
-  const exportData = () => {
-    if (format === "csv") {
-      exportCSV();
-    } else {
-      exportJSON();
-    }
-  };
+  const [open, setOpen] = useState(false);
 
   const exportCSV = () => {
     // Ledgers sheet
@@ -84,24 +76,51 @@ export function BusinessExport({ ledgers, allPayments, receivedByLedger }: Busin
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <select
-        value={format}
-        onChange={(e) => setFormat(e.target.value as "csv" | "json")}
-        className="rounded-lg border px-2 py-1.5 text-xs" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text-secondary)' }}
-      >
-        <option value="csv">CSV</option>
-        <option value="json">JSON</option>
-      </select>
+    <div
+      className="relative"
+      onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); } }}
+    >
       <button
-        onClick={exportData}
-        className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors" style={{ background: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--surface-hover)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--surface-secondary)'; }}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Export ledgers"
+        aria-expanded={open}
+        title="Export ledgers"
+        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-ui-full text-xs font-medium transition-colors hover:bg-[var(--surface-secondary)] active:bg-[var(--surface-hover)] sm:px-3"
+        style={{ color: 'var(--text-secondary)' }}
       >
-        <Download size={12} />
-        Export
+        <Download size={19} strokeWidth={1.7} aria-hidden="true" />
+        <span className="hidden sm:inline">Export</span>
       </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-[50]" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div
+            className="absolute right-0 top-full z-[51] mt-1 min-w-[200px] rounded-2xl border p-1.5"
+            style={{ background: 'var(--surface-popover)', borderColor: 'var(--border)', boxShadow: 'var(--shadow-lg)' }}
+          >
+            <button
+              type="button"
+              onClick={() => { exportCSV(); setOpen(false); }}
+              className="flex min-h-[44px] w-full items-center gap-2 rounded-ui-lg px-3 text-sm font-medium transition-colors hover:bg-[var(--surface-secondary)]"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <FileDown size={15} aria-hidden="true" />
+              Export as CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => { exportJSON(); setOpen(false); }}
+              className="flex min-h-[44px] w-full items-center gap-2 rounded-ui-lg px-3 text-sm font-medium transition-colors hover:bg-[var(--surface-secondary)]"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <FileDown size={15} aria-hidden="true" />
+              Export as JSON
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -193,7 +193,7 @@ export function ReceiptCapture({ onExtracted, onClose }: ReceiptCaptureProps) {
             <button
               type="button"
               onClick={handleProcess}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-2.5 text-xs font-semibold text-white transition-colors"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-2.5 text-xs font-semibold text-on-accent transition-colors"
             >
               <FileImage size={14} />
               Extract Data
@@ -270,7 +270,7 @@ export function ReceiptCapture({ onExtracted, onClose }: ReceiptCaptureProps) {
             <button
               type="button"
               onClick={handleUse}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-2.5 text-xs font-semibold text-white transition-colors"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-2.5 text-xs font-semibold text-on-accent transition-colors"
             >
               <Check size={14} />
               Use Data

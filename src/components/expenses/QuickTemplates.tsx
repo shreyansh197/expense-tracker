@@ -106,38 +106,44 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
     }, 80);
   };
 
-  /* ── View-mode toggle (shared between both layout branches) ── */
+  /* ── View-mode toggle ── */
   const ViewToggle = (
     <div
-      className="shrink-0 flex items-center gap-0.5 rounded-lg p-0.5"
-      style={{ background: "var(--surface-secondary)", border: "1px solid var(--border)" }}
+      className="flex shrink-0 items-center gap-0.5 rounded-ui-full p-[3px]"
+      style={{ background: "var(--surface-secondary)" }}
+      role="group"
+      aria-label="Group expenses by"
     >
       <button
         onClick={() => { onViewModeChange("day"); localStorage.setItem("expenstream-expenses-view", "day"); }}
         aria-pressed={viewMode === "day"}
+        aria-label="Group by day"
         title="Group by day"
-        className="flex items-center justify-center rounded-md p-1.5 transition-colors"
+        className="flex h-[30px] w-9 items-center justify-center rounded-ui-full transition-colors"
         style={{
           background: viewMode === "day" ? "var(--accent)" : "transparent",
-          color: viewMode === "day" ? "#fff" : "var(--text-muted)",
+          color: viewMode === "day" ? "var(--on-accent)" : "var(--text-tertiary)",
         }}
       >
-        <LayoutList size={13} />
+        <LayoutList size={15} aria-hidden="true" />
       </button>
       <button
         onClick={() => { onViewModeChange("category"); localStorage.setItem("expenstream-expenses-view", "category"); }}
         aria-pressed={viewMode === "category"}
+        aria-label="Group by category"
         title="Group by category"
-        className="flex items-center justify-center rounded-md p-1.5 transition-colors"
+        className="flex h-[30px] w-9 items-center justify-center rounded-ui-full transition-colors"
         style={{
           background: viewMode === "category" ? "var(--accent)" : "transparent",
-          color: viewMode === "category" ? "#fff" : "var(--text-muted)",
+          color: viewMode === "category" ? "var(--on-accent)" : "var(--text-tertiary)",
         }}
       >
-        <Tag size={13} />
+        <Tag size={15} aria-hidden="true" />
       </button>
     </div>
   );
+
+  const addChipClass = "chip w-9 justify-center px-0";
 
   return (
     <div className="space-y-2">
@@ -151,49 +157,53 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
           onTouchEnd={onChipRowTouchEnd}
         >
           {/* Inner row uses max-content so chips don't wrap */}
-          <div className="flex items-center gap-1.5" style={{ width: "max-content", minWidth: "100%" }}>
+          <div className="flex items-center gap-2" style={{ width: "max-content", minWidth: "100%" }}>
 
             {/* Empty-state CTA (disappears once first template is created) */}
             {templates.length === 0 && !showCreate && (
               <button
                 onClick={() => setShowCreate(true)}
-                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-                style={{ background: "var(--surface)", border: "1px dashed var(--border)", color: "var(--text-muted)" }}
+                className="chip"
+                style={{ borderStyle: "dashed" }}
                 aria-label="Add quick template"
               >
-                <Pin size={11} />
+                <Pin size={13} aria-hidden="true" />
                 Pin quick expense
               </button>
             )}
 
-            {/* Template chips */}
+            {/* Template chips — the chip is a group so the remove control is a sibling, not a nested button */}
             {templates.map((t) => {
               const cat = allCategories.find((c) => c.id === t.category);
               return (
-                <m.button
+                <m.div
                   key={t.id}
-                  onClick={() => handleAddExpense(t)}
-                  className="group relative flex shrink-0 items-center gap-2 rounded-full py-1.5 pl-2.5 pr-8 text-xs font-medium transition-colors"
-                  style={{
-                    background: cat?.bgColor ?? "var(--surface-secondary)",
-                    color: cat?.color ?? "var(--text-primary)",
-                    border: `1px solid color-mix(in srgb, ${cat?.color ?? "var(--accent)"} 20%, transparent)`,
-                  }}
-                  whileTap={{ scale: 0.94 }}
-                  aria-label={`Quick add ${t.label} for ${formatCurrency(t.amount)}`}
+                  className="chip gap-0 p-0"
+                  whileTap={{ scale: 0.97 }}
                 >
-                  <Zap size={11} className="shrink-0" />
-                  <span className="max-w-[80px] truncate">{t.label}</span>
-                  <span className="font-numeric font-semibold">{formatCurrency(t.amount)}</span>
+                  <button
+                    onClick={() => handleAddExpense(t)}
+                    className="flex h-full min-h-[2.25rem] items-center gap-1.5 rounded-l-full pl-3 pr-1.5"
+                    aria-label={`Quick add ${t.label} for ${formatCurrency(t.amount)}`}
+                  >
+                    <Zap
+                      size={13}
+                      className="shrink-0"
+                      style={{ color: `color-mix(in srgb, ${cat?.color ?? "var(--accent)"} 80%, var(--text-primary))` }}
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-[96px] truncate">{t.label}</span>
+                    <span className="font-numeric font-semibold" style={{ color: "var(--text-primary)" }}>{formatCurrency(t.amount)}</span>
+                  </button>
                   <button
                     onClick={(e) => handleRemove(t.id, e)}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-4 w-4 items-center justify-center rounded-full opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
-                    style={{ background: "var(--surface)", color: "var(--text-muted)" }}
+                    className="flex h-full min-h-[2.25rem] w-8 items-center justify-center rounded-r-full transition-colors hover:text-[var(--text-primary)]"
+                    style={{ color: "var(--text-tertiary)" }}
                     aria-label={`Remove ${t.label} template`}
                   >
-                    <X size={9} />
+                    <X size={13} aria-hidden="true" />
                   </button>
-                </m.button>
+                </m.div>
               );
             })}
 
@@ -202,11 +212,11 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
               <button
                 ref={plusSentinelRef}
                 onClick={() => setShowCreate(true)}
-                className="flex shrink-0 items-center justify-center rounded-full p-1.5 transition-colors"
-                style={{ background: "var(--surface)", border: "1px dashed var(--border)", color: "var(--text-muted)" }}
+                className={addChipClass}
+                style={{ borderStyle: "dashed" }}
                 aria-label="Add quick template"
               >
-                <Plus size={13} />
+                <Plus size={15} aria-hidden="true" />
               </button>
             )}
 
@@ -217,11 +227,11 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
         {!showCreate && templates.length > 0 && plusFixed && (
           <button
             onClick={() => setShowCreate(true)}
-            className="flex shrink-0 items-center justify-center rounded-full p-1.5 transition-colors"
-            style={{ background: "var(--surface)", border: "1px dashed var(--border)", color: "var(--text-muted)" }}
+            className={addChipClass}
+            style={{ borderStyle: "dashed" }}
             aria-label="Add quick template"
           >
-            <Plus size={13} />
+            <Plus size={15} aria-hidden="true" />
           </button>
         )}
 
@@ -240,8 +250,7 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
             className="overflow-hidden"
           >
             <div
-              className="flex flex-col gap-1.5 rounded-xl p-2.5"
-              style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+              className="card flex flex-col gap-2 p-3"
             >
               {/* Row 1: Label */}
               <input
@@ -251,20 +260,21 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
                 onChange={(e) => setNewLabel(e.target.value)}
                 maxLength={20}
                 autoFocus
-                className="w-full rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
-                style={{ background: "var(--surface-secondary)", color: "var(--text-primary)", border: "1px solid var(--border)" }}
+                className="form-input"
+                aria-label="Template label"
               />
               {/* Row 2: Amount + Category + Actions */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <div className="relative shrink-0">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs" style={{ color: "var(--text-muted)" }}>{symbol}</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style={{ color: "var(--text-muted)" }}>{symbol}</span>
                   <input
                     type="number"
                     placeholder="0"
                     value={newAmount}
                     onChange={(e) => setNewAmount(e.target.value)}
-                    className="w-20 rounded-lg py-1.5 pl-6 pr-2 text-xs focus:outline-none"
-                    style={{ background: "var(--surface-secondary)", color: "var(--text-primary)", border: "1px solid var(--border)" }}
+                    className="form-input w-24 font-numeric"
+                    style={{ paddingLeft: "1.75rem" }}
+                    aria-label="Template amount"
                     min="0.01"
                     step="0.01"
                   />
@@ -272,8 +282,8 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
-                  style={{ background: "var(--surface-secondary)", color: "var(--text-primary)", border: "1px solid var(--border)" }}
+                  className="form-select min-w-0 flex-1"
+                  aria-label="Template category"
                 >
                   {allCategories.map((c) => (
                     <option key={c.id} value={c.id}>{c.label}</option>
@@ -283,19 +293,19 @@ export function QuickTemplates({ viewMode, onViewModeChange }: QuickTemplatesPro
                   <button
                     onClick={handleCreate}
                     disabled={!newLabel.trim() || !newAmount}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg disabled:opacity-40"
-                    style={{ background: "var(--accent)", color: "#fff" }}
+                    className="flex h-11 w-11 items-center justify-center rounded-ui-md disabled:opacity-40"
+                    style={{ background: "var(--accent)", color: "var(--on-accent)" }}
                     aria-label="Save template"
                   >
-                    <Check size={13} />
+                    <Check size={17} aria-hidden="true" />
                   </button>
                   <button
                     onClick={() => setShowCreate(false)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg"
-                    style={{ background: "var(--surface-secondary)", color: "var(--text-muted)" }}
+                    className="flex h-11 w-11 items-center justify-center rounded-ui-md"
+                    style={{ background: "var(--surface-secondary)", color: "var(--text-secondary)" }}
                     aria-label="Cancel"
                   >
-                    <X size={13} />
+                    <X size={17} aria-hidden="true" />
                   </button>
                 </div>
               </div>

@@ -48,8 +48,8 @@ export function CategoryVelocity({ expenses, anchor, categoryLabels, formatCurre
   ];
 
   return (
-    <DataTableView title="Category velocity, week over week" columns={columns} rows={rows} getRowKey={(r) => r.id}>
-      <ul className="space-y-2.5">
+    <DataTableView toolbarClassName="-mt-11" title="Category velocity, week over week" columns={columns} rows={rows} getRowKey={(r) => r.id}>
+      <ul className="space-y-3">
         {rows.map((r) => {
           const meta = categoryLabels[r.id];
           const isUp = r.deltaPct !== null && r.deltaPct > TREND_THRESHOLD;
@@ -59,8 +59,11 @@ export function CategoryVelocity({ expenses, anchor, categoryLabels, formatCurre
           return (
             <li key={r.id} className="flex items-center gap-3">
               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: meta?.color ?? "var(--text-muted)" }} />
-              <span className="flex-1 truncate text-sm" style={{ color: "var(--text-primary)" }}>{label(r.id)}</span>
-              <Sparkline data={r.weeks} width={56} height={20} color={meta?.color ?? "var(--accent)"} strokeWidth={1.5} />
+              <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--text-primary)" }}>{label(r.id)}</span>
+              {/* The trend shape is a nicety; the name is not. Drop the sparkline before the label. */}
+              <span className="hidden shrink-0 min-[380px]:block">
+                <Sparkline data={r.weeks} width={56} height={20} color={meta?.color ?? "var(--accent)"} strokeWidth={1.5} />
+              </span>
               <span className="w-16 shrink-0 text-right text-xs font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>
                 {formatCurrency(r.thisWeek)}
               </span>

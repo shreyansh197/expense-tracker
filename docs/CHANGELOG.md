@@ -23,6 +23,46 @@ Companion documents: [RELEASE_NOTES.md](RELEASE_NOTES.md) (user-facing highlight
 
 ## [Unreleased]
 
+### Changed — Design System 2026.2 (app-wide redesign)
+
+Major design-system revision. Rationale, trade-offs, and what was and was not verified: [ADR-0002](adr/0002-design-system-2026-2-surface-and-type-retune.md). Token and class names are unchanged; values and roles are not.
+
+- **Surfaces:** page, card, sheet, and popover are ordered by lightness in both themes. The card is now `--surface`; `--surface-secondary` is a well inside a card. Dark cards have no resting shadow. Grain, glow, page gradients, and backdrop blur on app chrome are removed. `--radius-card` is 20 px. New values are tabled in [DESIGN_SYSTEM.md §5–§7](DESIGN_SYSTEM.md).
+- **Type:** DM Mono removed. Money is set in the body family with tabular figures (`--font-numeric` now aliases `--font-body`). Section titles are sentence case; uppercase labels and italics are gone.
+- **Colour:** new `--on-accent` token (white in light, ink in dark) for text on accent, business, and danger fills; `text-white` on token fills replaced. A category's colour is now only a dot, a tint, or a chart mark — never a fill behind text. New `CategoryIcon` component.
+- **Navigation:** the add button is docked in the centre of a 64 px, five-slot tab bar, and every tab shows its label. In Business mode Analytics and Settings move under a "More" disclosure, so the add button no longer shifts off-centre. Home, Expenses, Analytics, and Business share one `PageHeader`.
+- **Home:** hero restyled as one card; the animated stream is replaced by daily bars on a square-root scale with a pace line ([UX-5.4](UX_DECISIONS.md)).
+- **Expenses:** one card per day; tap a row to edit; swipe for Repeat and Delete; a "Select" mode replaces the permanent row checkboxes ([UX-4.5](UX_DECISIONS.md)).
+- **Analytics:** header uses `PageHeader` with the period selector on its own row; cards and charts restyled. `DataTableView` gains an optional `toolbarClassName`.
+- **Business:** the KPI tile grid is replaced by one collection summary card; ledger cards, tag breakdown, chart, and ledger detail restyled; the status filter is a chip row. `EmptyState` gains a `compact` prop for use inside cards.
+- **Settings:** plain title, jump chips on mobile, and four groups (Account, Budget & categories, Data & automation, Preferences), each one `.list-group`.
+- **New shared classes:** `.list-group`, `.chip`, `.icon-btn`, `.hairline`. Legacy card classes are kept and share the `.card` material.
+- **Docs:** [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) 2026.2, [SCREEN_GUIDELINES.md](SCREEN_GUIDELINES.md) 1.1, [UX_DECISIONS.md](UX_DECISIONS.md) 1.1 (UX-1.4, 2.4, 2.5, 4.5, 5.4, 7.5–7.7 added; UX-3.3 superseded).
+
+### Fixed — found during the redesign
+
+- Dark theme: white text on pastel accent fills failed contrast (about 2.2 : 1); it now uses `--on-accent`. `.btn-danger` follows the same token. Dark `--text-tertiary` was nudged so it stays above 4.5 : 1 on wells.
+- Quick templates rendered a `<button>` inside a `<button>` (invalid HTML and a hydration error).
+- `--border-default`, `--border-color`, and `--brand` were referenced by components but never defined; they are now aliases.
+- Collections chart could compute a negative bar width or height.
+- Scroll padding under the tab bar ignored the device safe-area inset, so the last row could sit under the bar on phones with a home indicator.
+- Business page: chart and tag cards overflowed the screen at narrow widths.
+- Expense rows: the per-row actions on phones are reachable by assistive technology again (they had moved into a swipe tray that is hidden from it).
+
+### Deprecated
+
+- `--shadow-glow` — unused; to be removed in the next major design-system revision.
+
+### Tests
+
+- New `src/__tests__/categoryIcon.contract.test.ts`: `CategoryIcon`, category colour never a fill, `PageHeader`, docked add button, five fixed tab slots, visible tab labels, the More disclosure, `--on-accent`, and accessible row actions.
+- Updated to the new structure: `analyticsLayout.contract.test.ts` (header composition) and `componentContracts.test.ts` (bottom-sheet surface token).
+
+### Known gaps
+
+- Layouts at `lg` and above, the Sunset theme, real devices, and screen readers were not checked for this change (see ADR-0002).
+- Light theme: white on the Clay accent is about 4.3 : 1, just under the 4.5 : 1 target. Pre-existing; left for a brand decision.
+
 ### Fixed — Cross-device sync
 
 - **Rejected uploads are no longer silently dropped:** `pushMutations` deleted every mutation in a batch after any HTTP 200, even when the server answered `error` (or omitted a result) for individual items. It now removes only mutations acknowledged `applied`/`skipped` by idempotency key; the rest are retried with backoff and surface in the dead-letter banner.

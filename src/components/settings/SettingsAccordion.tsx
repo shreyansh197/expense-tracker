@@ -84,7 +84,7 @@ export function SettingsAccordion({ children }: SettingsAccordionProps) {
 
   return (
     <AccordionContext.Provider value={{ openSections, toggle }}>
-      <div className="space-y-3">{children}</div>
+      <div className="space-y-6">{children}</div>
     </AccordionContext.Provider>
   );
 }
@@ -123,13 +123,8 @@ export function AccordionSection({
   const isOpen = alwaysOpen || openSections.has(id);
 
   return (
-    <section
-      className={cn(
-        "card overflow-hidden",
-        isOpen && "shadow-sm",
-        className
-      )}
-    >
+    // A row in its zone's grouped list (.list-group) — never a card of its own.
+    <section className={cn("overflow-hidden", className)}>
       <div
         role="button"
         tabIndex={0}
@@ -137,26 +132,27 @@ export function AccordionSection({
         onClick={() => !alwaysOpen && toggle(id)}
         onKeyDown={(e) => { if (!alwaysOpen && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(id); } }}
         className={cn(
-          "flex w-full items-center gap-3 px-4 py-3.5 text-left",
+          "flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left transition-colors",
+          !alwaysOpen && "hover:bg-[var(--surface-quiet)]",
           !alwaysOpen && "cursor-pointer",
           alwaysOpen && "cursor-default"
         )}
         aria-expanded={isOpen}
         aria-controls={`section-${id}`}
       >
-        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors", iconColor)} style={!iconColor ? { background: 'var(--surface-secondary)', color: 'var(--text-secondary)' } : undefined}>
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-ui-md transition-colors", iconColor)} style={!iconColor ? { background: 'var(--surface-secondary)', color: 'var(--text-secondary)' } : undefined}>
           {icon}
         </span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+            <h2 className="text-[0.9375rem] font-medium" style={{ color: 'var(--text-primary)' }}>
               {title}
             </h2>
             {badge !== undefined && (
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-caption font-semibold",
-                  badgeColor || "bg-[var(--secondary-soft)] text-[var(--secondary-text)]"
+                  "rounded-full px-2 py-0.5 text-xs font-medium leading-none font-numeric",
+                  badgeColor || "bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
                 )}
               >
                 {badge}
@@ -164,7 +160,7 @@ export function AccordionSection({
             )}
           </div>
           {description && (
-            <p className="mt-0.5 text-xs truncate" style={{ color: 'var(--text-tertiary)' }}>
+            <p className="mt-0.5 truncate text-[0.8125rem]" style={{ color: 'var(--text-muted)' }}>
               {description}
             </p>
           )}
@@ -174,7 +170,8 @@ export function AccordionSection({
         )}
         {!alwaysOpen && (
           <ChevronDown
-            size={16}
+            size={18}
+            aria-hidden="true"
             className={cn(
               "shrink-0 transition-transform duration-200",
               isOpen && "rotate-180"
@@ -195,7 +192,7 @@ export function AccordionSection({
         transition={{ duration: duration.normal, ease: ease.inOut }}
         style={{ overflow: "hidden" }}
       >
-          <div className="border-t px-4 py-4" style={{ borderColor: 'var(--border)' }}>
+          <div className="border-t px-4 pb-5 pt-4" style={{ borderColor: 'var(--border-subtle)' }}>
             {children}
           </div>
       </m.div>

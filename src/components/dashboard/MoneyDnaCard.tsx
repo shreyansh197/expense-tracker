@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { m } from "framer-motion";
-import { Dna, ChevronRight, Share2 } from "lucide-react";
+import { ChevronRight, Share2 } from "lucide-react";
 import { computeMoneyDna } from "@/lib/moneyDna";
 import { computeFingerprint } from "@/lib/fingerprint";
 import { FingerprintBlob } from "@/components/dashboard/FingerprintBlob";
@@ -62,17 +62,14 @@ export function MoneyDnaCard() {
         type="button"
         onClick={() => setExpanded((o) => !o)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-3 p-4 text-left"
+        className="flex w-full items-center gap-3 p-5 text-left"
       >
-        <span className="text-2xl">{dna.primary.emoji}</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui-md text-xl" style={{ background: "var(--surface-secondary)" }} aria-hidden="true">{dna.primary.emoji}</span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <Dna size={13} style={{ color: "var(--accent)" }} />
-            <p className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-              Spending Profile
-            </p>
-          </div>
-          <p className="mt-0.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            Spending profile
+          </p>
+          <p className="mt-0.5 text-[0.9375rem] font-semibold" style={{ color: "var(--text-primary)" }}>
             {dna.primary.name}
           </p>
         </div>
@@ -92,8 +89,8 @@ export function MoneyDnaCard() {
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           transition={{ duration: 0.25 }}
-          className="overflow-hidden border-t px-4 pb-4"
-          style={{ borderColor: "var(--border-default)" }}
+          className="overflow-hidden border-t px-5 pb-5"
+          style={{ borderColor: "var(--border-subtle)" }}
         >
           <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
             {dna.primary.description}
@@ -141,7 +138,7 @@ export function MoneyDnaCard() {
           {/* Financial Fingerprint */}
           {fingerprint && (
             <div className="mt-4">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+              <p className="mb-2 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
                 Spending Fingerprint
               </p>
               <FingerprintBlob axes={fingerprint} />

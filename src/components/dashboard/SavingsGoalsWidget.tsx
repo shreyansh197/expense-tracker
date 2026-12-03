@@ -73,20 +73,19 @@ export function SavingsGoalsWidget() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="flex items-center justify-between p-4">
+        <div className="flex items-center justify-between p-5">
           <div className="flex items-center gap-2">
-            <Target size={15} style={{ color: "var(--accent)" }} />
-            <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-              Savings Goals
+            <Target size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+            <h3 className="text-section-title">
+              Savings goals
             </h3>
           </div>
           <button
             onClick={() => { setShowCreate(true); setTimeout(() => nameRef.current?.focus(), 50); }}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+            className="chip"
             aria-label="Add savings goal"
           >
-            <Plus size={13} /> New Goal
+            <Plus size={14} aria-hidden="true" /> New goal
           </button>
         </div>
         <AnimatePresence>{showCreate && renderCreateForm()}</AnimatePresence>
@@ -104,7 +103,7 @@ export function SavingsGoalsWidget() {
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         className="overflow-hidden"
       >
-        <div className="mx-4 mb-4 flex flex-col gap-2 rounded-xl p-3" style={{ background: "var(--surface-secondary)" }}>
+        <div className="mx-5 mb-5 flex flex-col gap-2 rounded-ui-lg p-3" style={{ background: "var(--surface-secondary)" }}>
           <input
             ref={nameRef}
             type="text"
@@ -162,7 +161,7 @@ export function SavingsGoalsWidget() {
                 onClick={handleCreateGoal}
                 disabled={!newName.trim() || !newTarget || parseFloat(newTarget) <= 0}
                 className="flex h-11 w-11 items-center justify-center rounded-lg transition-opacity disabled:opacity-40"
-                style={{ background: "var(--accent)", color: "#fff" }}
+                style={{ background: "var(--accent)", color: "var(--on-accent)" }}
                 aria-label="Save goal"
               >
                 <Check size={13} />
@@ -188,28 +187,22 @@ export function SavingsGoalsWidget() {
       />
 
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pb-0">
+      <div className="flex items-center justify-between p-5 pb-0">
         <div className="flex items-center gap-2">
-          <Target size={15} style={{ color: "var(--accent)" }} />
-          <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-            Savings Goals
+          <Target size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+          <h3 className="text-section-title">
+            Savings goals
           </h3>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => { setShowCreate((v) => !v); setTimeout(() => nameRef.current?.focus(), 50); }}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors"
-            style={{ background: "var(--surface-secondary)", color: "var(--text-muted)" }}
+            className="-my-2 flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)]"
+            style={{ color: "var(--text-secondary)" }}
             aria-label="Add savings goal"
           >
-            <Plus size={12} />
+            <Plus size={18} aria-hidden="true" />
           </button>
-          <span
-            className="rounded-full px-2.5 py-0.5 text-xs font-bold font-numeric"
-            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
-          >
-            {overallPct}%
-          </span>
         </div>
       </div>
 
@@ -217,24 +210,24 @@ export function SavingsGoalsWidget() {
       <AnimatePresence>{showCreate && renderCreateForm()}</AnimatePresence>
 
       {/* Overall progress */}
-      <div className="mx-4 mt-3 mb-1">
-        <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-secondary)" }} role="progressbar" aria-valuenow={Math.min(overallPct, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Overall savings progress">
-          <m.div
-            className="h-full rounded-full"
-            style={{ backgroundColor: "var(--accent)" }}
-            initial={{ width: 0 }}
-            animate={{ width: `${Math.min(overallPct, 100)}%` }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-          />
+      <div className="mx-5 mt-3">
+        <div className="mb-2 flex items-baseline justify-between gap-3 text-xs" style={{ color: "var(--text-muted)" }}>
+          <span>
+            <span className="text-sm font-semibold font-numeric" style={{ color: "var(--text-primary)" }}>{formatCurrency(totalSaved)}</span>
+            {" "}of <span className="font-numeric">{formatCurrency(totalTarget)}</span>
+          </span>
+          <span className="font-numeric font-medium" style={{ color: "var(--accent)" }}>{overallPct}%</span>
         </div>
-        <div className="flex justify-between mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-          <span className="font-numeric">{formatCurrency(totalSaved)}</span>
-          <span className="font-numeric">{formatCurrency(totalTarget)}</span>
+        <div className="meter-track h-1.5 w-full" style={{ background: "var(--surface-secondary)" }} role="progressbar" aria-valuenow={Math.min(overallPct, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Overall savings progress">
+          <div
+            className="meter-fill rounded-full"
+            style={{ "--fill": Math.min(overallPct, 100) / 100, backgroundColor: "var(--accent)" } as React.CSSProperties}
+          />
         </div>
       </div>
 
       {/* Goal list */}
-      <div className="p-4 pt-2 space-y-3">
+      <div className="mt-2 divide-y px-5 pb-2" style={{ borderColor: "var(--border-subtle)" }}>
         {goals.map((g) => {
           const pct =
             g.targetAmount > 0
@@ -243,7 +236,7 @@ export function SavingsGoalsWidget() {
           const isComplete = pct >= 100;
 
           return (
-            <div key={g.id} className="flex items-center gap-3">
+            <div key={g.id} className="flex items-center gap-3 py-3" style={{ borderColor: "var(--border-subtle)" }}>
               {/* Progress ring */}
               <svg className="shrink-0" width="40" height="40" viewBox="0 0 40 40" aria-hidden>
                 <circle cx="20" cy="20" r="17" fill="none" stroke="var(--surface-secondary)" strokeWidth="3.5" />
@@ -277,10 +270,10 @@ export function SavingsGoalsWidget() {
                       onClick={() => {
                         setActiveGoal(g);
                       }}
-                      className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors min-h-[44px]"
+                      className="-my-1 shrink-0 rounded-ui-full px-3.5 text-[0.8125rem] font-semibold transition-colors min-h-[44px]"
                       style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
                     >
-                      + Fund
+                      Fund
                     </button>
                   )}
                 </div>

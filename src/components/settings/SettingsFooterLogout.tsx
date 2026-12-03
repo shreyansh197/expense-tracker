@@ -22,11 +22,11 @@ export function SettingsFooterLogout() {
 
   return (
     <div
-        className="mt-6 pt-6"
-        style={{ borderTop: '1px solid var(--border)', paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}
+        className="pt-2"
+        style={{ paddingBottom: "calc(8px + env(safe-area-inset-bottom, 0px))" }}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-center text-xs sm:text-left" style={{ color: 'var(--text-muted)' }}>
           Logs out the current session only.{" "}
           <button
             type="button"
@@ -36,8 +36,8 @@ export function SettingsFooterLogout() {
                 document.getElementById("header-security")?.scrollIntoView({ behavior: "smooth", block: "start" });
               });
             }}
-            className="underline transition-colors"
-            style={{ color: 'var(--secondary-text)' }}
+            className="underline underline-offset-2 transition-colors"
+            style={{ color: 'var(--text-secondary)' }}
           >
             Log out of all devices
           </button>
@@ -45,11 +45,11 @@ export function SettingsFooterLogout() {
         <button
           onClick={handleLogout}
           disabled={loggingOut}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border px-6 py-2.5 text-sm font-medium transition-colors disabled:opacity-50 sm:w-auto"
-          style={{ borderColor: 'var(--danger-border)', color: 'var(--danger-text)' }}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-card)] border px-6 text-sm font-medium transition-colors hover:bg-[var(--danger-soft)] disabled:opacity-50 sm:w-auto"
+          style={{ background: 'var(--surface)', borderColor: 'var(--border-card)', color: 'var(--danger-text)' }}
         >
-          <LogOut size={16} />
-          {loggingOut ? "Logging out..." : "Log Out"}
+          <LogOut size={17} aria-hidden="true" />
+          {loggingOut ? "Logging out..." : "Log out"}
         </button>
       </div>
     </div>

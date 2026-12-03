@@ -271,7 +271,7 @@ export function SecurityCard() {
                   <button
                     onClick={disable2FA}
                     disabled={disableCode.length !== 6 || disabling2FA}
-                    className="rounded-lg px-3 py-2 text-xs font-medium text-white disabled:opacity-50 transition-colors"
+                    className="rounded-lg px-3 py-2 text-xs font-medium text-on-accent disabled:opacity-50 transition-colors"
                     style={{ background: 'var(--danger)' }}
                   >
                     {disabling2FA ? "Disabling..." : "Confirm"}
@@ -327,7 +327,7 @@ export function SecurityCard() {
             {/* Manual entry secret */}
             {totpSecret && (
               <div className="rounded-lg px-3 py-2.5" style={{ background: 'var(--surface-secondary)' }}>
-                <p className="text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-muted)' }}>
+                <p className="text-xs font-medium mb-1" style={{ color: 'var(--text-muted)' }}>
                   Can&apos;t scan? Enter manually:
                 </p>
                 <div className="flex items-center gap-2">
@@ -368,7 +368,7 @@ export function SecurityCard() {
                 <button
                   onClick={verify2FA}
                   disabled={verifyCode.length !== 6 || verifying2FA}
-                  className="rounded-lg px-4 py-2 text-xs font-medium text-white disabled:opacity-50 transition-colors"
+                  className="rounded-lg px-4 py-2 text-xs font-medium text-on-accent disabled:opacity-50 transition-colors"
                   style={{ background: 'var(--secondary)' }}
                 >
                   {verifying2FA ? "Verifying..." : "Verify"}

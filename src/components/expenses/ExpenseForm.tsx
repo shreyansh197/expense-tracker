@@ -356,7 +356,7 @@ export function ExpenseForm({
     <form
       onSubmit={handleSubmit}
       onKeyDown={handleKeyDown}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
       {/* Success flash */}
       <AnimatePresence>
@@ -380,7 +380,7 @@ export function ExpenseForm({
 
       {/* ─── 1. Amount Hero Display ─── */}
       <div className="flex flex-col items-center pt-1">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+        <span className="text-[0.8125rem] text-[var(--text-muted)]">
           {editExpense ? "Edit amount" : "How much?"}
         </span>
         <m.div
@@ -388,10 +388,10 @@ export function ExpenseForm({
           animate={amountInvalid ? { x: [-4, 4, -4, 4, 0] } : {}}
           transition={{ duration: 0.3 }}
         >
-          <span className="text-xl font-display text-[var(--text-muted)]">{symbol}</span>
+          <span className="text-2xl font-display font-medium text-[var(--text-muted)]">{symbol}</span>
           <span
             className={cn(
-              "text-4xl font-display font-bold tabular-nums tracking-tight transition-colors",
+              "text-[2.75rem] leading-[1.1] font-display font-semibold tabular-nums tracking-[-0.04em] transition-colors",
               amount ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
             )}
           >
@@ -413,7 +413,7 @@ export function ExpenseForm({
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className={cn("grid grid-cols-3 gap-1.5 px-2", showMore ? "gap-1" : "gap-2")} role="group" aria-label="Amount keypad">
+            <div className={cn("grid grid-cols-3", showMore ? "gap-1.5" : "gap-2")} role="group" aria-label="Amount keypad">
               {KEYPAD_KEYS.map((key) => (
                 <m.button
                   key={key}
@@ -422,9 +422,9 @@ export function ExpenseForm({
                   transition={spring.water}
                   onClick={() => handleKeypadPress(key)}
                   className={cn(
-                    "flex items-center justify-center rounded-ui-md font-semibold font-numeric select-none",
-                    "bg-[var(--surface-secondary)] active:bg-[var(--surface-tertiary)] transition-all",
-                    showMore ? "h-9 text-base" : "h-11 text-lg",
+                    "flex items-center justify-center rounded-ui-lg font-medium font-numeric select-none",
+                    "bg-[var(--surface-secondary)] active:bg-[var(--surface-tertiary)] transition-colors",
+                    showMore ? "h-10 text-lg" : "h-12 text-xl",
                     key === "backspace" ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"
                   )}
                   aria-label={key === "backspace" ? "Delete" : key === "." ? "Decimal point" : key}
@@ -471,7 +471,7 @@ export function ExpenseForm({
             className="overflow-hidden"
           >
             <div
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium"
+              className="flex items-center gap-2 rounded-ui-md px-3 py-2.5 text-xs font-medium"
               style={{ background: "var(--warning-soft)", color: "var(--warning-text)" }}
               role="alert"
             >
@@ -508,7 +508,7 @@ export function ExpenseForm({
             }
           }}
           onBlur={() => { setTimeout(() => setShowSuggestions(false), 200); }}
-          placeholder={voice.listening ? "Listening..." : "Add a note..."}
+          placeholder={voice.listening ? "Listening…" : "Add a note"}
           maxLength={200}
           readOnly={voice.listening}
           autoComplete="off"
@@ -569,16 +569,16 @@ export function ExpenseForm({
           <button
             type="button"
             onClick={() => setShowMore(true)}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
+            className="chip"
           >
-            <CalendarDays size={12} />
+            <CalendarDays size={14} aria-hidden="true" />
             Day {day}{selectedMonth !== (today.getMonth() + 1) || selectedYear !== today.getFullYear() ? ` · ${selectedMonth}/${selectedYear}` : day === today.getDate() ? " (today)" : ""}
           </button>
         )}
         <button
           type="button"
           onClick={() => setShowMore((v) => !v)}
-          className="flex items-center gap-1 rounded-ui-sm py-1.5 px-2 text-xs font-medium transition-colors text-[var(--text-tertiary)]"
+          className="flex min-h-9 items-center gap-1 rounded-ui-full px-2.5 text-[0.8125rem] font-medium transition-colors text-[var(--text-secondary)]"
         >
           {showMore ? "Less" : "More options"}
           <m.span className="inline-flex" animate={{ rotate: showMore ? 180 : 0 }} transition={{ duration: 0.2 }}>
@@ -602,13 +602,10 @@ export function ExpenseForm({
                 <button
                   type="button"
                   onClick={() => setShowScanner((v) => !v)}
-                  className="flex items-center gap-1.5 rounded-ui-sm px-3 py-1.5 text-xs font-medium transition-colors"
-                  style={{
-                    background: showScanner ? 'var(--brand-soft)' : 'var(--surface-secondary)',
-                    color: showScanner ? 'var(--brand)' : 'var(--text-tertiary)',
-                  }}
+                  className="chip"
+                  data-active={showScanner}
                 >
-                  <Camera size={12} />
+                  <Camera size={14} aria-hidden="true" />
                   Scan receipt
                 </button>
                 <AnimatePresence>
@@ -638,7 +635,7 @@ export function ExpenseForm({
             )}
             {multiCurrency && (
               <div>
-                <label className="form-label mb-1.5 uppercase">Currency</label>
+                <label className="form-label mb-1.5">Currency</label>
                 <div className="flex flex-wrap gap-1.5">
                   {SUPPORTED_CURRENCIES.map((c) => (
                     <button
@@ -660,7 +657,7 @@ export function ExpenseForm({
               </div>
             )}
             <div>
-              <label className="form-label mb-1.5 uppercase">Date</label>
+              <label className="form-label mb-1.5">Date</label>
               <DatePicker
                 value={day}
                 onChange={(d, m, y) => {
@@ -680,15 +677,15 @@ export function ExpenseForm({
       <m.button
         type="submit"
         disabled={submitting || !amount}
-        className="btn-primary btn-lg w-full justify-center"
+        className="btn-primary btn-lg min-h-[52px] w-full justify-center"
         whileTap={{ scale: 0.97 }}
         transition={spring.water}
       >
         {submitting
           ? "Saving..."
           : editExpense
-            ? "Update Expense"
-            : "Add Expense"}
+            ? "Update expense"
+            : "Add expense"}
       </m.button>
     </form>
   );

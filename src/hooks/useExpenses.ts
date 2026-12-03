@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import Dexie from "dexie";
 import { getActiveWorkspaceId, subscribeAuth } from "@/lib/authClient";
 import { db } from "@/lib/db";
 import {
   makeIdempotencyKey,
   enqueueMutation,
+  prepareMutation,
   trySyncPush,
   generateUUID,
 } from "@/lib/syncEngine";
@@ -51,6 +51,24 @@ export function useExpenses(month: number, year: number) {
     if (!workspace) throw new Error("Sign in before adding an expense.");
 
     const id = generateUUID();
+    // Encrypt before the transaction: awaiting WebCrypto inside it deadlocks (see prepareMutation).
+    const mutation = await prepareMutation({
+      table: "expenses",
+      operation: "upsert",
+      id,
+      data: {
+        category: input.category,
+        amount: input.amount,
+        currency: input.currency || null,
+        day: input.day,
+        month: input.month,
+        year: input.year,
+        remark: input.remark || null,
+        isRecurring: input.isRecurring ?? false,
+        recurringId: input.recurringId || null,
+      },
+      idempotencyKey: makeIdempotencyKey(),
+    });
 
     await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
       await db.expenses.put({
@@ -70,25 +88,7 @@ export function useExpenses(month: number, year: number) {
         deletedAt: null,
       });
 
-      // Enqueue mutation for server sync
-      await Dexie.waitFor(enqueueMutation({
-        table: "expenses",
-        operation: "upsert",
-        id,
-        data: {
-          category: input.category,
-          amount: input.amount,
-          currency: input.currency || null,
-          day: input.day,
-          month: input.month,
-          year: input.year,
-          remark: input.remark || null,
-          isRecurring: input.isRecurring ?? false,
-          recurringId: input.recurringId || null,
-        },
-        idempotencyKey: makeIdempotencyKey(),
-      }, workspace));
-
+      await enqueueMutation(mutation, workspace);
       await invalidateCalcCache(workspace, input.month, input.year);
     });
     trySyncPush(workspace, true);
@@ -97,6 +97,14 @@ export function useExpenses(month: number, year: number) {
   const updateExpense = useCallback(async (id: string, updates: Partial<ExpenseInput>) => {
     const workspace = getActiveWorkspaceId();
     if (!workspace) throw new Error("Sign in before updating an expense.");
+
+    const mutation = await prepareMutation({
+      table: "expenses",
+      operation: "upsert",
+      id,
+      data: { ...updates },
+      idempotencyKey: makeIdempotencyKey(),
+    });
 
     await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
       const existing = await db.expenses.get(id);
@@ -107,13 +115,7 @@ export function useExpenses(month: number, year: number) {
         await invalidateCalcCache(workspace, updates.month ?? existing.month, updates.year ?? existing.year);
       }
 
-      await Dexie.waitFor(enqueueMutation({
-        table: "expenses",
-        operation: "upsert",
-        id,
-        data: { ...updates },
-        idempotencyKey: makeIdempotencyKey(),
-      }, workspace));
+      await enqueueMutation(mutation, workspace);
     });
 
     trySyncPush(workspace, true);
@@ -132,13 +134,13 @@ export function useExpenses(month: number, year: number) {
 
       if (existing) await invalidateCalcCache(workspace, existing.month, existing.year);
 
-      await Dexie.waitFor(enqueueMutation({
+      await enqueueMutation({
         table: "expenses",
         operation: "delete",
         id,
         data: {},
         idempotencyKey: makeIdempotencyKey(),
-      }, workspace));
+      }, workspace);
     });
 
     trySyncPush(workspace, true);
@@ -166,18 +168,19 @@ export function useExpenses(month: number, year: number) {
       await db.expenses.bulkDelete(ids);
 
       for (const id of ids) {
-        await Dexie.waitFor(enqueueMutation({
+        await enqueueMutation({
           table: "expenses",
           operation: "delete",
           id,
           data: {},
           idempotencyKey: makeIdempotencyKey(),
-        }, workspace));
+        }, workspace);
       }
     });
 
     trySyncPush(workspace, true);
   }, []);
+
 
   return {
     expenses,

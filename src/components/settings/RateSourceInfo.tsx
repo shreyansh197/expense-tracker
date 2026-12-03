@@ -45,7 +45,7 @@ export function RateSourceInfo({ baseCurrency }: { baseCurrency: string }) {
   return (
     <div className="rounded-lg p-3 space-y-2" style={{ background: "var(--surface-secondary)" }}>
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>
+        <p className="text-xs font-semibold" style={{ color: "var(--text-tertiary)" }}>
           Exchange Rates
         </p>
         <button

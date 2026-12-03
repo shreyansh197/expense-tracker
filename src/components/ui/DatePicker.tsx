@@ -290,7 +290,7 @@ function CalendarGrid({
               className={cn(
                 "flex h-11 w-full items-center justify-center rounded-lg text-sm font-medium transition-all",
                 day === value
-                  ? "bg-data text-white shadow-sm"
+                  ? "bg-data text-on-accent shadow-sm"
                   : "",
                 day !== value && "hover:opacity-80",
                 isCurrentMonth &&

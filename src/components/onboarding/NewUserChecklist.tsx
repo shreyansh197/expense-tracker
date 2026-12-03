@@ -31,7 +31,7 @@ export function NewUserChecklist({ userName, hasBudget, onAddExpense }: NewUserC
         >
           <ClearingScene className="mx-auto mb-3 w-36 sm:w-44" />
         </m.div>
-        <h2 className="font-display italic text-lg" style={{ color: "var(--text-primary)" }}>
+        <h2 className="font-display font-semibold tracking-tight text-lg" style={{ color: "var(--text-primary)" }}>
           {greeting}
         </h2>
         <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -121,7 +121,7 @@ function ChecklistItem({ done, icon: Icon, label, sublabel, action, highlighted,
         }}
       >
         {done ? (
-          <Check size={12} className="text-white" />
+          <Check size={12} className="text-on-accent" />
         ) : (
           <span style={{ color: "var(--text-muted)" }}>
             <Icon size={10} />
@@ -149,7 +149,7 @@ function ChecklistItem({ done, icon: Icon, label, sublabel, action, highlighted,
         action.href ? (
           <Link
             href={action.href}
-            className="flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+            className="flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-on-accent"
             style={{ background: "var(--accent)" }}
           >
             {action.label}
@@ -157,7 +157,7 @@ function ChecklistItem({ done, icon: Icon, label, sublabel, action, highlighted,
         ) : (
           <button
             onClick={action.onClick}
-            className="flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+            className="flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-on-accent"
             style={{ background: "var(--accent)" }}
           >
             {action.label}

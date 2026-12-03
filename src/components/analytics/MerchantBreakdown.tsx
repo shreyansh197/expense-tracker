@@ -32,7 +32,7 @@ export function MerchantBreakdown({ expenses, formatCurrency }: MerchantBreakdow
   ];
 
   return (
-    <DataTableView title="Top merchants and payees this month" columns={columns} rows={rows} getRowKey={(r) => r.name}>
+    <DataTableView toolbarClassName="-mt-11" title="Top merchants and payees this month" columns={columns} rows={rows} getRowKey={(r) => r.name}>
       <ul className="space-y-2.5">
         {rows.map((row) => (
           <li key={row.name} className="space-y-0.5">

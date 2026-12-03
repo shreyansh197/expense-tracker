@@ -159,7 +159,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
             className="fixed z-[166] rounded-lg px-3 py-2 text-xs font-medium shadow-md pointer-events-none"
             style={{
               right: "calc(1.25rem + 30px)",
-              bottom: `calc(56px + env(safe-area-inset-bottom, 0px) + 14px)`,
+              bottom: `calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 14px)`,
               background: "var(--surface-elevated, var(--surface))",
               border: `1px solid ${dotColor}`,
               color: dotColor,
@@ -180,7 +180,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
         className="fixed z-[165] focus-visible:outline-none"
         style={{
           right: "1.25rem",
-          bottom: `calc(56px + env(safe-area-inset-bottom, 0px) + 16px)`,
+          bottom: `calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 16px)`,
           width: 24,
           height: 20,
           touchAction: "none",
@@ -222,7 +222,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
             className="fixed z-[170] rounded-2xl px-4 py-3 shadow-lg"
             style={{
               right: "1rem",
-              bottom: `calc(56px + env(safe-area-inset-bottom, 0px) + 52px)`,
+              bottom: `calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 52px)`,
               maxWidth: "260px",
               background: "var(--surface-elevated, var(--surface))",
               border: "1px solid var(--border-card)",
@@ -235,7 +235,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
           >
             {/* Insight eyebrow */}
             <p
-              className="mb-1.5 text-xs font-medium uppercase tracking-widest"
+              className="mb-1.5 text-xs font-mediumst"
               style={{ color: dotColor, fontFamily: "var(--font-body)" }}
             >
               Insight
@@ -246,8 +246,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
               className="text-sm leading-relaxed"
               style={{
                 color: "var(--text-primary)",
-                fontFamily: "var(--font-display)",
-                fontStyle: "italic",
+                fontFamily: "var(--font-body)",
                 lineHeight: 1.55,
               }}
             >
@@ -339,7 +338,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
                       }}
                     >
                       <span
-                        className="mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                        className="mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
                         style={{
                           background: "var(--accent-soft)",
                           color: "var(--accent)",
@@ -351,8 +350,7 @@ export function WatcherConstellation({ insight, onDismiss }: WatcherConstellatio
                         className="mt-1 text-sm leading-relaxed"
                         style={{
                           color: "var(--text-secondary)",
-                          fontFamily: "var(--font-display)",
-                          fontStyle: "italic",
+                          fontFamily: "var(--font-body)",
                         }}
                       >
                         {item.text}

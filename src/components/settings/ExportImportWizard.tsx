@@ -233,7 +233,7 @@ export function ExportImportWizard() {
     <div className="space-y-4">
       {/* Export section */}
       <div>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+        <h3 className="mb-2 text-section-title">
           Export ({getMonthName(currentMonth)} {currentYear})
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -273,7 +273,7 @@ export function ExportImportWizard() {
 
       {/* Import section */}
       <div className="pt-4" style={{ borderTop: '1px solid var(--border-subtle)' }}>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+        <h3 className="mb-2 text-section-title">
           Import
         </h3>
         <input
@@ -354,7 +354,7 @@ export function ExportImportWizard() {
                 <button
                   onClick={handleImportConfirm}
                   disabled={importing || preview.filter((r) => !r.error).length === 0}
-                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40 transition-colors"
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-on-accent disabled:opacity-40 transition-colors"
                   style={{ background: 'var(--secondary)' }}
                 >
                   {importing ? "Importing..." : `Import ${preview.filter((r) => !r.error).length} rows`}

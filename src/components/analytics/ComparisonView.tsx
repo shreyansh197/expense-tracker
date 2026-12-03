@@ -65,16 +65,16 @@ export function ComparisonView({ current, previous, categoryLabels, formatCurren
         ].map((col) => (
           <div
             key={col.label}
-            className="rounded-xl p-3"
-            style={{ background: col.muted ? "var(--surface-secondary)" : "color-mix(in srgb, var(--accent) 8%, transparent)" }}
+            className="card-stone p-3.5"
+            style={col.muted ? undefined : { background: "color-mix(in srgb, var(--accent) 10%, var(--surface))" }}
           >
-            <p className="mb-1 text-[0.65rem] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+            <p className="mb-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
               {col.label}
             </p>
-            <p className="text-lg font-bold tabular-nums" style={{ color: col.muted ? "var(--text-secondary)" : "var(--text-primary)" }}>
+            <p className="text-amount-md font-numeric" style={{ color: col.muted ? "var(--text-secondary)" : "var(--text-primary)" }}>
               {formatCurrency(col.total)}
             </p>
-            <p className="text-[0.7rem]" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
               {col.count} expense{col.count !== 1 ? "s" : ""} · avg {formatCurrency(Math.round(col.avg))}
             </p>
           </div>
@@ -108,14 +108,14 @@ export function ComparisonView({ current, previous, categoryLabels, formatCurren
 
       {/* Category comparison bars */}
       {catRows.length > 0 && (
-        <div className="space-y-2.5">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-            By Category
+        <div className="space-y-3">
+          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            By category
           </p>
           {catRows.map((row) => (
             <div key={row.id}>
-              <div className="mb-0.5 flex justify-between">
-                <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <span className="text-[0.8125rem]" style={{ color: "var(--text-primary)" }}>
                   {row.label}
                 </span>
                 <span className="text-xs tabular-nums" style={{ color: "var(--text-muted)" }}>
@@ -125,7 +125,7 @@ export function ComparisonView({ current, previous, categoryLabels, formatCurren
                   </span>
                 </span>
               </div>
-              <div className="relative h-4 rounded-full overflow-hidden" style={{ background: "var(--surface-secondary)" }} aria-hidden="true">
+              <div className="relative h-2 rounded-full overflow-hidden" style={{ background: "var(--surface-secondary)" }} aria-hidden="true">
                 {/* Previous month (muted) */}
                 <div
                   className="absolute left-0 top-0 h-full rounded-full"

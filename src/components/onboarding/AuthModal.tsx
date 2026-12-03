@@ -430,7 +430,7 @@ export function AuthModal({
             </div>
             <button
               onClick={() => { setMode("login"); setForgotSent(false); setError(""); }}
-              className="w-full rounded-2xl py-4 text-base font-semibold text-white transition-all hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2"
+              className="w-full rounded-2xl py-4 text-base font-semibold text-on-accent transition-all hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2"
               style={{
                 background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, var(--accent) 100%)",
                 boxShadow: "0 6px 20px color-mix(in srgb, var(--primary) 35%, transparent)",
@@ -468,7 +468,7 @@ export function AuthModal({
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-2xl py-4 text-base font-semibold text-white transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center gap-2"
+              className="w-full rounded-2xl py-4 text-base font-semibold text-on-accent transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center gap-2"
               style={{
                 background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, var(--accent) 100%)",
                 boxShadow: "0 6px 20px color-mix(in srgb, var(--primary) 35%, transparent)",
@@ -529,7 +529,7 @@ export function AuthModal({
           <button
             onClick={handleVerify2FA}
             disabled={totpCode.length !== 6 || loading}
-            className="w-full rounded-2xl py-3.5 text-base font-semibold text-white hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 transition-all flex items-center justify-center gap-2"
+            className="w-full rounded-2xl py-3.5 text-base font-semibold text-on-accent hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 transition-all flex items-center justify-center gap-2"
             style={{
               background: "linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)",
               boxShadow: "0 4px 14px color-mix(in srgb, var(--primary) 25%, transparent)",
@@ -581,7 +581,7 @@ export function AuthModal({
 
         <button
           onClick={handleSalarySubmit}
-          className="w-full rounded-2xl py-3.5 text-base font-semibold text-white hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2"
+          className="w-full rounded-2xl py-3.5 text-base font-semibold text-on-accent hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2"
           style={{
             background: "linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)",
             boxShadow: "0 4px 14px color-mix(in srgb, var(--primary) 25%, transparent)",
@@ -668,7 +668,7 @@ export function AuthModal({
           {/* OR divider */}
           <div className="relative flex items-center gap-3">
             <div className="flex-1" style={{ borderTop: '1px solid var(--border)' }} />
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>or</span>
+            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>or</span>
             <div className="flex-1" style={{ borderTop: '1px solid var(--border)' }} />
           </div>
 
@@ -790,7 +790,7 @@ export function AuthModal({
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-2xl py-4 text-base font-semibold text-white transition-all hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center gap-2"
+          className="w-full rounded-2xl py-4 text-base font-semibold text-on-accent transition-all hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center gap-2"
           style={{
             background: "linear-gradient(135deg, var(--accent, var(--primary)) 0%, var(--primary) 50%, var(--primary-hover) 100%)",
             boxShadow: "0 6px 20px color-mix(in srgb, var(--primary) 40%, transparent)",

@@ -32,8 +32,8 @@ export function AnalyticsSection({ title, icon: Icon, info, children, className 
       animate="animate"
     >
       <div className="mb-3 flex items-center gap-2">
-        {Icon && <Icon size={16} aria-hidden="true" style={{ color: "var(--accent)" }} />}
-        <h2 id={headingId} className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+        {Icon && <Icon size={16} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--text-tertiary)" }} />}
+        <h2 id={headingId} className="text-section-title">
           {title}
         </h2>
         {info && <InfoTooltip title={title}>{info}</InfoTooltip>}

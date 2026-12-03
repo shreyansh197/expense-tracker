@@ -25,7 +25,7 @@ export default function GlobalError({
 
       <div className="space-y-2">
         <h1
-          className="font-display italic text-2xl"
+          className="font-display font-semibold tracking-tight text-2xl"
           style={{ color: "var(--text-primary)" }}
         >
           Something shifted underfoot.
@@ -41,7 +41,7 @@ export default function GlobalError({
       <div className="flex items-center gap-3">
         <button
           onClick={reset}
-          className="rounded-full px-5 py-2.5 text-sm font-medium text-white transition-all active:scale-95"
+          className="rounded-full px-5 py-2.5 text-sm font-medium text-on-accent transition-all active:scale-95"
           style={{ background: "var(--accent)" }}
         >
           Try again

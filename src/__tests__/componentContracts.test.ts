@@ -36,8 +36,8 @@ describe("BottomSheet component contract", () => {
     expect(src).toMatch(/from\s+["']@\/lib\/motion\/tokens["']/);
   });
 
-  test("uses var(--surface) background token", () => {
-    expect(src).toContain("var(--surface)");
+  test("uses the modal surface token (sheets sit one step above cards)", () => {
+    expect(src).toContain("var(--surface-modal)");
   });
 
   test("uses var(--border) for border token", () => {

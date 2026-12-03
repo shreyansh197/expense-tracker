@@ -167,6 +167,8 @@ export function CategoryChips() {
         {allCategories.map((cat, i) => {
           const isActive =
             activeCategories.length === 0 || activeCategories.includes(cat.id);
+          // "Selected" is an explicit filter; with no filter every chip rests neutral.
+          const isSelected = activeCategories.length > 0 && activeCategories.includes(cat.id);
           const isHolding = holdingId === cat.id;
           return (
             <m.button
@@ -176,28 +178,35 @@ export function CategoryChips() {
               onPointerDown={() => startLongPress(cat.id)}
               onPointerUp={releasePeek}
               onPointerLeave={releasePeek}
-              aria-pressed={activeCategories.length > 0 && activeCategories.includes(cat.id)}
+              aria-pressed={isSelected}
               aria-label={`Filter by ${cat.label}${isActive ? " (active)" : ""} — hold to peek`}
               whileTap={{ scale: scale.tapChip }}
-              animate={isHolding ? { scale: 1.1 } : { scale: 1 }}
+              animate={isHolding ? { scale: 1.04 } : { scale: 1 }}
               transition={{ type: "spring", stiffness: 400, damping: 20 }}
               className={cn(
-                "relative shrink-0 overflow-hidden rounded-ui-full px-3.5 py-2 text-xs font-medium transition-all select-none",
-                isActive ? "text-white" : "",
+                "chip relative overflow-hidden py-2 select-none",
+                !isActive && "opacity-60",
               )}
               style={{
-                ...(isActive
-                  ? { backgroundColor: cat.color }
-                  : { background: "var(--surface-secondary)", color: "var(--text-secondary)" }),
-                ...(isHolding ? { outlineColor: "var(--es-clay)", outline: "2px solid var(--es-clay)", outlineOffset: "1px" } : {}),
+                // Category colour is user data and can be loud: it appears as a dot and,
+                // when selected, a soft tint — never as a solid fill behind the label.
+                ...(isSelected
+                  ? {
+                      background: `color-mix(in srgb, ${cat.color} 16%, var(--surface))`,
+                      borderColor: `color-mix(in srgb, ${cat.color} 60%, transparent)`,
+                      color: "var(--text-primary)",
+                    }
+                  : {}),
+                ...(isHolding ? { outline: "2px solid var(--accent)", outlineOffset: "1px" } : {}),
               }}
             >
-              {cat.label}
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: cat.color }} aria-hidden="true" />
+              <span className="relative z-[1]">{cat.label}</span>
               {/* Long-press fill indicator */}
               {isHolding && (
                 <m.span
                   className="pointer-events-none absolute inset-0 rounded-ui-full"
-                  style={{ background: "var(--es-mist)", originX: 0, scaleX: 0 }}
+                  style={{ background: "color-mix(in srgb, var(--accent) 22%, transparent)", originX: 0, scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: LONG_PRESS_MS / 1000, ease: "linear" }}
                   aria-hidden="true"
@@ -227,7 +236,7 @@ export function CategoryChips() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="text-[10px] pl-1 cursor-pointer"
+            className="cursor-pointer pl-1 text-xs"
             style={{ color: "var(--text-muted)" }}
             onClick={dismissHint}
           >

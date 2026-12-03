@@ -2,41 +2,45 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import {
-  List,
-  Plus,
-} from "lucide-react";
+import { List, Plus, MoreHorizontal } from "lucide-react";
 import { IconDashboard, IconAnalytics, IconSettings, IconBusiness } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/uiStore";
 import { useSettings } from "@/hooks/useSettings";
-import { spring, duration, ease } from "@/lib/motion/tokens";
+import { spring, duration, ease, distance } from "@/lib/motion/tokens";
 import { QuickAddSheet } from "@/components/layout/QuickAddSheet";
-import { useCalculationsContext } from "@/contexts/CalculationsContext";
 
 const springStiff = spring.stiff;
 
-/* ── NAV LINKS (no Add — FAB handles that) ────────────────── */
+/* ── DESTINATIONS (no Add — the docked add button handles that) ──── */
 
-const personalLinks = [
-  { href: "/", icon: IconDashboard, label: "Home" },
-  { href: "/expenses", icon: List, label: "Expenses" },
-  { href: "/analytics", icon: IconAnalytics, label: "Analytics" },
-  { href: "/settings", icon: IconSettings, label: "Settings" },
-];
+const HOME = { href: "/", icon: IconDashboard, label: "Home" };
+const EXPENSES = { href: "/expenses", icon: List, label: "Expenses" };
+const ANALYTICS = { href: "/analytics", icon: IconAnalytics, label: "Analytics" };
+const SETTINGS = { href: "/settings", icon: IconSettings, label: "Settings" };
+const BUSINESS = { href: "/business", icon: IconBusiness, label: "Business" };
 
-const businessLinks = [
-  { href: "/", icon: IconDashboard, label: "Home" },
-  { href: "/business", icon: IconBusiness, label: "Business" },
-  { href: "/expenses", icon: List, label: "Expenses" },
-  { href: "/analytics", icon: IconAnalytics, label: "Analytics" },
-  { href: "/settings", icon: IconSettings, label: "Settings" },
-];
+type NavItem = typeof HOME | typeof EXPENSES | typeof ANALYTICS | typeof SETTINGS | typeof BUSINESS;
 
-/* ── NAV BAR HEIGHT (px) ──────────────────────────────────── */
-const NAV_HEIGHT = 56;
+/**
+ * The bar is always five slots: two destinations, the add button, two more.
+ * Personal mode fills them with its four destinations. Business mode has five
+ * destinations, so Business takes a slot and the two least-visited (Analytics,
+ * Settings) move under More — the add button never leaves the centre and Home
+ * and Expenses never move.
+ */
+const personalLinks: NavItem[] = [HOME, EXPENSES, ANALYTICS, SETTINGS];
+const businessLinks: NavItem[] = [HOME, EXPENSES, BUSINESS];
+const businessOverflow: NavItem[] = [ANALYTICS, SETTINGS];
+
+/* ── NAV BAR HEIGHT (px) — mirrored by --nav-height in globals.css ── */
+const NAV_HEIGHT = 64;
+/** Destinations rendered before the add button. */
+const LEADING_SLOTS = 2;
+
+const TAB_CLASS = "flex min-h-[48px] w-full flex-col items-center justify-center gap-1 rounded-ui-lg transition-colors";
 
 /* ── COMPONENT ────────────────────────────────────────────── */
 
@@ -48,17 +52,28 @@ export function BottomNav() {
   const isBusiness = settings.businessMode;
   const isBusinessRoute = pathname.startsWith("/business");
   const isLedgerDetail = /^\/business\/[^/]+/.test(pathname);
-  const shouldHideFAB = isLedgerDetail || pathname.startsWith("/settings");
+  // The add button is docked in the bar, so it never covers content. It is only
+  // withheld on a ledger detail, where "add" means a payment, not an expense.
+  const shouldHideFAB = isLedgerDetail;
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didLongPress = useRef(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const moreMenuId = useId();
 
   const navLinks = isBusiness ? businessLinks : personalLinks;
-  const gridCols = navLinks.length;
-  const accentColor = isBusiness && isBusinessRoute ? "emerald" : "blue";
-  const { monthlyTotal } = useCalculationsContext();
-  const analyticsNeedsData = monthlyTotal === 0;
+  const overflow = isBusiness ? businessOverflow : [];
+  const isBizAction = isBusiness && isBusinessRoute;
+
+  const isActiveHref = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const overflowActive = overflow.some((item) => isActiveHref(item.href));
+
+  const closeMore = (restoreFocus = false) => {
+    setMoreOpen(false);
+    if (restoreFocus) moreButtonRef.current?.focus();
+  };
 
   const handleFabPointerDown = () => {
     didLongPress.current = false;
@@ -79,137 +94,179 @@ export function BottomNav() {
   const handleFabClick = () => {
     if (didLongPress.current) return; // sheet already opened
     cancelLongPress();
+    setMoreOpen(false);
     if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
-    if (isBusiness && isBusinessRoute) {
+    if (isBizAction) {
       openLedgerForm();
     } else {
       openAddForm();
     }
   };
 
-  const fabConfig = { icon: Plus, key: "plus" };
-  const FabIcon = Plus;
+  /** Icon on its pill + label — shared by destination tabs and the More tab. */
+  const tabFace = (Icon: NavItem["icon"] | typeof MoreHorizontal, label: string, active: boolean, biz: boolean) => (
+    <>
+      <span className="relative flex h-7 w-12 items-center justify-center">
+        {active && (
+          <m.span
+            layoutId="nav-pill"
+            className="absolute inset-0 rounded-ui-full"
+            style={{
+              background: biz
+                ? "var(--biz-accent-soft)"
+                : "color-mix(in srgb, var(--accent) 16%, transparent)",
+            }}
+            transition={springStiff}
+          />
+        )}
+        <Icon size={20} strokeWidth={active ? 2.1 : 1.7} className="relative" aria-hidden="true" />
+      </span>
+      <span className={cn("text-[11px] leading-none", active ? "font-semibold" : "font-medium")}>
+        {label}
+      </span>
+    </>
+  );
+
+  const renderTab = (item: NavItem) => {
+    const active = isActiveHref(item.href);
+    const biz = item.href === "/business";
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        {...(item.label === "Settings" ? { "data-tour": "nav-settings" } : {})}
+        aria-current={active ? "page" : undefined}
+        onClick={() => setMoreOpen(false)}
+        className={TAB_CLASS}
+        style={{ color: active ? (biz ? "var(--biz-accent-text)" : "var(--accent)") : "var(--text-tertiary)" }}
+      >
+        {tabFace(item.icon, item.label, active, biz)}
+      </Link>
+    );
+  };
+
+  const fab = (
+    <div key="add" className="flex items-center justify-center">
+      {!shouldHideFAB && (
+        <m.button
+          data-tour="fab"
+          onClick={handleFabClick}
+          onPointerDown={handleFabPointerDown}
+          onPointerUp={cancelLongPress}
+          onPointerLeave={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+          aria-label={isBizAction ? "Add ledger" : "Add expense"}
+          title={isBizAction ? "Add ledger (Ctrl+N)" : "Add expense (Ctrl+N) · Hold for quick add"}
+          className="flex h-12 w-12 items-center justify-center rounded-ui-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent focus-visible:ring-offset-[var(--surface)]"
+          style={{
+            background: isBizAction ? "var(--biz-accent)" : "var(--accent)",
+            color: "var(--on-accent)",
+            boxShadow: "var(--shadow-sm)",
+          }}
+          initial={false}
+          whileTap={{ scale: 0.94, transition: { duration: duration.instant, ease: ease.press } }}
+          transition={{ duration: duration.normal, ease: ease.settle }}
+        >
+          <Plus size={24} strokeWidth={2.25} aria-hidden="true" />
+        </m.button>
+      )}
+    </div>
+  );
+
+  /** More: a disclosure (button + list of links), not an ARIA menu — Tab moves through it. */
+  const moreTab = overflow.length > 0 && (
+    <button
+      key="more"
+      ref={moreButtonRef}
+      type="button"
+      onClick={() => setMoreOpen((v) => !v)}
+      aria-expanded={moreOpen}
+      aria-controls={moreOpen ? moreMenuId : undefined}
+      className={TAB_CLASS}
+      style={{ color: overflowActive || moreOpen ? "var(--accent)" : "var(--text-tertiary)" }}
+    >
+      {tabFace(MoreHorizontal, "More", overflowActive, false)}
+    </button>
+  );
 
   return (
     <>
-      {/* ─── FAB (own fixed layer, ABOVE nav) ─── */}
-      {!shouldHideFAB && (
-      <m.button
-        data-tour="fab"
-        onClick={handleFabClick}
-        onPointerDown={handleFabPointerDown}
-        onPointerUp={cancelLongPress}
-        onPointerLeave={cancelLongPress}
-        onPointerCancel={cancelLongPress}
-        aria-label={isBusiness && isBusinessRoute ? "Add ledger" : "Add expense"}
-        title={isBusiness && isBusinessRoute ? "Add ledger (Ctrl+N)" : "Add expense (Ctrl+N) · Hold for quick add"}
-        className={cn(
-          "fixed left-1/2 z-[150] flex h-[54px] w-[54px] -translate-x-1/2 items-center justify-center rounded-ui-full text-white transition-colors lg:hidden",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-          accentColor === "emerald"
-            ? "text-white"
-            : "bg-accent hover:bg-cta-hover focus-visible:ring-accent"
-        )}
-        style={{
-          bottom: `calc(${NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px) + 12px)`,
-          background: accentColor === "emerald" ? 'var(--biz-accent)' : 'var(--accent)',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.20), 0 4px 10px -2px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.18)',
-        }}
-        initial={false}
-        whileTap={{ scale: 0.94, transition: { duration: duration.instant, ease: ease.press } }}
-        transition={{ duration: duration.normal, ease: ease.settle }}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          <m.span
-            key={fabConfig.key}
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1, transition: { duration: duration.fast, ease: ease.settle } }}
-            exit={{ scale: 0.8, opacity: 0, transition: { duration: duration.instant, ease: ease.in } }}
-            className="flex items-center justify-center"
-          >
-            <FabIcon size={24} strokeWidth={2.5} />
-          </m.span>
-        </AnimatePresence>
-      </m.button>
-      )}
-
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
 
-      {/* ─── Nav bar (z-30, below FAB) ─── */}
       <nav
         aria-label="Main navigation"
         className="fixed bottom-0 left-0 right-0 z-[100] border-t lg:hidden"
         style={{
           paddingBottom: "env(safe-area-inset-bottom)",
-          background: 'color-mix(in srgb, var(--surface) 97%, transparent)',
-          borderColor: 'var(--border)',
+          background: "var(--surface)",
+          borderColor: "var(--border-subtle)",
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && moreOpen) {
+            e.stopPropagation();
+            closeMore(true);
+          }
         }}
       >
         <div
-          className="mx-auto grid w-full max-w-lg py-2"
-          style={{ gridTemplateColumns: `repeat(${gridCols}, 1fr)` }}
+          className="relative mx-auto grid w-full max-w-lg grid-cols-5 items-stretch px-1"
+          style={{ height: NAV_HEIGHT }}
         >
-          {navLinks.map((item) => {
-            const isActive =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            const isBiz = item.href === "/business";
+          {navLinks.slice(0, LEADING_SLOTS).map(renderTab)}
+          {fab}
+          {navLinks.slice(LEADING_SLOTS).map(renderTab)}
+          {moreTab}
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                {...(item.label === "Settings" ? { "data-tour": "nav-settings" } : {})}
-                aria-current={isActive ? "page" : undefined}
-                title={item.label}
-                className={cn(
-                  "relative flex flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
-                  isActive
-                    ? cn(
-                        isBiz
-                          ? "text-[var(--biz-accent-text)]"
-                          : "text-accent"
-                      )
-                    : ""
-                )}
-                style={!isActive ? { color: 'var(--text-muted)' } : undefined}
-              >
-                {isActive && (
-                  <m.span
-                    layoutId="nav-pill"
-                    className="absolute inset-1 -z-[1] rounded-ui-lg"
-                    style={{
-                      background: isBiz
-                        ? 'var(--biz-accent-soft)'
-                        : 'color-mix(in srgb, var(--accent) 12%, transparent)',
-                    }}
-                    transition={springStiff}
-                  />
-                )}
-                <Icon
-                  size={20}
-                  strokeWidth={isActive ? 2.2 : 1.5}
+          <AnimatePresence>
+            {moreOpen && overflow.length > 0 && (
+              <>
+                {/* Tap-away layer: behind the bar's own controls, above the page */}
+                <div
+                  key="more-scrim"
+                  className="fixed inset-0 -z-[1]"
+                  aria-hidden="true"
+                  onClick={() => closeMore()}
                 />
-                {isActive && (
-                  <span className="text-[10px] font-medium leading-tight">
-                    {item.label}
-                  </span>
-                )}
-                {isBiz && !isActive && isBusiness && (
-                  <span className="absolute top-1 right-1/4 h-1.5 w-1.5 rounded-full bg-biz" />
-                )}
-                {item.href === "/analytics" && !isActive && analyticsNeedsData && (
-                  <span
-                    className="absolute -top-0.5 -right-0.5 text-[8px] font-bold rounded-full px-1 py-px leading-none"
-                    style={{ background: "var(--surface-secondary)", color: "var(--text-muted)" }}
-                    aria-label="Needs expense data"
-                  >
-                    ?
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+                <m.ul
+                  key="more-list"
+                  id={moreMenuId}
+                  aria-label="More destinations"
+                  className="absolute bottom-full right-2 mb-2 w-56 rounded-2xl border p-1.5"
+                  style={{
+                    background: "var(--surface-popover)",
+                    borderColor: "var(--border)",
+                    boxShadow: "var(--shadow-lg)",
+                  }}
+                  initial={{ opacity: 0, y: distance.sm }}
+                  animate={{ opacity: 1, y: 0, transition: { duration: duration.fast, ease: ease.out } }}
+                  exit={{ opacity: 0, transition: { duration: duration.exit, ease: ease.in } }}
+                >
+                  {overflow.map((item) => {
+                    const active = isActiveHref(item.href);
+                    const Icon = item.icon;
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          {...(item.label === "Settings" ? { "data-tour": "nav-settings" } : {})}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => closeMore()}
+                          className="flex min-h-12 items-center gap-3 rounded-ui-lg px-3 text-[0.9375rem] font-medium transition-colors hover:bg-[var(--surface-secondary)]"
+                          style={{
+                            color: active ? "var(--accent)" : "var(--text-primary)",
+                            background: active ? "color-mix(in srgb, var(--accent) 12%, transparent)" : undefined,
+                          }}
+                        >
+                          <Icon size={20} strokeWidth={active ? 2.1 : 1.7} aria-hidden="true" />
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </m.ul>
+              </>
+            )}
+          </AnimatePresence>
         </div>
       </nav>
     </>

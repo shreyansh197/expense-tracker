@@ -12,8 +12,9 @@ export function TagBreakdown({ data }: TagBreakdownProps) {
   const { formatCurrency } = useCurrency();
   if (data.length === 0) return (
     <div className="card p-5">
-      <h3 className="text-card-title mb-3">By Tag</h3>
+      <h3 className="text-section-title">By tag</h3>
       <EmptyState
+        compact
         icon={Tag}
         title="No tags yet"
         description="Tag your business ledgers to see breakdowns here."
@@ -23,28 +24,29 @@ export function TagBreakdown({ data }: TagBreakdownProps) {
 
   return (
     <div className="card p-5">
-      <h3 className="text-card-title mb-3">
-        By Tag
+      <h3 className="text-section-title mb-4">
+        By tag
       </h3>
-      <div className="space-y-2">
+      <div className="space-y-4">
         {data.map((item) => {
           const percent = item.expected > 0 ? (item.received / item.expected) * 100 : 0;
           return (
-            <div key={item.tag} className="space-y-1">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full px-2 py-0.5 text-caption font-medium" style={{ background: 'var(--biz-accent-soft)', color: 'var(--biz-accent-text)' }}>
+            <div key={item.tag}>
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate text-sm" style={{ color: "var(--text-primary)" }}>
                     {item.tag}
                   </span>
-                  <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{item.count} ledger{item.count !== 1 ? "s" : ""}</span>
+                  <span className="shrink-0 text-xs" style={{ color: "var(--text-muted)" }}>{item.count} ledger{item.count !== 1 ? "s" : ""}</span>
                 </div>
-                <span className="text-xs font-medium text-amount" style={{ color: 'var(--text-secondary)' }}>
+                <span className="shrink-0 text-xs text-amount font-numeric" style={{ color: "var(--text-secondary)" }}>
                   {formatCurrency(item.received)} / {formatCurrency(item.expected)}
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full" style={{ background: 'var(--surface-secondary)' }}>
+              <div className="meter-track mt-2 h-1.5 w-full" style={{ background: "var(--surface-secondary)" }}>
                 <div
-                  className="h-2 rounded-full transition-all duration-500" style={{ background: 'var(--biz-accent)', width: `${Math.min(percent, 100)}%` }}
+                  className="meter-fill rounded-full"
+                  style={{ "--fill": Math.min(percent, 100) / 100, background: "var(--biz-accent)" } as React.CSSProperties}
                 />
               </div>
             </div>

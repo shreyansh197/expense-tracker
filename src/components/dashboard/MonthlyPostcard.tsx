@@ -307,18 +307,17 @@ export function MonthlyPostcard() {
     <>
       <button
         onClick={handleOpen}
-        className="flex items-center justify-center rounded-xl h-9 w-9 sm:w-auto sm:px-3 sm:gap-2 text-xs font-semibold transition-colors"
-        style={{ background: "var(--surface-secondary)", color: "var(--text-secondary)" }}
+        className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)] active:bg-[var(--surface-hover)]"
+        style={{ color: "var(--text-secondary)" }}
         aria-label="Share month summary"
       >
-        <Share2 size={14} className="shrink-0" />
-        <span className="hidden sm:inline">Share</span>
+        <Share2 size={19} strokeWidth={1.7} className="shrink-0" aria-hidden="true" />
       </button>
 
       <AnimatePresence>
         {open && (
           <m.div
-            className="fixed inset-0 z-[300] flex items-center justify-center backdrop-blur-sm"
+            className="fixed inset-0 z-[300] flex items-center justify-center"
             initial={{ backgroundColor: "rgba(0,0,0,0)" }}
             animate={{ backgroundColor: "rgba(0,0,0,0.5)" }}
             exit={{ backgroundColor: "rgba(0,0,0,0)" }}

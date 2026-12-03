@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useCallback } from "react";
-import { Plus, X, TrendingUp } from "lucide-react";
+import { Plus, X, Repeat } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSettings } from "@/hooks/useSettings";
 import { useExpenses } from "@/hooks/useExpenses";
@@ -94,47 +94,44 @@ export function RecurringSuggestions() {
   if (suggestions.length === 0) {
     return (
       <div className="card p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <TrendingUp size={14} className="text-data-text" />
-          <h3 className="text-section-title">Recurring Patterns</h3>
+        <div className="mb-2 flex items-center gap-2">
+          <Repeat size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+          <h3 className="text-section-title">Recurring patterns</h3>
         </div>
-        <div className="flex items-center gap-3">
-          {/* Decorative wave arc */}
-          <svg width="40" height="32" viewBox="0 0 40 32" fill="none" aria-hidden="true" className="shrink-0">
-            <path d="M4 24 Q 12 8, 20 16 Q 28 24, 36 8" stroke="var(--secondary)" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.15" />
-            <circle cx="36" cy="8" r="3" fill="var(--secondary)" opacity="0.12" />
-          </svg>
-          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            We&apos;ll spot your recurring expenses over time — keep logging to unlock insights.
-          </p>
-        </div>
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          We&apos;ll spot your recurring expenses over time — keep logging to unlock insights.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="card p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <TrendingUp size={14} className="text-data-text" />
-        <h3 className="text-section-title">Recurring Patterns Detected</h3>
+      <div className="mb-1 flex items-center gap-2">
+        <Repeat size={16} strokeWidth={1.8} style={{ color: "var(--text-tertiary)" }} aria-hidden="true" />
+        <h3 className="text-section-title">Looks recurring</h3>
       </div>
+      <p className="mb-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        Add these so they log themselves each month.
+      </p>
 
-      <div className="space-y-2">
+      <ul className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
         {suggestions.slice(0, 3).map((s) => {
           const meta = catMap[s.category];
           const label = s.remark || meta?.label || s.category;
           const pct = Math.round(s.confidence * 100);
 
           return (
-            <div
+            <li
               key={s.key}
-              className="flex items-center gap-3 rounded-xl border px-3 py-2.5"
-              style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+              className="flex items-center gap-3 py-2.5"
+              style={{ borderColor: "var(--border-subtle)" }}
             >
               {/* Category dot */}
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                className="h-2 w-2 shrink-0 rounded-full"
                 style={{ background: meta?.color || "var(--category-fallback)" }}
+                aria-hidden="true"
               />
 
               {/* Info */}
@@ -142,47 +139,43 @@ export function RecurringSuggestions() {
                 <p className="truncate text-sm font-medium" style={{ color: "var(--text-primary)" }}>
                   {label}
                 </p>
-                <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                  ~{formatCurrency(s.averageAmount)} · Day {s.averageDay} · {s.matchCount} months · {pct}% confident
+                <p className="mt-0.5 truncate text-xs" style={{ color: "var(--text-muted)" }}>
+                  <span className="font-numeric">~{formatCurrency(s.averageAmount)}</span> · around day {s.averageDay} · {s.matchCount} months
                 </p>
               </div>
 
               {/* Actions */}
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => handleAccept(s)}
-                  className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors"
-                  style={{ color: "var(--text-muted)" }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'var(--success-soft)'; e.currentTarget.style.color = 'var(--success-text)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--text-muted)'; }}
-                  onFocus={e => { e.currentTarget.style.background = 'var(--success-soft)'; e.currentTarget.style.color = 'var(--success-text)'; }}
-                  onBlur={e => { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--text-muted)'; }}
-                  aria-label={`Add ${label} as recurring`}
-                  title="Add as recurring"
-                >
-                  <Plus size={16} />
-                </button>
+              <div className="-mr-2 flex items-center">
                 <button
                   onClick={() => handleDismiss(s.key)}
-                  className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors"
-                  style={{ color: "var(--text-muted)" }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'var(--danger-soft)'; e.currentTarget.style.color = 'var(--danger-text)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--text-muted)'; }}
-                  onFocus={e => { e.currentTarget.style.background = 'var(--danger-soft)'; e.currentTarget.style.color = 'var(--danger-text)'; }}
-                  onBlur={e => { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--text-muted)'; }}
+                  className="flex h-11 w-11 items-center justify-center rounded-ui-full transition-colors hover:bg-[var(--surface-secondary)]"
+                  style={{ color: "var(--text-tertiary)" }}
                   aria-label={`Dismiss ${label} suggestion`}
                   title="Dismiss"
                 >
-                  <X size={16} />
+                  <X size={18} aria-hidden="true" />
+                </button>
+                <button
+                  onClick={() => handleAccept(s)}
+                  className="flex h-11 w-11 items-center justify-center rounded-ui-full"
+                  aria-label={`Add ${label} as recurring`}
+                  title={`Add as recurring · ${pct}% match`}
+                >
+                  <span
+                    className="flex h-8 w-8 items-center justify-center rounded-ui-full"
+                    style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                  </span>
                 </button>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {suggestions.length > 3 && (
-        <p className="mt-2 text-center text-xs" style={{ color: "var(--text-tertiary)" }}>
+        <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
           +{suggestions.length - 3} more pattern{suggestions.length - 3 !== 1 ? "s" : ""} detected
         </p>
       )}

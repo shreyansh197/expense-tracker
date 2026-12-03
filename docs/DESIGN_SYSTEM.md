@@ -11,7 +11,9 @@
 
 # ExpenStream — Design System 2026
 
-**Codename:** _Living Terrain_ · **Status:** Living document · **Version:** 2026.1 · **Last reviewed:** 2026-07-21
+**Codename:** _Living Terrain_ · **Status:** Living document · **Version:** 2026.2 · **Last reviewed:** 2026-12-02
+
+> **2026.2 is a major revision.** Surfaces, type, and navigation chrome were re-tuned: cards sit one step _above_ the page in both themes, money is set in the body family with tabular figures, labels are sentence case, the add button is docked in the tab bar, and a category colour is never a fill. Rationale, alternatives, and trade-offs are in [ADR-0002](adr/0002-design-system-2026-2-surface-and-type-retune.md). Sections changed: §1, §3.3, §4, §5, §6, §7, §9, §10.5, §11, §12, §14, §15, §18, §19, §20.
 
 ---
 
@@ -42,13 +44,15 @@ Type is the primary hierarchy device. Color and weight are secondary.
 
 ### 1.1 Font families
 
-| Role        | Family            | CSS variable     | Notes                              |
-| ----------- | ----------------- | ---------------- | ---------------------------------- |
-| **Display** | Sora              | `--font-display` | Editorial headings, hero amounts.  |
-| **Body**    | Plus Jakarta Sans | `--font-body`    | UI, paragraphs, controls.          |
-| **Numeric** | DM Mono           | `--font-numeric` | Money, tabular figures, code, IDs. |
+| Role        | Family            | CSS variable     | Notes                                                        |
+| ----------- | ----------------- | ---------------- | ------------------------------------------------------------ |
+| **Display** | Sora              | `--font-display` | Page titles and the single hero amount on a screen.          |
+| **Body**    | Plus Jakarta Sans | `--font-body`    | UI, paragraphs, controls, section titles.                    |
+| **Numeric** | Plus Jakarta Sans | `--font-numeric` | Alias of `--font-body`. Money and counts, with tabular figures. |
 
-All three ship via `next/font` with `display: swap` — no FOIT, no CLS from font loading.
+Both families ship via `next/font` with `display: swap` — no FOIT, no CLS from font loading.
+
+**Historical (removed in 2026.2):** DM Mono was the numeric family in 2026.1. A monospace next to two sans families made every amount look like code and gave the product three voices. `--font-numeric` is kept as a token so existing consumers keep working; it now resolves to the body family, and column alignment comes from `font-variant-numeric: tabular-nums` (both families support `tnum`).
 
 ### 1.2 Fluid type scale
 
@@ -66,8 +70,8 @@ Sizes use `clamp()` and scale between the 320 px and 1440 px viewport. Never ove
 | `--text-body`         | 0.88 → 0.94 | Default paragraph, form control.     |
 | `--text-body-sm`      | 0.81 → 0.88 | Dense lists, secondary text.         |
 | `--text-caption-size` | 0.75 → 0.81 | Metadata, timestamps.                |
-| `--text-label`        | 0.75 → 0.81 | Form labels, uppercase micro-titles. |
-| `--text-overline`     | 0.75 → 0.81 | Section eyebrows, tracked uppercase. |
+| `--text-label`        | 0.75 → 0.81 | Form labels.                         |
+| `--text-overline`     | 0.75 → 0.81 | Section eyebrows, sentence case.     |
 
 **Amount-specific:**
 
@@ -79,11 +83,14 @@ Sizes use `clamp()` and scale between the 320 px and 1440 px viewport. Never ove
 
 ### 1.3 Weight, tracking, and case
 
-- **Display headings** (Sora): weight **600**, tracking **-0.02em**.
-- **Body** (Jakarta): weight **400**, tracking **0**.
-- **Emphasised body**: weight **500**, never **700** — bold is reserved for numerics.
-- **Numeric hero / KPI** (DM Mono): weight **500**, tabular figures (`font-feature-settings: "tnum"`).
-- **Overline / label**: weight **500**, tracking **+0.06em**, `text-transform: uppercase`.
+- **Display headings** (Sora, `.text-page-title`): weight **600**, tracking **-0.03em**.
+- **Hero amount** (Sora, `.text-hero-amount`): weight **600**, tracking **-0.045em**, tabular figures. One per screen.
+- **Section and card titles** (Jakarta, `.text-section-title`): `--text-h4`, weight **600**, tracking **-0.01em**.
+- **Body** (Jakarta): weight **400**, tracking **0**. Emphasised body is **500**.
+- **Money and counts** (Jakarta, `.text-amount`, `.text-amount-lg`, `.text-amount-md`, `.font-numeric`): weight **600**, tabular figures (`font-variant-numeric: tabular-nums`).
+- **Labels and overlines**: weight **500**, tracking **+0.01em**.
+- **Sentence case everywhere.** `text-transform: uppercase` and wide tracking are not used in product UI. Hierarchy comes from size, weight, and colour.
+- **No italics.** Sora ships no italic, so `italic` on a display heading produces a browser-synthesised slant.
 - **Never use** `font-weight: 700` or above except for hero amounts.
 
 ### 1.4 Line height
@@ -102,9 +109,8 @@ Sizes use `clamp()` and scale between the 320 px and 1440 px viewport. Never ove
 <h1 className="font-display text-[length:var(--text-h1)] tracking-tight text-[color:var(--text-primary)]">
   July at a glance
 </h1>
-<p className="font-mono text-[length:var(--text-amount-hero)] tabular-nums">
-  ₹48,210
-</p>
+<p className="text-hero-amount">₹48,210</p>
+<h2 className="text-section-title">Where it went</h2>
 ```
 
 **Bad**
@@ -117,6 +123,8 @@ Sizes use `clamp()` and scale between the 320 px and 1440 px viewport. Never ove
 ```
 
 Why bad: hard-coded pixels, hard-coded color, wrong family, wrong weight, wrong locale formatting, non-tabular figures.
+
+Also bad: `<h3 className="text-xs uppercase tracking-widest">WHERE IT WENT</h3>` (shouting micro-label) and `font-display italic` (synthesised slant).
 
 ---
 
@@ -184,10 +192,14 @@ Dashboard and settings never exceed **1200 px**. Analytics may go **1360 px** fo
 
 ### 3.3 Bottom safe area
 
-Every scrollable page reserves **`88px + env(safe-area-inset-bottom)`** of bottom padding on mobile — enough for the FAB and iOS home indicator.
+Below `lg` the tab bar is fixed to the bottom edge: **`--nav-height` (64 px)** tall plus `env(safe-area-inset-bottom)`. The scroll container (`AppShell`'s `<main>`) reserves **`--nav-height` + safe area + 24 px** so the last row clears the bar with room to breathe. At `lg+` the side nav takes over and the reservation is dropped.
 
-**Good:** `pb-[calc(88px+env(safe-area-inset-bottom))]` on the scroll container.
-**Bad:** letting the FAB overlap the last row of content or hard-coding `pb-24`.
+Nothing floats over content: the add button is docked inside the bar (§14).
+
+**Good:** `pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-0` on the scroll container.
+**Bad:** hard-coding `pb-24` (ignores the home indicator), or positioning a control above the bar where it covers the last row.
+
+Sticky bars inside a page (month switcher, compact summary) use `var(--page-bg)`, not `--background`, because budget health can shift `--page-bg`.
 
 The mobile app shell and browser theme color follow `--page-bg`, including
 light/dark mode and budget-health changes. Keep the viewport's default safe-area
@@ -240,11 +252,27 @@ Feature code must consume these — never `--es-*` directly.
 | Brand          | `--primary`, `--primary-soft`, `--primary-hover`, `--primary-border`, `--primary-text`, `--primary-gradient`                                                                 |
 | Secondary      | `--secondary`, `--secondary-soft`, `--secondary-hover`, `--secondary-border`, `--secondary-text`                                                                             |
 | Accent (CTA)   | `--accent`, `--accent-soft`, `--accent-hover`, `--accent-deep`, `--accent-border`, `--accent-gradient`                                                                       |
+| On accent      | `--on-accent` — text and icons on an `--accent`, `--biz-accent`, or `--danger` fill. White in light, ink (`#0C0D10`) in dark. Tailwind: `text-on-accent`.                    |
 | Status         | `--success*`, `--warning*`, `--danger*`, `--info*`, plus `--status-{ok,warn,err}-{bg,border,text}`                                                                           |
 | Business       | `--biz-accent*`, `--biz-pending-*`, `--biz-{upi,cash,cheque,other}-{bg,text}`                                                                                                |
 | Interaction    | `--focus-ring`, `--focus-ring-biz`, `--disabled-opacity`                                                                                                                     |
 | Goals          | `--goal-{achieved,warning,exceeded}-{bg,text,border}`                                                                                                                        |
 | Section washes | `--section-{moss,sage,clay,emerald,mint}`                                                                                                                                    |
+| Layout         | `--nav-height` (4rem) — tab bar height, mirrored by `NAV_HEIGHT` in `BottomNav.tsx`.                                                                                         |
+
+**Legacy aliases (added in 2026.2, do not use in new code):** `--border-default` and `--border-color` resolve to `--border`; `--brand` resolves to `--primary`. They exist because older components referenced names that were never defined, which rendered as no border at all.
+
+**Why `--on-accent` exists.** Dark-theme accents are pastels (amber `#F59E0B`, canopy `#6EB88A`). White text on them fails contrast; ink passes. Never write `text-white` or `"#fff"` on a token fill.
+
+### 4.2a Category colour is user data
+
+A category's colour is chosen by the user, so its contrast against text cannot be guaranteed. It may appear as:
+
+- a **dot** (8 px) beside the label,
+- a **tint** at 16–18 % behind an icon ([`CategoryIcon`](../src/components/ui/CategoryIcon.tsx)), or
+- a **chart mark** (bar, segment, legend swatch).
+
+It is **never a solid fill behind text** — no saturated category pills, no white-on-colour chips. The selected state of a category chip uses the accent tint and border from `.chip`, with the category shown as a dot. Enforced by `categoryIcon.contract.test.ts`.
 
 ### 4.3 Contrast contract
 
@@ -277,76 +305,94 @@ Why bad: hard-coded hexes will drift from tokens, will not adapt to dark / sunse
 
 ## 5. Dark Theme
 
-Dark is **obsidian, not black**. Neutral values are cool, tinted slightly indigo.
+Dark is **near-black neutral, not navy and not pure black**. Each layer closer to the user is **lighter** than the one beneath it. Depth is read from surface steps and hairlines; shadows are kept for overlays.
 
 ### 5.1 Surface stack
 
-| Layer             | Token                 | Hex       |
-| ----------------- | --------------------- | --------- |
-| Page background   | `--background`        | `#0A0A0F` |
-| Base surface      | `--surface`           | `#111118` |
-| Card              | `--surface-secondary` | `#1C1C27` |
-| Hover             | `--surface-hover`     | `#252532` |
-| Elevated / modal  | `--surface-elevated`  | `#1C1C27` |
-| Highest (popover) | `--surface-tertiary`  | `#2E2E3C` |
+| Layer                          | Token                                    | Hex       |
+| ------------------------------ | ---------------------------------------- | --------- |
+| Page background                | `--background`, `--page-bg`              | `#0C0D10` |
+| Card, list group, tab bar      | `--surface`                              | `#15161B` |
+| Sheet, dialog                  | `--surface-modal`, `--surface-elevated`  | `#181A20` |
+| Popover, menu                  | `--surface-popover`                      | `#1C1E25` |
+| Well inside a card, input rest | `--surface-secondary`                    | `#20232B` |
+| Hover / pressed                | `--surface-hover`                        | `#292C36` |
+| Strongest neutral (handles)    | `--surface-tertiary`                     | `#333744` |
+
+Borders: `--border-subtle` `#1F2128` (row dividers) · `--border-card` `#24262E` (card edge) · `--border` `#2A2D36` (controls) · `--border-strong` `#3B3F4C` (hover, emphasis).
+
+> **Changed in 2026.2.** In 2026.1 the card token was `--surface-secondary` on a blue-black page (`#0A0A0F`), and the budget-health tint could leave the page reading lighter than the cards on it. The card is now `--surface`; `--surface-secondary` means "a well _inside_ a card". See ADR-0002.
 
 ### 5.2 Text stack
 
-| Role      | Token              | Hex       |
-| --------- | ------------------ | --------- |
-| Primary   | `--text-primary`   | `#E8E8F0` |
-| Secondary | `--text-secondary` | `#9E9EB8` |
-| Tertiary  | `--text-tertiary`  | `#7A7A90` |
-| Muted     | `--text-muted`     | `#AAAABF` |
-| Inverse   | `--text-inverse`   | `#0A0A0F` |
+| Role      | Token              | Hex       | Contrast on card `#15161B` | On well `#20232B` |
+| --------- | ------------------ | --------- | -------------------------- | ----------------- |
+| Primary   | `--text-primary`   | `#EDEEF2` | 15.6 : 1                   | 13.6 : 1          |
+| Secondary | `--text-secondary` | `#A6A9B6` | 7.7 : 1                    | 6.7 : 1           |
+| Tertiary  | `--text-tertiary`  | `#888B99` | 5.3 : 1                    | 4.6 : 1           |
+| Muted     | `--text-muted`     | `#9093A1` | 5.9 : 1                    | 5.1 : 1           |
+| Inverse   | `--text-inverse`   | `#0C0D10` | —                          | —                 |
+| On accent | `--on-accent`      | `#0C0D10` | 9.1 : 1 on `--accent`, 8.2 : 1 on `--biz-accent` (white would be 2.2 and 2.4) | — |
 
 ### 5.3 Accents in dark
 
-- **Primary** shifts from Moss → **Sage** `#7BAF9E` (readable on obsidian).
-- **Accent** shifts from Clay → **Amber** `#F59E0B` — the signature dark-mode CTA glow.
+- **Primary** shifts from Moss → **Sage** `#7BAF9E` (readable on the dark surfaces).
+- **Accent** shifts from Clay → **Amber** `#F59E0B`.
 - **Business** accent shifts to soft Canopy `#6EB88A`.
+- Text and icons **on** any of these fills use `--on-accent` (ink), never white.
 
 ### 5.4 Dark elevation
 
-Dark mode uses **darker shadows** _and_ subtle glows for the accent.
+In dark, a resting card casts **no shadow** (`--elevation-1: none`). It is separated from the page by being lighter than it and by a `--border-card` hairline. Shadows are reserved for things that float.
 
-- `--shadow-sm`: `0 1px 4px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.2)`
-- `--shadow-md`: `0 4px 18px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.3)`
-- `--shadow-lg`: `0 8px 36px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35)`
-- `--shadow-glow`: `0 0 24px rgba(245,158,11,0.18), 0 0 60px rgba(245,158,11,0.08)` — reserved for FAB and hero CTA.
+- `--elevation-1`: `none`
+- `--elevation-2`: `0 8px 20px -6px rgba(0,0,0,0.5)` — hover, popover.
+- `--elevation-3`: `0 20px 48px -12px rgba(0,0,0,0.65)` — sheet, dialog.
+- `--shadow-sm`: `0 1px 2px rgba(0,0,0,0.3)` · `--shadow-md`: `0 8px 20px -6px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.3)` · `--shadow-lg`: `0 20px 48px -12px rgba(0,0,0,0.65), 0 4px 12px rgba(0,0,0,0.35)`
+
+**Deprecated in 2026.2:** `--shadow-glow`. The token is still defined, but no component uses it and none should start. Accent glows read as decoration; the add button now sits in the bar with `--shadow-sm`. Scheduled for removal in the next major revision.
 
 ### 5.5 Rules
 
-- Never use pure `#000` for a background — use `--background` (`#0A0A0F`).
+- Never use pure `#000` for a background — use `--background` (`#0C0D10`).
 - Never invert brand hex manually — the token switch handles it.
-- Divider borders in dark are `--border` `#2A2A38` — do not use `rgba(255,255,255,0.1)`.
+- Divider borders in dark are `--border-subtle` / `--border` — do not use `rgba(255,255,255,0.1)`.
+- A surface closer to the user is never darker than the one behind it.
+- No `backdrop-filter` blur on app chrome. Sticky bars and the tab bar are opaque. (The PIN lock and auth modal keep theirs.)
 
 ---
 
 ## 6. Light Theme
 
-Light is **chalk & parchment**, not white. Neutrals are warm, editorial, and slightly cream.
+Light is **warm paper with white cards**. The page is a warm off-white; cards are a near-white one step above it, so the same "closer is lighter" rule holds in both themes.
 
 ### 6.1 Surface stack
 
-| Layer             | Token                 | Hex       |
-| ----------------- | --------------------- | --------- |
-| Page background   | `--background`        | `#FAF7F2` |
-| Base surface      | `--surface`           | `#FAF7F2` |
-| Card              | `--surface-secondary` | `#F0EBE0` |
-| Hover             | `--surface-hover`     | `#E8E0D0` |
-| Elevated / modal  | `--surface-elevated`  | `#FAF7F2` |
-| Highest (popover) | `--surface-tertiary`  | `#D8CFC0` |
+| Layer                          | Token                                                       | Hex       |
+| ------------------------------ | ----------------------------------------------------------- | --------- |
+| Page background                | `--background`, `--page-bg`                                 | `#F6F3EE` |
+| Card, list group, tab bar      | `--surface`                                                 | `#FFFEFC` |
+| Sheet, dialog, popover         | `--surface-modal`, `--surface-popover`, `--surface-elevated` | `#FFFEFC` |
+| Well inside a card, input rest | `--surface-secondary`                                       | `#F2EEE7` |
+| Hover / pressed                | `--surface-hover`                                           | `#EAE4DA` |
+| Strongest neutral (handles)    | `--surface-tertiary`                                        | `#DDD5C8` |
+
+Borders: `--border-subtle` `#EDE8DF` · `--border-card` `#E8E2D7` · `--border` `#E3DCD0` · `--border-strong` `#CFC6B7`.
+
+The browser `themeColor` for light is `#F6F3EE` (`src/app/layout.tsx`).
 
 ### 6.2 Text stack
 
-| Role      | Token              | Hex       |
-| --------- | ------------------ | --------- |
-| Primary   | `--text-primary`   | `#1A1B2E` |
-| Secondary | `--text-secondary` | `#4A4E6B` |
-| Tertiary  | `--text-tertiary`  | `#545870` |
-| Muted     | `--text-muted`     | `#595D73` |
-| Inverse   | `--text-inverse`   | `#FFFFFF` |
+| Role      | Token              | Hex       | Contrast on card `#FFFEFC` | On page `#F6F3EE` |
+| --------- | ------------------ | --------- | -------------------------- | ----------------- |
+| Primary   | `--text-primary`   | `#17181F` | 17.6 : 1                   | 16.0 : 1          |
+| Secondary | `--text-secondary` | `#4A4D5B` | 8.3 : 1                    | 7.6 : 1           |
+| Tertiary  | `--text-tertiary`  | `#5F6272` | 6.0 : 1                    | 5.5 : 1           |
+| Muted     | `--text-muted`     | `#676A7A` | 5.3 : 1                    | 4.8 : 1           |
+| Inverse   | `--text-inverse`   | `#FFFFFF` | —                          | —                 |
+| On accent | `--on-accent`      | `#FFFFFF` | 8.0 : 1 on `--biz-accent`, 6.3 : 1 on `--primary`, **4.3 : 1 on `--accent`** | — |
+
+**Known gap.** White on Clay (`--accent` `#B5654A`) is 4.3 : 1, and Clay as text on a card is 4.2 : 1 — both just under the 4.5 : 1 body-text target (they pass the 3 : 1 large-text and UI-component thresholds). This predates 2026.2 and was left alone because the accent is a brand and user-selectable colour; closing it means darkening Clay, which is a brand decision. Until then, avoid introducing new small Clay-coloured text on light surfaces.
 
 ### 6.3 Accents in light
 
@@ -356,11 +402,11 @@ Light is **chalk & parchment**, not white. Neutrals are warm, editorial, and sli
 
 ### 6.4 Light elevation
 
-Softer, warmer, quieter shadows:
+One whisper of shadow under a resting card; real shadow only for things that float. Shadows are tinted with the ink colour, not pure black.
 
-- `--shadow-sm`: `0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04)`
-- `--shadow-md`: `0 4px 12px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.04)`
-- `--shadow-lg`: `0 8px 24px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.04)`
+- `--elevation-1` / `--shadow-sm`: `0 1px 2px rgba(23,24,31,0.04), 0 1px 1px rgba(23,24,31,0.03)`
+- `--elevation-2` / `--shadow-md`: `0 6px 16px -4px rgba(23,24,31,0.08), 0 2px 4px rgba(23,24,31,0.04)`
+- `--elevation-3` / `--shadow-lg`: `0 16px 40px -8px rgba(23,24,31,0.14), 0 4px 10px rgba(23,24,31,0.05)`
 
 ### 6.5 Sunset theme (adaptive)
 
@@ -370,32 +416,35 @@ An opt-in third theme that warms surfaces further and shifts primary toward Harv
 
 ## 7. Elevation
 
-A **three-tier depth system**. Elevation is created with shadow _and_ a one-step surface color change — never with borders alone.
+A **three-tier depth system**. Depth is a **one-step surface change plus a hairline**; shadow is added only where something actually floats. Closer to the user is always lighter.
 
-| Level             | Token           | Use                                                  |
-| ----------------- | --------------- | ---------------------------------------------------- |
-| 0 — flat          | `--elevation-0` | Page background, inline rows.                        |
-| 1 — resting card  | `--elevation-1` | Default cards, KPI tiles, list groups.               |
-| 2 — hover / focus | `--elevation-2` | Hovered card, focused control, dropdown menu.        |
-| 3 — overlay       | `--elevation-3` | Modals, dialogs, bottom sheets, popovers, FAB press. |
+| Level             | Token           | Use                                                  | Light                 | Dark              |
+| ----------------- | --------------- | ---------------------------------------------------- | --------------------- | ----------------- |
+| 0 — flat          | `--elevation-0` | Page background, inline rows, wells inside a card.   | none                  | none              |
+| 1 — resting card  | `--elevation-1` | Cards, list groups, tab bar.                         | whisper (1–2 px)      | **none**          |
+| 2 — hover / float | `--elevation-2` | Hovered interactive card, popover.                   | soft 16 px            | 20 px, 50 % black |
+| 3 — overlay       | `--elevation-3` | Dialogs, bottom sheets, the tab bar's More menu.     | 40 px                 | 48 px, 65 % black |
 
 Legacy aliases (still supported): `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--card-shadow`, `--card-shadow-hover`.
 
 ### 7.1 Rules
 
 - **Never** stack more than two elevation levels visible at once (Level-3 overlay + Level-1 page).
-- Elevation on top of elevation dilutes hierarchy — nested cards should be Level-0 with a border.
-- Dark mode elevation uses **stronger shadows + optional glow**; light mode uses **soft warm shadows**.
-- Skeuomorphic inner shadows are banned.
+- **No card inside a card.** A sub-group inside a card is a _well_: `--surface-secondary`, no border, no shadow (`.card-stone`). Rows inside a card are separated by `--border-subtle` hairlines (`.list-group`).
+- A card has **one** edge: a 1 px `--border-card`. No double borders, no inset highlights, no gradient rims.
+- No grain or noise textures, no radial page gradients, no glow. (`--grain-opacity` is `0`.)
+- Hover on an interactive card strengthens its border and shadow one step; the card does not move. Press seats it 1 px.
+- Skeuomorphic inner shadows are banned (the pressed state of a button is the one exception, §9.3).
 
 ### 7.2 Examples
 
 **Good**
 
 ```tsx
-<article className="bg-[color:var(--surface-secondary)] shadow-[var(--elevation-1)] hover:shadow-[var(--elevation-2)] rounded-[var(--radius-card)]">
-  {/* KPI content */}
-</article>
+<section className="card p-5">
+  <h2 className="text-section-title">Budget</h2>
+  <div className="card-stone mt-4 p-4">{/* a well, not a nested card */}</div>
+</section>
 ```
 
 **Bad**
@@ -404,11 +453,11 @@ Legacy aliases (still supported): `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `
 <article
   style={{ boxShadow: "0 20px 50px rgba(0,0,0,.3), inset 0 0 8px #fff" }}
 >
-  {/* KPI content */}
+  <div className="card p-4">{/* card in a card: two borders, two shadows */}</div>
 </article>
 ```
 
-Why bad: over-heavy shadow competes with the FAB, inner shadow is skeuomorphic, values off-token.
+Why bad: an overlay-weight shadow on resting content, a skeuomorphic inner shadow, off-token values, and a nested card that doubles every edge.
 
 ---
 
@@ -449,7 +498,7 @@ Presets are tuned to a damping ratio of ≈ 0.9 or higher (except `bouncy`/`wate
 | --------- | ----------------------------- | ---------------------------------------------- |
 | `default` | `stiffness: 420, damping: 38` | Modals, overlays, dropdowns.                   |
 | `stiff`   | `stiffness: 520, damping: 40` | Tab indicators, sliding thumbs, layout shifts. |
-| `bouncy`  | `stiffness: 600, damping: 15` | FAB press, celebrations. Use sparingly.        |
+| `bouncy`  | `stiffness: 600, damping: 15` | Celebrations. Use sparingly.                   |
 | `gentle`  | `stiffness: 200, damping: 20` | Slow reveals, background elements.             |
 | `water`   | `stiffness: 120, damping: 14` | Bottom sheet, spending stream, liquid effects. |
 
@@ -493,14 +542,17 @@ Buttons are the app's most-touched surface. Consistency here is non-negotiable.
 
 | Variant              | Surface                          | Text               | Border     | Use                                           |
 | -------------------- | -------------------------------- | ------------------ | ---------- | --------------------------------------------- |
-| **Primary**          | `--accent` (`--accent-gradient`) | `--text-inverse`   | none       | The single most important action on a screen. |
+| **Primary**          | `--accent`                       | `--on-accent`      | none       | The single most important action on a screen. |
 | **Secondary**        | `--surface`                      | `--text-primary`   | `--border` | Alternate paths (Cancel next to Save).        |
 | **Tertiary**         | transparent                      | `--primary-text`   | none       | Inline text actions, links inside cards.      |
-| **Ghost**            | transparent → `--surface-hover`  | `--text-secondary` | none       | Icon-only toolbar buttons.                    |
-| **Destructive**      | `--danger`                       | `--text-inverse`   | none       | Delete, revoke, wipe.                         |
-| **Business primary** | `--biz-accent`                   | `--text-inverse`   | none       | Primary action in Business mode.              |
+| **Ghost**            | transparent → `--surface-hover`  | `--text-secondary` | none       | Text toolbar buttons.                         |
+| **Icon** (`.icon-btn`) | transparent → `--surface-hover` | `--text-secondary` | none       | Icon-only header actions. 44 × 44, no chrome. |
+| **Destructive**      | `--danger`                       | `--on-accent`      | none       | Delete, revoke, wipe.                         |
+| **Business primary** | `--biz-accent`                   | `--on-accent`      | none       | Primary action in Business mode.              |
 
 **Rule:** exactly **one primary** per screen. Everything else steps down.
+
+**Rule:** text on a token fill is `--on-accent` (`text-on-accent`). `text-white` and `"#fff"` are wrong in dark, where fills are pastel.
 
 ### 9.2 Sizes
 
@@ -516,7 +568,7 @@ Minimum tap target: **44 × 44 px** (`md` size or larger for anything the thumb 
 ### 9.3 States
 
 - **Hover:** darken fill ~10 % (`color-mix` with black), transition `duration.fast` `ease.out`. No lift, no glow.
-- **Press:** `translateY(1px)` + inset shadow, `duration.instant` `ease.press`; release ~200 ms `ease.settle`. (Framer-driven controls such as the FAB use `scale: 0.94`.)
+- **Press:** `translateY(1px)` + inset shadow, `duration.instant` `ease.press`; release ~200 ms `ease.settle`. (Framer-driven controls such as the docked add button use `scale: 0.94`.)
 - **Focus-visible:** 2 px `--border-focus` outline + 4 px `--focus-ring` glow. Never `outline: none`.
 - **Loading:** replace label with a `Loader2` spinner (`--icon-sm`), keep width via `min-width`.
 - **Disabled:** `opacity: var(--disabled-opacity)`, `cursor: not-allowed`, pointer-events off, `aria-disabled`.
@@ -526,14 +578,10 @@ Minimum tap target: **44 × 44 px** (`md` size or larger for anything the thumb 
 **Good**
 
 ```tsx
-<button
-  className="h-11 px-[var(--space-4)] rounded-[var(--radius-md)]
-             bg-[image:var(--accent-gradient)] text-[color:var(--text-inverse)]
-             font-body text-[length:var(--text-body)] font-medium
-             transition-transform duration-[150ms] ease-out
-             active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-[color:var(--border-focus)]"
->
-  Save expense
+<button className="btn-primary min-h-11">Save expense</button>
+
+<button className="icon-btn" aria-label="Export expenses">
+  <Download size={20} aria-hidden="true" />
 </button>
 ```
 
@@ -597,7 +645,7 @@ Inputs are quiet by default. All the emphasis is on the label above and the valu
 
 ```tsx
 <label className="block space-y-[var(--space-2)]">
-  <span className="font-body text-[length:var(--text-label)] uppercase tracking-wide text-[color:var(--text-secondary)]">
+  <span className="font-body text-[length:var(--text-label)] font-medium text-[color:var(--text-secondary)]">
     Amount
   </span>
   <div className="flex items-center rounded-[var(--radius-md)] border border-[color:var(--border)] bg-[color:var(--surface-secondary)] focus-within:border-[color:var(--border-focus)] focus-within:shadow-[0_0_0_4px_var(--focus-ring)]">
@@ -609,7 +657,7 @@ Inputs are quiet by default. All the emphasis is on the label above and the valu
     </span>
     <input
       inputMode="decimal"
-      className="h-12 w-full bg-transparent px-[var(--space-3)] font-mono tabular-nums"
+      className="h-12 w-full bg-transparent px-[var(--space-3)] font-numeric tabular-nums"
     />
   </div>
 </label>
@@ -635,47 +683,65 @@ The card is the workhorse container of the app.
 
 ### 11.1 Anatomy
 
-- **Surface:** `--surface-secondary` (light) / `--surface-secondary` (dark).
-- **Radius:** `--radius-card` (16 px). Never sharper.
+- **Surface:** `--surface` in both themes — one step lighter than the page.
+- **Edge:** 1 px `--border-card`. Always present; it is what defines the card in dark, where there is no resting shadow.
+- **Radius:** `--radius-card` (**20 px**). Wells and controls inside use `--radius-lg` (16 px) or `--radius-md` (12 px) so inner corners stay concentric.
 - **Padding:** `--card-padding` (20 px), `--card-padding-sm` (16 px) on `< sm`.
-- **Elevation:** Level-1 rest, Level-2 on hover for interactive cards.
-- **Border:** 1 px `--border-card` only when elevation is not enough to separate the card from its background (e.g. inside another surface).
+- **Elevation:** Level-1 at rest (a whisper in light, none in dark). Interactive cards step the border and shadow on hover.
+- **Title:** `.text-section-title`, sentence case, top-left. Optional trailing action or value on the same baseline.
 
 ### 11.2 Card families
 
-| Family               | Purpose                                           |
-| -------------------- | ------------------------------------------------- |
-| **KPI card**         | Single metric + delta + micro-chart.              |
-| **Insight card**     | Editorial callout with icon, title, body.         |
-| **List card**        | Grouped rows (expenses, ledgers).                 |
-| **Chart card**       | Header + chart + optional footer legend.          |
-| **Empty-state card** | Illustration + line + CTA.                        |
-| **Accent card**      | Uses `--surface-accent-{moss,sage,coral}` washes. |
+All families share one material. They differ in content, not in chrome.
+
+| Family               | Class                    | Purpose                                                                                      |
+| -------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| **Card**             | `.card`                  | Default container: title, content, optional footer.                                          |
+| **Interactive card** | `.card-interactive`      | Whole card is a link or button (ledger card). Border and shadow step on hover; press seats 1 px. |
+| **Hero card**        | `.card-hero`             | The one summary at the top of a screen. Same material; hierarchy comes from the hero amount. |
+| **List group**       | `.list-group`            | Rows in one card separated by `--border-subtle` hairlines (settings, a day of expenses). Hides itself when every row is filtered out. |
+| **Well**             | `.card-stone`            | A sub-group _inside_ a card: `--surface-secondary`, no border, no shadow, `--radius-lg`.     |
+| **Accent card**      | `.card-accent-{moss,sage,coral}` | A 7 % wash of `--primary` / `--secondary` / `--accent` over `--surface`. Use sparingly.      |
+| **Small card**       | `.card-sm`               | Compact tile with `--radius-md`.                                                             |
+| **Auth card**        | `.card-glass`            | Sign-in surfaces: same material with one more shadow step. The name is historical; it is not glass. |
+
+`.card-terrain`, `.card-gradient`, and `.card-parchment` are **legacy names** that now share the material of `.card`. They exist so older screens inherit it. Use `.card` in new code.
+
+### 11.2a Chips
+
+`.chip` is the single pill language for filters, presets, templates, and category pickers.
+
+- 36 px min height, full radius, `--surface` fill, 1 px `--border`, 13 px / 500 label.
+- **Selected** (`aria-pressed="true"`, `aria-checked="true"`, or `data-active="true"`): 14 % accent tint, accent border, `--text-primary` label. Selection is never a solid accent fill.
+- A category chip shows its colour as an 8 px dot (§4.2a).
+- Rows of chips scroll horizontally and bleed to the screen edge on mobile rather than wrapping to a second line.
 
 ### 11.3 Rules
 
-- **Never** nest a card inside a card that has the same surface color. Use a border-only inner group (Level 0) or a different surface family.
-- Interactive cards have a **`role="button"`** _or_ wrap the primary action in a real `<button>` / `<a>`. Whole-card hit targets are encouraged.
+- **Never nest a card in a card.** Use a well (`.card-stone`) or hairline-separated rows (`.list-group`).
+- **One edge per card.** No second border, no inset highlight.
+- Interactive cards have a **`role="button"`** _or_ wrap the primary action in a real `<button>` / `<a>`. Whole-card hit targets are encouraged. Never put a `<button>` inside a `<button>`.
 - Never truncate money. Truncate remarks with `line-clamp-1` / `line-clamp-2` and a trailing ellipsis.
-- Card titles are `--text-h3` or `--text-h4`; use `--text-overline` for eyebrows.
+- Card titles are `.text-section-title`. No uppercase eyebrows.
+- An empty state inside a card uses `<EmptyState compact />` so the card does not become a tall hole.
 
 ### 11.4 Examples
 
 **Good**
 
 ```tsx
-<article
-  className="p-[var(--card-padding)] rounded-[var(--radius-card)]
-             bg-[color:var(--surface-secondary)] shadow-[var(--elevation-1)]
-             hover:shadow-[var(--elevation-2)] transition-shadow duration-[250ms] ease-out"
->
-  <p className="font-body text-[length:var(--text-overline)] uppercase tracking-wide text-[color:var(--text-tertiary)]">
-    This month
-  </p>
-  <p className="mt-[var(--space-1)] font-mono text-[length:var(--text-amount-large)] tabular-nums text-[color:var(--text-primary)]">
-    ₹48,210
-  </p>
-</article>
+<section className="card p-5">
+  <div className="flex items-baseline justify-between gap-3">
+    <h2 className="text-section-title">This month</h2>
+    <span className="text-xs text-[color:var(--text-muted)]">12 days to go</span>
+  </div>
+  <p className="text-amount-lg mt-1 text-[color:var(--text-primary)]">₹48,210</p>
+</section>
+
+<ul className="list-group">
+  <li>{/* row */}</li>
+  <li>{/* row — the hairline between rows comes from .list-group */}</li>
+</ul>
 ```
 
 **Bad**
@@ -703,7 +769,8 @@ The primary composition surface on mobile. Reachable, dismissible, one-thumb fri
 
 ### 12.1 Anatomy
 
-- **Handle** — 4 × 36 px grabber, `--surface-tertiary`, centered top with `--space-3` padding.
+- **Surface** — `--surface-modal` with a 1 px `--border` and `--shadow-lg`; top radius 28 px. One step lighter than a card in dark, so the sheet reads as above the page without a heavy backdrop.
+- **Handle** — 4 × 40 px grabber, `--border`, centered top.
 - **Header** — title (`--text-h3`), optional right-side close button (44 × 44).
 - **Body** — scrolls independently. `overscroll-behavior: contain` to prevent page pull-refresh.
 - **Footer** — sticky primary + secondary buttons, safe-area padded.
@@ -791,48 +858,51 @@ Why bad: no context, no reversibility hint, single-button dialog offers no escap
 
 ---
 
-## 14. FAB (Floating Action Button)
+## 14. Add button (docked primary action)
 
-There is **exactly one FAB per screen**, and it triggers the screen's single most-frequent action.
+> **Changed in 2026.2.** This section used to describe a floating action button (FAB) at bottom-right, above the tab bar, where it sat over the last rows of a list; the tab bar showed a label only under the active tab. The add action is now **docked in the centre of the tab bar** and every tab keeps its label. The `data-tour="fab"` hook and the `Ctrl+N` shortcut are unchanged. See [UX_DECISIONS.md UX-2.4](UX_DECISIONS.md) and [ADR-0002](adr/0002-design-system-2026-2-surface-and-type-retune.md).
+
+There is **exactly one add button**, and it triggers the screen's single most-frequent action.
 
 ### 14.1 Anatomy
 
-- **Size:** 56 × 56 px (default), 64 × 64 (extended with label).
-- **Radius:** full pill (28 px).
-- **Surface:** `--accent-gradient` (personal) / `--biz-accent-gradient` (business).
-- **Icon:** `--icon-lg` (24 px), `--text-inverse`.
-- **Elevation:** Level-2 rest, Level-3 press.
-- **Optional label** appears on scroll-up, hides on scroll-down.
+- **Size:** 48 × 48 px circle, vertically centred in the 64 px bar.
+- **Surface:** `--accent` (personal) / `--biz-accent` (on Business routes in Business mode). Flat fill, no gradient.
+- **Icon:** `Plus`, 24 px, `--on-accent`.
+- **Elevation:** `--shadow-sm`. No glow.
+- **Name:** `aria-label` "Add expense" or "Add ledger". It has no visible label; it is the only filled circle in the bar.
 
 ### 14.2 Placement
 
-- **Mobile:** bottom-right, offset **`var(--space-6)`** from right, **`calc(var(--space-6) + env(safe-area-inset-bottom))`** from bottom, above the tab bar.
-- **Desktop:** bottom-right of the content container, or absent if the primary action is a top-right button.
+- **Below `lg`:** the **third of five** tab-bar slots, in every mode (§18.1). It never changes position.
+- **`lg+`:** the tab bar is hidden; the primary action is a button in the side nav or the page header.
+- **Hidden** only on a ledger detail (`/business/[ledgerId]`), where "add" means a payment and the page has its own control. The slot stays empty so the other tabs do not shift.
 
-### 14.3 Motion
+### 14.3 Behaviour and motion
 
-- Press: `scale.tapFab` (0.88), `spring.bouncy`.
-- Show / hide on scroll: `spring.water`, translate `distance.md` (12 px) + fade.
-- Never rotate the icon for state changes below 90°.
+- **Tap:** opens the expense form — or the ledger form on Business routes.
+- **Long-press (450 ms):** opens the quick-add sheet.
+- **Press:** `scale: 0.94`, `duration.instant` `ease.press`; release on `ease.settle`.
+- It does not hide on scroll, rotate, or pulse.
 
 ### 14.4 Rules
 
-- Never use a FAB for a destructive action.
-- Never stack two FABs. If two actions compete, one of them isn't primary.
-- Never let the FAB overlap the last row of content — reserve `88px + safe-area` scroll padding.
-- Focus ring must be visible (accent focus glow ring, not `outline: none`).
+- Never use the add button for a destructive action.
+- Never add a second filled button to the bar, and never float a control over scrolling content.
+- The scroll container reserves the bar's height (§3.3), so no row is ever covered.
+- Focus ring must be visible (2 px accent ring with a `--surface` offset, not `outline: none`).
 
 ### 14.5 Examples
 
-**Good:** dashboard shows a single **+ Add expense** FAB at bottom-right; it hides while the user scrolls a long list, reappears when they stop, and lifts above the tab bar via safe-area offsets.
+**Good:** five slots — Home · Expenses · **+** · Analytics · Settings. Turning on Business mode gives Home · Expenses · **+** · Business · More; the add button has not moved.
 
-**Bad:** dashboard has two FABs (add + import), the FAB overlaps the last expense row, and its icon spins on press.
+**Bad:** a sixth column that pushes the add button off-centre; a floating button that covers the last expense row; an add button whose icon spins on press.
 
 ---
 
 ## 15. Charts
 
-Charts are Visx. They are quiet, currency-aware, and always have a text alternative.
+Charts are Visx, or plain SVG where the marks are simple bars. They are quiet, currency-aware, and always have a text alternative.
 
 ### 15.1 Chrome
 
@@ -840,7 +910,8 @@ Charts are Visx. They are quiet, currency-aware, and always have a text alternat
 - **Grid:** 1 px `--border-subtle`, horizontal only, 0.4 opacity.
 - **Axis labels:** `--text-caption-size`, `--text-tertiary`, `--font-numeric` for values.
 - **Tooltip:** `--chart-tooltip-bg`, 1 px `--chart-tooltip-border`, radius `--radius-sm`, `--text-body-sm`.
-- **Legend:** below chart, `--text-caption-size`, chips of 8 × 8 with `--radius-sm`.
+- **Legend:** `--text-caption-size`, chips of 8 × 8 with `--radius-sm`. Place it under the title when it shares a row with the Table toggle, otherwise below the chart.
+- **Axis and tooltip type is HTML, not SVG text,** whenever the plot stretches with its container (`preserveAspectRatio="none"`), so labels never distort.
 
 ### 15.2 Color mapping
 
@@ -851,6 +922,8 @@ Charts are Visx. They are quiet, currency-aware, and always have a text alternat
 - Negative delta: `--danger`.
 - Anomaly band: `--warning-soft` fill, `--warning` stroke.
 - Confidence band (rolling avg ±1σ): `--primary-soft` fill at 0.35 alpha.
+- Category series use the category's own colour as a mark (§4.2a); labels beside them stay in text tokens.
+- A quiet series (expected, baseline, non-selected days) is a mix of its colour with `--surface`, not a lower opacity, so it does not pick up whatever is behind it.
 - Never use more than **6 distinct series** on a single chart. Above 6, switch to Top-N + Other.
 
 ### 15.3 Motion
@@ -864,9 +937,21 @@ Charts are Visx. They are quiet, currency-aware, and always have a text alternat
 
 - Every chart has a **text alternative**: either a `<table>` sibling or `aria-describedby` summary ("30-day rolling average, currently ₹1,240, up 4% from last month").
 - **Implementation (M4):** wrap the chart in [`DataTableView`](../src/components/ui/DataTableView.tsx). It renders a 44 px "Table" toggle (`aria-pressed`, announced via a polite live region) that swaps the chart for a semantic `role="table"` built from the **same rows** as the chart, plus an `sr-only` summary while the chart is shown. Mark the visual `<svg>` `aria-hidden="true"`. Enforced by `chartTextAlternatives.contract.test.ts` and the SVG rule in `phaseFContracts.test.ts`; see [CONTRACT_TESTS.md §7](CONTRACT_TESTS.md).
+- `DataTableView` takes an optional **`toolbarClassName`** to position the toggle row (for example, to pull it up beside a card's legend instead of spending a row on it). It changes placement only; the toggle keeps its 44 px target and name.
 - Chart models (bars, budget markers, pace lines) share **one scale** that includes the reference value, so no bar or marker can overflow its track or overlap labels; labels always sit outside the plot area in normal flow.
 - Every chart is keyboard focusable; arrow keys move through data points; Enter opens the tooltip.
 - Chart colors are paired with **shape or label** — never encoded by color alone.
+
+### 15.4a Daily spend bars (Home)
+
+The Home hero's chart ([`SpendingStream`](../src/components/dashboard/SpendingStream.tsx)) is one bar per day of the month. It replaced an animated "water" stream that could not be read as data.
+
+- **Scale:** square root, topped by the larger of the busiest day and the daily pace. A single large bill (rent, a card payment) no longer flattens every other day into the baseline. Because heights are not linear, the chart shows **no value axis**; exact amounts are in the tooltip.
+- **Pace line:** dashed, `--text-tertiary`, drawn on the same scale as the bars, so "above pace" is always true to the data.
+- **Marks:** days are a 42 % mix of `--accent` with `--surface`; today and the selected day are full `--accent`; anomaly days are `--warning`. A day with no spend is a 2 px tick on the baseline.
+- **Axis:** day numbers 1, 8, 15, 22, 29, plus today.
+- **Interaction:** each day has a full-height hit column. Tap or hover shows amount, day, and percent of the daily budget. With focus on the chart, Left/Right move between days that have spend and Escape clears.
+- **Motion:** bars grow once from the baseline; reduced motion renders the final state.
 
 ### 15.5 Examples
 
@@ -1024,9 +1109,12 @@ Mobile-first. Layout stacks, then unlocks at each breakpoint.
 
 - Never introduce a **fifth** column above `2xl` — density is the enemy of calm.
 - Navigation shifts:
-  - `< md` → **bottom tab bar** (4 slots max) + FAB.
-  - `md–lg` → **collapsed rail** on the left.
-  - `≥ lg` → **expanded side nav** with labels.
+  - `< lg` → **bottom tab bar**: 64 px, opaque `--surface`, a `--border-subtle` top hairline, and **always five slots** — two destinations, the docked add button (§14), two more. Every tab shows its icon **and** label (11 px); the active tab gets an accent-tinted pill behind its icon and `aria-current="page"`.
+    - **Personal:** Home · Expenses · **+** · Analytics · Settings.
+    - **Business mode:** Home · Expenses · **+** · Business · More. Analytics and Settings move into **More**.
+    - **More** is a disclosure, not an ARIA menu: a button with `aria-expanded` / `aria-controls` and a list of links above the bar. Tab moves through it, Escape closes it and returns focus to the button, tapping outside closes it. More shows as active when the current page is one of its destinations.
+  - `≥ lg` → **side nav** with labels; the tab bar is hidden.
+- Every top-level page starts with the shared [`PageHeader`](../src/components/layout/PageHeader.tsx): title (or month switcher) on the left, icon actions on the right. No page invents its own header row.
 - Modals become **bottom sheets on `< md`** and centered dialogs on `≥ md`.
 - Tables become **card lists on `< md`**. Never horizontal-scroll a data table on mobile.
 
@@ -1037,7 +1125,7 @@ Mobile-first. Layout stacks, then unlocks at each breakpoint.
 
 ### 18.3 Examples
 
-**Good:** dashboard renders a single stacked column at `xs`, two-column KPIs at `md`, four-column KPIs at `xl`, side nav from `lg` upward, FAB at bottom-right on `< lg`.
+**Good:** dashboard renders a single stacked column at `xs`, two-column KPIs at `md`, four-column KPIs at `xl`, side nav from `lg` upward, the five-slot tab bar with its docked add button on `< lg`.
 
 **Bad:** four-column KPI grid at `xs` (60 px per card, unreadable), a horizontal-scrolling transactions table on mobile, a full-height sidebar shown at 375 px width.
 
@@ -1063,7 +1151,7 @@ Motion earns its place by answering "what changed?" Anything else is decoration 
 
 ### 19.2 Choreography
 
-- The FAB waits for the sheet backdrop to fade in before it hides.
+- The add button never animates away or changes slot; opening a sheet does not move the bar.
 - Toasts stack from the top-right (desktop) / top-center (mobile), oldest first.
 - Chart reveals begin **after** their card enters, not simultaneously.
 - Loading skeletons pulse at **1.4 s** cycles — slow enough to feel calm.
@@ -1080,8 +1168,8 @@ Motion earns its place by answering "what changed?" Anything else is decoration 
 
 **Good**
 
-- Adding an expense: FAB `scale.tapFab` → bottom sheet enters with `spring.water` → on save, sheet exits with `ease.in` → new row appears with `stagger.tight` in the list.
-- Toggling budget health: page background tints from `--background` to a warmer wash over `duration.emphasis` `ease.inOut`.
+- Adding an expense: add button presses to `scale: 0.94` → bottom sheet enters with `spring.water` → on save, sheet exits with `ease.in` → new row appears with `stagger.tight` in the list.
+- Toggling budget health: page background shifts from `--page-bg` to a slightly warmer value over `duration.emphasis` `ease.inOut`; sticky bars follow because they read the same token.
 
 **Bad**
 
@@ -1094,7 +1182,7 @@ Motion earns its place by answering "what changed?" Anything else is decoration 
 ## 20. Cross-cutting rules (the short list)
 
 1. Use **tokens** — never hex, never inline durations, never off-scale spacing.
-2. **One primary action per screen.** One FAB per screen.
+2. **One primary action per screen.** One add button, docked in the tab bar.
 3. **Every screen has five states:** empty, loading, error, offline, success.
 4. **44 × 44 minimum** for anything the thumb touches.
 5. **Focus-visible always.**
@@ -1103,6 +1191,9 @@ Motion earns its place by answering "what changed?" Anything else is decoration 
 8. **Motion has meaning** or it does not exist.
 9. **Dark and Light are peers**, not variants.
 10. **Ask before deviating** — the design system is the contract.
+11. **Closer is lighter.** A surface nearer the user is never darker than the one behind it; no card inside a card.
+12. **Sentence case, two families.** No uppercase labels, no italics, no monospace money.
+13. **Category colour is a dot, a tint, or a mark** — never a fill behind text. Text on a token fill is `--on-accent`.
 
 ---
 
@@ -1182,4 +1273,4 @@ The purpose of §22 is one thing: **make the process of changing the design syst
 
 ---
 
-**Last reviewed:** 2026-07-24
+**Last reviewed:** 2026-12-02

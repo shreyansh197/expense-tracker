@@ -67,12 +67,12 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
     toast.type === "success" ? CheckCircle :
     toast.type === "error" ? XCircle : AlertCircle;
 
-  const colors =
-    toast.type === "success"
-      ? "border-ok/30 bg-ok-soft text-ok-text"
-      : toast.type === "error"
-      ? "border-err/30 bg-err-soft text-err"
-      : "border-info/30 bg-info-soft text-info";
+  // One opaque surface for every toast (soft status tints are translucent in dark
+  // and would let the page show through). Status is carried by the icon + timer.
+  const iconColor =
+    toast.type === "success" ? "text-ok-text"
+    : toast.type === "error" ? "text-err-text"
+    : "text-[var(--text-secondary)]";
 
   const progressColor =
     toast.type === "success" ? "bg-ok"
@@ -93,11 +93,16 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
       role={toast.type === "error" ? "alert" : "status"}
       aria-live={toast.type === "error" ? "assertive" : "polite"}
       className={cn(
-        "relative flex items-center gap-3 rounded-xl border px-4 py-3 shadow-lg overflow-hidden",
-        colors,
+        "relative flex items-center gap-3 overflow-hidden rounded-2xl border px-4 py-3.5",
       )}
+      style={{
+        background: "var(--surface-popover)",
+        borderColor: "var(--border)",
+        color: "var(--text-primary)",
+        boxShadow: "var(--shadow-lg)",
+      }}
     >
-      <Icon size={18} className="shrink-0" />
+      <Icon size={18} className={cn("shrink-0", iconColor)} aria-hidden="true" />
       <span className="flex-1 text-sm font-medium">{toast.message}</span>
       {toast.action && (
         <button
@@ -105,7 +110,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
             toast.action!.onClick();
             onClose();
           }}
-          className="shrink-0 text-xs font-bold underline underline-offset-2 opacity-90 hover:opacity-100"
+          className="-my-2 flex min-h-11 shrink-0 items-center px-1 text-[0.8125rem] font-semibold text-accent"
         >
           {toast.action.label}
         </button>

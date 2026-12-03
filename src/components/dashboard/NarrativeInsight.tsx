@@ -10,18 +10,18 @@ interface NarrativeInsightProps {
   text: string;
   /** Optional sparkline data to show inline */
   sparkData?: number[];
-  /** Insight type — affects left accent color */
+  /** Insight type — sets the icon tint */
   type?: "tip" | "warning" | "positive" | "neutral";
   /** Optional icon */
   icon?: LucideIcon;
   className?: string;
 }
 
-const typeColors: Record<string, { accent: string; sparkColor: string }> = {
-  tip: { accent: "var(--info)", sparkColor: "var(--info)" },
-  warning: { accent: "var(--warning)", sparkColor: "var(--warning)" },
-  positive: { accent: "var(--success)", sparkColor: "var(--success)" },
-  neutral: { accent: "var(--text-tertiary)", sparkColor: "var(--primary)" },
+const typeColors: Record<string, { accent: string; soft: string; sparkColor: string }> = {
+  tip: { accent: "var(--info)", soft: "var(--info-soft)", sparkColor: "var(--info)" },
+  warning: { accent: "var(--warning-text)", soft: "var(--warning-soft)", sparkColor: "var(--warning)" },
+  positive: { accent: "var(--success-text)", soft: "var(--success-soft)", sparkColor: "var(--success)" },
+  neutral: { accent: "var(--text-secondary)", soft: "var(--surface-secondary)", sparkColor: "var(--primary)" },
 };
 
 export function NarrativeInsight({
@@ -44,28 +44,24 @@ export function NarrativeInsight({
       aria-atomic="true"
     >
       <div className="flex items-start gap-3">
-        {/* Left accent bar */}
-        <div
-          className="mt-0.5 h-8 w-1 shrink-0 rounded-full"
-          style={{ background: colors.accent, opacity: 0.6 }}
-        />
+        {/* The icon chip is the only colour on the card — no accent rails. */}
+        {Icon && (
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-ui-full"
+            style={{ background: colors.soft, color: colors.accent }}
+            aria-hidden="true"
+          >
+            <Icon size={15} strokeWidth={1.9} />
+          </span>
+        )}
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
-            {Icon && (
-              <Icon
-                size={14}
-                className="mt-0.5 shrink-0"
-                style={{ color: colors.accent }}
-              />
-            )}
-            <p
-              className="text-sm leading-relaxed"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {text}
-            </p>
-          </div>
+        <div className="min-w-0 flex-1 self-center">
+          <p
+            className="text-sm leading-snug"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {text}
+          </p>
 
           {/* Inline sparkline */}
           {sparkData && sparkData.length >= 3 && (
