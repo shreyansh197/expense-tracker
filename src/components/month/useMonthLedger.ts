@@ -47,6 +47,9 @@ export interface MonthLedger {
   label: string;
   daysInMonth: number;
   budget: number;
+  /** Of `budget`, what rolled over from last month (0 when rollover is off).
+   *  The rest is the month's own plan. */
+  carried: number;
   dailyShare: number;
   loading: boolean;
 
@@ -80,6 +83,15 @@ export function useMonthLedger(): MonthLedger {
   return useMemo(() => {
     const daysInMonth = getDaysInMonth(month, year);
     const budget = calcs.effectiveBudget;
+    // What last month left over, when rollover is on. Shown beside the
+    // budget so a ₹74,953 month on a ₹40,000 plan explains itself.
+    const carried = (() => {
+      if (!settings.rolloverEnabled) return 0;
+      const pm = month === 1 ? 12 : month - 1;
+      const py = month === 1 ? year - 1 : year;
+      const c = settings.rolloverHistory?.[`${py}-${String(pm).padStart(2, "0")}`] ?? 0;
+      return c > 0 && c < budget ? c : 0;
+    })();
     const dailyShare = getEvenDailyShare(budget, daysInMonth);
     const now = new Date();
 
@@ -151,6 +163,7 @@ export function useMonthLedger(): MonthLedger {
       label: new Date(year, month - 1, 1).toLocaleString("en", { month: "long", year: "numeric" }),
       daysInMonth,
       budget,
+      carried,
       dailyShare,
       loading,
       expenses,
@@ -191,6 +204,8 @@ export function useMonthLedger(): MonthLedger {
     settings.recurringExpenses,
     settings.categoryBudgets,
     calcs.effectiveBudget,
+    settings.rolloverEnabled,
+    settings.rolloverHistory,
     historical.months,
   ]);
 }

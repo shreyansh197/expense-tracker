@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useExpenses } from "@/hooks/useExpenses";
-import { useToast } from "@/components/ui/Toast";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { waitForFirstPull } from "@/lib/syncEngine";
@@ -42,10 +41,29 @@ function markApplied(key: string) {
 // passing the IDB check and writing the same recurring expense twice.
 const _inFlight = new Set<string>();
 
-export function useRecurringExpenses(month: number, year: number) {
+/** One payment the app logged by itself, for the screen to name it. */
+export interface AutoLogged {
+  recurringId: string;
+  category: string;
+  amount: number;
+  remark: string;
+  day: number;
+}
+
+/**
+ * Logs recurring payments as they fall due. `onLogged` is told what was
+ * written, so the screen can say so in its own voice ("Rent ₹25,000 logged
+ * — it was due today") rather than a generic count nobody can act on.
+ */
+export function useRecurringExpenses(
+  month: number,
+  year: number,
+  onLogged?: (items: AutoLogged[]) => void,
+) {
   const { settings } = useSettings();
   const { addExpense, loading } = useExpenses(month, year);
-  const { toast } = useToast();
+  const onLoggedRef = useRef(onLogged);
+  useEffect(() => { onLoggedRef.current = onLogged; }, [onLogged]);
   // Stable ref to addExpense so it never triggers the effect dependency
   const addExpenseRef = useRef(addExpense);
   useEffect(() => { addExpenseRef.current = addExpense; }, [addExpense]);
@@ -88,7 +106,7 @@ export function useRecurringExpenses(month: number, year: number) {
       // where IDB is empty but the server already has them.
       await waitForFirstPull();
 
-      let appliedCount = 0;
+      const logged: AutoLogged[] = [];
       for (const { r, day, key } of candidates) {
         try {
           // Re-entry from effect re-runs is blocked by _inFlight, so the key is
@@ -123,19 +141,17 @@ export function useRecurringExpenses(month: number, year: number) {
             recurringId: r.id,
           });
           markApplied(key);
-          appliedCount++;
+          logged.push({ recurringId: r.id, category: r.category, amount: r.amount, remark: r.remark, day });
         } catch {
           // Not marked applied, so the next run retries this occurrence.
         } finally {
           _inFlight.delete(key);
         }
       }
-      if (appliedCount > 0) {
-        toast(`Applied ${appliedCount} recurring expense${appliedCount > 1 ? "s" : ""}`);
-      }
+      if (logged.length > 0) onLoggedRef.current?.(logged);
     })();
   // Intentionally omit `addExpense` and `expenses` — addExpense is accessed
   // via stable ref, and including `expenses` would re-fire after every IDB
   // write causing duplicates. `loading` is kept so we don't run before data loads.
-  }, [settings.recurringExpenses, month, year, loading, toast]);
+  }, [settings.recurringExpenses, month, year, loading]);
 }

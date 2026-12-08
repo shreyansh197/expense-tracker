@@ -99,7 +99,7 @@ export function MonthRidge({ ledger, formatCurrency, onPick }: MonthRidgeProps) 
       {ledger.budget > 0 && (
         <p
           className="es-mono"
-          style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 0 68px", fontSize: 10, letterSpacing: ".8px", color: "var(--ink-4)" }}
+          style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 0 68px", fontSize: 11, letterSpacing: ".8px", color: "var(--ink-4)" }}
         >
           {/* The same dashed stroke as the line it names, rather than a
               glyph that only approximates it. */}

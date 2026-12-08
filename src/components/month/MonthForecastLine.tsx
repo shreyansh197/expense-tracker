@@ -1,10 +1,46 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import type { MonthLedger } from "./useMonthLedger";
 
 interface MonthForecastLineProps {
   ledger: MonthLedger;
   formatCurrency: (n: number) => string;
+}
+
+/**
+ * Count to `target` once, on first mount, so the projection settles into place
+ * the way the bar above it draws in — the same motion language as the Home
+ * odometer and the month recap. Later changes to the figure jump, not crawl,
+ * and reduced motion skips straight to the value.
+ */
+function useCountUp(target: number, ms = 650): number {
+  const [value, setValue] = useState(target);
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) {
+      setValue(target);
+      return;
+    }
+    done.current = true;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setValue(target);
+      return;
+    }
+    const from = Math.round(target * 0.62);
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / ms);
+      const e = 1 - Math.pow(1 - p, 3);
+      setValue(Math.round(from + (target - from) * e));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    setValue(from);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return value;
 }
 
 /**
@@ -25,6 +61,7 @@ export function MonthForecastLine({ ledger, formatCurrency }: MonthForecastLineP
   if (forecast.remainingDays <= 0) return null;
 
   const over = budget > 0 && forecast.projected > budget;
+  const projectedShown = useCountUp(Math.round(forecast.projected));
 
   return (
     <section
@@ -37,11 +74,12 @@ export function MonthForecastLine({ ledger, formatCurrency }: MonthForecastLineP
       </span>
       <span
         className="es-display"
-        style={{ fontSize: 24, lineHeight: 1, color: over ? "var(--over)" : "var(--ink)" }}
+        style={{ fontSize: 24, lineHeight: 1, color: over ? "var(--over)" : "var(--ink)", fontVariantNumeric: "tabular-nums" }}
       >
-        {formatCurrency(Math.round(forecast.projected))}
+        {formatCurrency(projectedShown)}
       </span>
-      <span className="es-mono" style={{ fontSize: 11, color: "var(--ink-4)" }}>
+      <span className="es-mono" style={{ fontSize: 11, color: "var(--ink-4)", letterSpacing: "0.3px" }}>
+        <span style={{ opacity: 0.75 }}>likely </span>
         {formatCurrency(Math.round(forecast.low))}–{formatCurrency(Math.round(forecast.high))}
       </span>
     </section>

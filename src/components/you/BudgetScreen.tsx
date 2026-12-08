@@ -8,6 +8,7 @@ import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
 import { addMoney } from "@/lib/money";
 import { SubScreen } from "./SubScreen";
+import { AmountField, Btn, ControlRow, Group, Note, Sheet, SheetActions, Slip, Switch } from "./parts";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SHOWN = 7;
@@ -24,6 +25,8 @@ export function BudgetScreen() {
   const { settings, updateSettings } = useSettings();
   const { formatCurrency, symbol } = useCurrency();
   const [draft, setDraft] = useState(String(settings.salary ?? 0));
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const [monthDraft, setMonthDraft] = useState("");
 
   useEffect(() => setDraft(String(settings.salary ?? 0)), [settings.salary]);
 
@@ -45,6 +48,7 @@ export function BudgetScreen() {
   );
 
   const budgets = settings.monthlyBudgets ?? {};
+  const rollover = settings.rolloverEnabled ?? false;
   const now = new Date();
   const rows = Array.from({ length: SHOWN }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -55,6 +59,7 @@ export function BudgetScreen() {
     return {
       key,
       label: MONTHS[d.getMonth()],
+      full: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`,
       current: i === 0,
       set,
       spent,
@@ -76,120 +81,120 @@ export function BudgetScreen() {
     void updateSettings({ monthlyBudgets: next });
   };
 
+  const editingRow = rows.find((r) => r.key === editKey) ?? null;
+
   return (
     <SubScreen title="The budget">
-      <section>
-        <div className="es-perf" />
-        <div style={{ background: "var(--card)", padding: "14px 16px", borderRadius: "0 0 6px 6px" }}>
-          <p className="es-grp" style={{ margin: 0 }}>
-            Default, every month
-          </p>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "baseline",
-              gap: 4,
-              borderBottom: "2px solid var(--ink)",
-              paddingBottom: 7,
-              marginTop: 6,
-            }}
-          >
-            <span className="es-display" style={{ fontSize: 34 }}>
-              {symbol}
-            </span>
-            <input
-              inputMode="numeric"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
-              onBlur={saveDefault}
-              aria-label="Default monthly budget"
-              className="es-display"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: "none",
-                background: "none",
-                outline: "none",
-                fontSize: 34,
-                color: "var(--ink)",
-                padding: 0,
+      <Slip label="Every month">
+        <div style={{ display: "flex", alignItems: "baseline", gap: 4, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 4 }}>
+          <span className="es-display" style={{ fontSize: 38 }}>
+            {symbol}
+          </span>
+          <input
+            inputMode="numeric"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
+            onBlur={saveDefault}
+            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+            aria-label="Default monthly budget"
+            className="es-display"
+            style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: 38, color: "var(--ink)", padding: 0 }}
+          />
+        </div>
+        <Note>Unless a month has a figure of its own.</Note>
+      </Slip>
+
+      <Group label="Month by month" aside="Given · Spent">
+        {rows.map((r) => {
+          const pct = r.against > 0 ? Math.min(100, (100 * r.spent) / r.against) : 0;
+          return (
+            <button
+              key={r.key}
+              type="button"
+              className="es-srow"
+              onClick={() => {
+                setMonthDraft(r.set !== undefined ? String(r.set) : "");
+                setEditKey(r.key);
+              }}
+              style={{ flexDirection: "column", alignItems: "stretch", gap: 7, padding: "11px 0" }}
+            >
+              <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                <span style={{ flex: 1, fontSize: 14.5 }}>
+                  {r.label}
+                  {r.current && (
+                    <span className="es-mono" style={{ marginLeft: 7, fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-4)" }}>
+                      NOW
+                    </span>
+                  )}
+                </span>
+                {/* Grey is the default showing through; ink is a figure somebody chose. */}
+                <span className="es-mono" style={{ width: 84, textAlign: "right", fontSize: 13.5, color: r.set === undefined ? "var(--ink-4)" : "var(--ink)", fontWeight: r.set === undefined ? 400 : 600 }}>
+                  {formatCurrency(r.against)}
+                </span>
+                <span className="es-mono" style={{ width: 84, textAlign: "right", fontSize: 13.5, color: r.over ? "var(--over)" : "var(--ink)" }}>
+                  {formatCurrency(r.spent)}
+                </span>
+              </span>
+              <span aria-hidden="true" style={{ display: "block", height: 2, background: "var(--rule-2)", borderRadius: 1 }}>
+                <span style={{ display: "block", height: 2, width: `${pct}%`, borderRadius: 1, background: r.over ? "var(--over)" : "var(--ink-3)", transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
+              </span>
+            </button>
+          );
+        })}
+      </Group>
+      <Note style={{ padding: "0 4px", margin: "-6px 0 0" }}>Tap a month to give it its own figure. Grey is the default; red went over.</Note>
+
+      <Group>
+        {/* Rollover was a section of the old screen. It is still live in the
+            budget every other screen reads, so it has to stay reachable. */}
+        <ControlRow label="Carry over what is left" sub={rollover ? "Home adds last month's leftover" : "Each month starts at its own figure"}>
+          <Switch on={rollover} label="Carry over unspent budget" onToggle={() => void updateSettings({ rolloverEnabled: !rollover })} />
+        </ControlRow>
+      </Group>
+
+      <Sheet open={editingRow !== null} onClose={() => setEditKey(null)} title={editingRow ? editingRow.full : ""}>
+        {editingRow && (
+          <>
+            <AmountField
+              label="Budget for this month"
+              symbol={symbol}
+              value={monthDraft}
+              onChange={setMonthDraft}
+              placeholder={String(settings.salary ?? 0)}
+              autoFocus
+              onEnter={() => {
+                setMonth(editingRow.key, monthDraft ? Number(monthDraft) : null);
+                setEditKey(null);
               }}
             />
-          </div>
-          <p style={{ fontSize: 12.5, lineHeight: 1.45, color: "var(--ink-3)", margin: "10px 0 0" }}>
-            Used for any month you have not given a figure of its own. Change it and every unset
-            month moves with it, past ones included.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <div className="es-perf" />
-        <div style={{ background: "var(--card)", padding: "13px 16px 8px", borderRadius: "0 0 6px 6px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <p className="es-grp" style={{ margin: 0 }}>
-              Month by month
-            </p>
-            <p className="es-grp" style={{ margin: 0 }}>
-              Set · Spent
-            </p>
-          </div>
-          {rows.map((r) => (
-            <div
-              key={r.key}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                minHeight: 46,
-                borderTop: "1px dashed var(--rule-2)",
-                fontSize: 14,
-                gap: 10,
-              }}
-            >
-              <span style={{ flex: 1 }}>
-                {r.label}
-                {r.current && (
-                  <span className="es-mono" style={{ marginLeft: 6, fontSize: 10, letterSpacing: "1.2px", color: "var(--ink-4)" }}>
-                    NOW
-                  </span>
-                )}
-              </span>
-              <button
-                type="button"
-                className="es-btn es-mono"
+            <Note>
+              Spent {formatCurrency(editingRow.spent)} so far. Empty uses the default, {formatCurrency(settings.salary ?? 0)}.
+            </Note>
+            <SheetActions>
+              <Btn
+                kind="ink"
+                style={{ flex: 1 }}
                 onClick={() => {
-                  const typed = window.prompt(`Budget for ${r.label}`, String(r.set ?? ""));
-                  if (typed === null) return;
-                  setMonth(r.key, typed.trim() === "" ? null : Number(typed.replace(/[^\d]/g, "")));
-                }}
-                style={{
-                  width: 86,
-                  textAlign: "right",
-                  fontSize: 14,
-                  // Grey is the default showing through; ink is a figure
-                  // somebody chose.
-                  color: r.set === undefined ? "var(--ink-4)" : "var(--ink)",
-                  fontWeight: r.set === undefined ? 400 : 600,
-                  background: "none",
+                  setMonth(editingRow.key, monthDraft ? Number(monthDraft) : null);
+                  setEditKey(null);
                 }}
               >
-                {formatCurrency(r.against)}
-              </button>
-              <span
-                className="es-mono"
-                style={{ width: 86, textAlign: "right", fontSize: 14, color: r.over ? "var(--over)" : "var(--ink)" }}
-              >
-                {formatCurrency(r.spent)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <p style={{ fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-4)", margin: "0 4px" }}>
-        Grey is the default showing through. Red is a month that went over what it was given. Tap a
-        figure to give that month one of its own, or clear it to fall back to the default.
-      </p>
+                Save
+              </Btn>
+              {editingRow.set !== undefined && (
+                <Btn
+                  onClick={() => {
+                    setMonth(editingRow.key, null);
+                    setEditKey(null);
+                  }}
+                >
+                  Use default
+                </Btn>
+              )}
+            </SheetActions>
+          </>
+        )}
+      </Sheet>
     </SubScreen>
   );
 }

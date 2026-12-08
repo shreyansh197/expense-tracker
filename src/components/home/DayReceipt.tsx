@@ -240,7 +240,7 @@ export function DayReceipt({
                 {r.auto && (
                   <span
                     className="es-mono"
-                    style={{ fontSize: 10, letterSpacing: ".6px", color: "var(--ink-4)", flex: "none" }}
+                    style={{ fontSize: 11, letterSpacing: ".6px", color: "var(--ink-4)", flex: "none" }}
                   >
                     {future ? "AUTO-LOGS" : "↻ AUTO"}
                   </span>

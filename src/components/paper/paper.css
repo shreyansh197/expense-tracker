@@ -18,7 +18,7 @@
   --ink: #16150f;
   --ink-2: #3f3c34;
   --ink-3: #5b574d;
-  --ink-4: #8c8576;
+  --ink-4: #6f6a5e;
   --ink-5: #b3ac9d;
   --rule: #cfc8ba;
   --rule-2: #e2dccf;
@@ -72,7 +72,7 @@
   --ink: #ece7dc;
   --ink-2: #c8c2b4;
   --ink-3: #9a9384;
-  --ink-4: #7b7466;
+  --ink-4: #8f887a;
   --ink-5: #55503f;
   --rule: #332f26;
   --rule-2: #2a271f;
@@ -269,7 +269,7 @@
 
 .es-grp {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1.5px;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -293,6 +293,18 @@
   color: var(--ink);
   text-align: left;
   transition: background 0.12s;
+}
+
+/* A row that is a button rather than a link: the same face, without the
+   browser's button chrome. The first-of-type rule below still clears the
+   rule above the first one, since it is the more specific of the two. */
+button.es-srow {
+  background: none;
+  border: none;
+  border-top: 1px dashed var(--rule-2);
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .es-srow:first-of-type {
@@ -913,4 +925,282 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ── settings: motion and surfaces ─────────────────────────────────
+
+   A settings page opens the way a drill-in should — sliding a short way in
+   from the side it was reached from — and its slips arrive one after
+   another rather than all at once. Edits happen in a slip torn off the
+   bottom of the roll (the sheet), so the page they came from stays
+   underneath them instead of being replaced. */
+
+@keyframes es-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+.es-page-in {
+  animation: es-page-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Coming back: the page you return to slides in from the left. */
+@keyframes es-page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+.es-page-back {
+  animation: es-page-back 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.es-stagger > * {
+  animation: es-fade-up 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.es-stagger > :nth-child(1) { animation-delay: 0.04s; }
+.es-stagger > :nth-child(2) { animation-delay: 0.09s; }
+.es-stagger > :nth-child(3) { animation-delay: 0.14s; }
+.es-stagger > :nth-child(4) { animation-delay: 0.19s; }
+.es-stagger > :nth-child(5) { animation-delay: 0.24s; }
+.es-stagger > :nth-child(n + 6) { animation-delay: 0.28s; }
+
+/* Height animates by grid track, which can go from nothing to "whatever
+   the content is" — max-height tricks guess, and guess wrong. */
+.es-exp {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+}
+.es-exp[data-open="yes"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.es-exp > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@keyframes es-scrim-in {
+  from { opacity: 0; }
+}
+@keyframes es-scrim-out {
+  to { opacity: 0; }
+}
+@keyframes es-sheet-up {
+  from { transform: translateY(104%); }
+}
+@keyframes es-sheet-down {
+  to { transform: translateY(104%); }
+}
+
+.es-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(22, 21, 15, 0.34);
+  animation: es-scrim-in 0.24s ease-out both;
+}
+.es-scrim[data-leaving] {
+  animation: es-scrim-out 0.22s ease-in both;
+}
+
+.es-sheet-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 81;
+  max-width: 430px;
+  margin: 0 auto;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  background: var(--card);
+  padding: 8px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  animation: es-sheet-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Torn along the top: the same scallop the receipt uses, bitten out of the
+   sheet itself so the dimmed page shows through the holes. */
+.es-sheet-panel::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: radial-gradient(circle at 6px 0, transparent 5px, var(--card) 5.5px) 0 0 / 12px 10px;
+}
+.es-sheet-panel[data-leaving] {
+  animation: es-sheet-down 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes es-tick-draw {
+  from { stroke-dashoffset: 22; }
+}
+.es-tick path {
+  stroke-dasharray: 22;
+  animation: es-tick-draw 0.42s 0.06s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes es-dot-pop {
+  0% { transform: scale(0.3); }
+  65% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.es-dot-on {
+  animation: es-dot-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+/* The arrow on a row that opens in place turns to point at what opened. */
+.es-arr-turn {
+  display: inline-block;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[aria-expanded="true"] > .es-arr-turn {
+  transform: rotate(90deg);
+}
+
+@keyframes es-shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.es-shake {
+  animation: es-shake 0.36s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-page-in,
+  .es-page-back,
+  .es-stagger > *,
+  .es-scrim,
+  .es-sheet-panel,
+  .es-tick path,
+  .es-dot-on,
+  .es-shake {
+    animation: none !important;
+  }
+  .es-exp,
+  .es-arr-turn {
+    transition: none;
+  }
+}
+
+/* A slip tucked under the hero: slides up out of the number, folds away. */
+.es-slip {
+  animation: es-slip-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.25s backwards;
+}
+.es-slip-out {
+  animation: es-slip-out 0.26s ease-in forwards;
+}
+@keyframes es-slip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+@keyframes es-slip-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-slip,
+  .es-slip-out {
+    animation: none;
+  }
+}
+
+/* ── the shell ────────────────────────────────────────────────── */
+
+/* Hidden until a keyboard user tabs to it. */
+.es-skip {
+  position: fixed;
+  left: 12px;
+  top: -60px;
+  z-index: 1000;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #16150f;
+  color: #eeeae1;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.15s;
+}
+.es-skip:focus {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.es-desk-main {
+  display: block;
+  min-height: 100dvh;
+}
+
+/* ── sign-in experience ───────────────────────────────────────── */
+
+/* Visually hidden, but read aloud: the odometer is decorative, so the
+   figure beside it carries the number for a screen reader. */
+.es-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The budget receipt feeds out of the top, like a printer. */
+.es-receipt {
+  animation: es-print-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The folder's receipts settle in and the tick lands a beat later. */
+.es-fold-paper {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: es-fold-paper 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+.es-fold-tick {
+  animation: es-pop-a 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) 0.6s both;
+}
+@keyframes es-fold-paper {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-receipt,
+  .es-fold-paper,
+  .es-fold-tick {
+    animation: none;
+  }
+}
+
+/* Bare inputs for the sign-in screen: the paper look removes the browser's
+   box, and focus shows as the ink underline on the wrapping line. Keeping
+   the outline reset here (not inline) is deliberate. */
+.es-bare {
+  border: none;
+  background: none;
+  outline: none;
+  color: var(--ink);
+  padding: 0;
+}
+.es-field-line {
+  border-bottom: 1.5px solid var(--rule);
+  transition: border-color 0.2s;
+}
+.es-field-line:focus-within {
+  border-bottom-color: var(--ink);
 }

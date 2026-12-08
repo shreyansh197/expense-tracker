@@ -2,18 +2,15 @@
 
 import { useEffect } from "react";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
-import { ThemeProvider, useTheme } from "@/components/providers/ThemeProvider";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
-import { SplashScreen } from "@/components/app/SplashScreen";
 import { OfflineScreen } from "@/components/app/OfflineScreen";
 import { SWUpdateListener } from "@/components/pwa/SWUpdateListener";
 import { RecoveryCodeBanner } from "@/components/pwa/RecoveryCodeBanner";
 import { AppReviewPrompt } from "@/components/pwa/AppReviewPrompt";
 import { startSyncEngine, stopSyncEngine } from "@/lib/syncEngine";
-import { applyAccentColor } from "@/components/settings/AccentColorPicker";
-import { useSettings } from "@/hooks/useSettings";
 import { rehydrateAppMode } from "@/stores/uiStore";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
@@ -47,16 +44,6 @@ function SessionExpiryWatcher() {
 /** Shows toast when sync engine detects LWW conflicts from another device */
 function SyncConflictWatcher() {
   useSyncConflictToast();
-  return null;
-}
-
-/** Apply the user's accent color on mount and when theme/color changes */
-function AccentColorEffect() {
-  const { settings } = useSettings();
-  const { resolved } = useTheme();
-  useEffect(() => {
-    applyAccentColor(settings.accentColor);
-  }, [settings.accentColor, resolved]);
   return null;
 }
 
@@ -113,7 +100,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <ToastProvider>
               <SWUpdateListener />
               <SessionExpiryWatcher />
-              <AccentColorEffect />
               <KeyboardScrollEffect />
               <SyncConflictWatcher />
               <ConflictReviewSheet />
@@ -123,7 +109,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
             </ToastProvider>
           </SyncProvider>
         </AuthProvider>
-        <SplashScreen />
         <OfflineScreen />
       </ThemeProvider>
       </MotionConfig>

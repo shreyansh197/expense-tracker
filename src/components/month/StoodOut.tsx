@@ -68,7 +68,7 @@ export function StoodOut({ ledger, formatCurrency, onPick }: StoodOutProps) {
                 >
                   {e.remark || ledger.categoryName(e.category)}
                 </span>
-                <span className="es-mono" style={{ fontSize: 10, letterSpacing: ".6px", color: "var(--ink-4)" }}>
+                <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".6px", color: "var(--ink-4)" }}>
                   DAY {e.day} · USUAL {ledger.categoryName(e.category).toUpperCase()} IS{" "}
                   {formatCurrency(Math.round(o.categoryMedian))}
                 </span>

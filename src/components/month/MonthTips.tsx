@@ -126,7 +126,7 @@ function Mark({ mark, good }: { mark: TipMark; good: boolean }) {
             />
             <span
               className="es-mono"
-              style={{ fontSize: 9, color: i === mark.highlight ? tone : "var(--ink-4)" }}
+              style={{ fontSize: 11, color: i === mark.highlight ? tone : "var(--ink-4)" }}
             >
               {mark.labels[i]}
             </span>

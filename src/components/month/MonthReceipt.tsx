@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { sumMoney } from "@/lib/money";
 import { ticketStub, TICKET_SMALL } from "@/components/paper/ticket";
 import { SwipeRow } from "@/components/paper/SwipeRow";
 import type { CategoryId, Expense } from "@/types";
 import type { MonthLedger } from "./useMonthLedger";
+
+const SWIPE_HINT_KEY = "expenstream-swipe-hinted";
 
 interface MonthReceiptProps {
   ledger: MonthLedger;
@@ -38,7 +40,11 @@ function Row({
   onPick,
   onRepeat,
   onDelete,
+  hint,
+  onHinted,
 }: {
+  hint?: boolean;
+  onHinted?: () => void;
   expense: Expense;
   first: boolean;
   withDate?: string;
@@ -54,6 +60,8 @@ function Row({
       label={name}
       onRepeat={() => onRepeat(e)}
       onDelete={() => onDelete(e)}
+      hint={hint}
+      onHinted={onHinted}
       // The slip's own side padding, so a torn row comes away across the
       // full width of the receipt instead of out of the middle of it.
       bleed={16}
@@ -96,7 +104,7 @@ function Row({
             {name}
           </span>
           {(withDate || e.remark || e.isRecurring) && (
-            <span className="es-mono" style={{ fontSize: 10, letterSpacing: ".6px", color: "var(--ink-4)" }}>
+            <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".6px", color: "var(--ink-4)" }}>
               {withDate ? `${withDate} · ` : ""}
               {ledger.categoryName(e.category).toUpperCase()}
               {e.isRecurring && " · ↻ AUTO"}
@@ -148,6 +156,27 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
   }, [filtered, sort]);
 
   const page = useMemo(() => ordered.slice(0, shown), [ordered, shown]);
+
+  // Rows can be swiped for Repeat and Delete, which nothing on them says.
+  // The first row peeks its tray once, the first time anyone opens a month
+  // with something in it, and never again.
+  const [hintOn, setHintOn] = useState(false);
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(SWIPE_HINT_KEY)) setHintOn(true);
+    } catch {
+      /* no storage, no hint */
+    }
+  }, []);
+  const hinted = useCallback(() => {
+    setHintOn(false);
+    try {
+      localStorage.setItem(SWIPE_HINT_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const hintId = hintOn ? page[0]?.id : undefined;
 
   const days = useMemo(() => {
     const byDay = new Map<number, Expense[]>();
@@ -335,6 +364,8 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
                 onPick={onPick}
                 onRepeat={onRepeat}
                 onDelete={onDelete}
+                hint={e.id === hintId}
+                onHinted={hinted}
               />
             ))}
           </div>
@@ -409,6 +440,8 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
                       onPick={onPick}
                       onRepeat={onRepeat}
                       onDelete={onDelete}
+                      hint={di === 0 && ri === 0 && hintId !== undefined}
+                      onHinted={hinted}
                     />
                   ))}
                 </div>

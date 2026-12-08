@@ -7,7 +7,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 export default function CategoriesPage() {
   usePageTitle("Categories");
   return (
-    <AppShell hideBottomNav>
+    <AppShell>
       <CategoriesScreen />
     </AppShell>
   );

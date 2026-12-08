@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { sumMoney } from "@/lib/money";
+import { subMoney, sumMoney } from "@/lib/money";
 import type { MonthLedger } from "./useMonthLedger";
 
 interface MonthSpineProps {
@@ -87,19 +87,35 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
   return (
     <section aria-label="Budget" className="es-pad" style={{ marginTop: 20 }}>
       {/* Fixed height so picking a day never shifts the page. */}
-      <div className="es-mono" style={{ height: 16, fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-3)" }}>
-        {detail ? (
-          <>
-            {new Date(ledger.year, ledger.month - 1, detail.day)
-              .toLocaleString("en", { weekday: "short", day: "numeric" })
-              .toUpperCase()}{" "}
-            · {formatCurrency(detail.total)} ·{" "}
-            <span style={{ color: ledger.colors[detail.top] ?? "var(--ink-3)" }}>
-              {ledger.categoryName(detail.top).toUpperCase()}
-            </span>
-          </>
-        ) : (
-          `BUDGET ${formatCurrency(spine.budget)}`
+      <div
+        className="es-mono"
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, height: 16, fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-3)" }}
+      >
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {detail ? (
+            <>
+              {new Date(ledger.year, ledger.month - 1, detail.day)
+                .toLocaleString("en", { weekday: "short", day: "numeric" })
+                .toUpperCase()}{" "}
+              · {formatCurrency(detail.total)} ·{" "}
+              <span style={{ color: ledger.colors[detail.top] ?? "var(--ink-3)" }}>
+                {ledger.categoryName(detail.top).toUpperCase()}
+              </span>
+            </>
+          ) : ledger.carried > 0 ? (
+            `BUDGET ${formatCurrency(subMoney(spine.budget, ledger.carried))} + ${formatCurrency(ledger.carried)} CARRIED`
+          ) : (
+            `BUDGET ${formatCurrency(spine.budget)}`
+          )}
+        </span>
+        {/* Name what the bare part of the bar is, so an early month with lots
+            of room reads as headroom rather than an empty card. */}
+        {!detail && spine.budget > 0 && (
+          <span style={{ flex: "0 0 auto", color: spine.overBy > 0 ? "var(--over)" : "var(--ink-3)" }}>
+            {spine.overBy > 0
+              ? `${Math.round((spine.overBy / spine.budget) * 100)}% OVER`
+              : `${Math.round((spine.headroom / spine.budget) * 100)}% LEFT`}
+          </span>
         )}
       </div>
 
@@ -196,7 +212,7 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
             <span
               className="es-mono"
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 letterSpacing: "1.2px",
                 color: s.key === "left" && spine.overBy > 0 ? "var(--over)" : "var(--ink-4)",
               }}
@@ -206,10 +222,13 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
             <span
               className="es-mono"
               style={{
-                fontSize: 15,
-                fontWeight: 600,
+                // "Left" is the figure people act on, so it leads; "committed"
+                // is context, so it sits back. "Spent" stays the baseline.
+                fontSize: s.key === "left" ? 19 : 15,
+                fontWeight: s.key === "left" ? 700 : 600,
                 color: s.key === "left" && spine.overBy > 0 ? "var(--over)" : "var(--ink)",
-                opacity: i === 1 ? 0.65 : 1,
+                opacity: i === 1 ? 0.6 : 1,
+                fontVariantNumeric: "tabular-nums",
               }}
             >
               {show(s.value)}

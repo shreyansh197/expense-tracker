@@ -12,14 +12,17 @@
  */
 import type { CategoryId, CategoryMeta } from "@/types";
 
-const TINTS: Record<string, string> = {
-  "eat-out": "#C4441A",
+export const TINTS: Record<string, string> = {
+  // Ochre, not red: red is reserved for "over", and Eat Out used to be the
+  // exact same colour, so a day of meals out read as a day over budget.
+  "eat-out": "#8F7100",
   transport: "#2A50C0",
   groceries: "#23744F",
   shopping: "#A8306F",
   miscellaneous: "#4A473F",
   subscriptions: "#6A43C2",
-  "credit-card": "#9E2F2F",
+  // Slate: a card bill is a payment, not an alarm.
+  "credit-card": "#4E5A6E",
   internet: "#1F5F86",
   "sip-nps": "#0F7373",
 };

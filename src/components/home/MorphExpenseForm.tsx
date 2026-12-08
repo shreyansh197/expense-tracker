@@ -12,7 +12,9 @@ import type { CategoryId, CategoryMeta } from "@/types";
 export interface FormLedger {
   month: number;
   year: number;
-  remaining: number;
+  /** Budget left after spending AND the recurring still to come; negative
+   *  when over. What "then ₹X a day" is worked out from. */
+  free: number;
   daysRemaining: number;
   categories: CategoryMeta[];
   colors: Record<string, string>;
@@ -261,7 +263,7 @@ export function MorphExpenseForm({
 
   // What a day looks like after this is logged — shown live as you type, so
   // the cost of the spend is visible before you commit to it.
-  const after = getAllowanceAfter(ledger.remaining, ledger.daysRemaining, value);
+  const after = getAllowanceAfter(ledger.free, ledger.daysRemaining, value);
   const afterLine =
     ledger.daysRemaining <= 0
       ? "LAST DAY OF THE MONTH"

@@ -13,11 +13,12 @@ import { HomeToast } from "@/components/home/HomeToast";
 import { MorphExpenseForm } from "@/components/home/MorphExpenseForm";
 import { useQuickAdd } from "@/components/home/useQuickAdd";
 import { Stamp } from "@/components/paper/Stamp";
+import { usePageEnter } from "@/components/paper/usePageEnter";
 import { useYouLedger } from "./useYouLedger";
+import { useEveningNudge } from "./useEveningNudge";
+import { Btn, Group, Row, Switch } from "./parts";
+import { PhotoMount } from "./PhotoMount";
 import "@/components/paper/paper.css";
-
-/** Where everything that has not been redesigned yet still lives. */
-const ADVANCED = "/settings/advanced";
 
 /**
  * You.
@@ -46,7 +47,13 @@ export function YouScreen() {
   const you = useYouLedger();
   const [busy, setBusy] = useState(false);
 
-  const nudgeOn = settings.notificationPrefs?.enabled ?? false;
+  const enter = usePageEnter();
+  const nudge = useEveningNudge();
+  const nudgeOn = nudge.on;
+  const nudgeBusy = nudge.busy;
+  const nudgeMsg = nudge.message;
+  const toggleNudge = nudge.toggle;
+
   const work = settings.businessMode ?? false;
   // Nothing to boast about in the first week: a stamp reading "keeping it
   // since 2024" on an account four days old is worth less than no stamp,
@@ -66,6 +73,7 @@ export function YouScreen() {
   return (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
+        className={enter}
         style={{
           // width + border-box, not margin auto alone: `margin: 0 auto`
           // on a column flex item turns off the stretch that would have
@@ -85,7 +93,7 @@ export function YouScreen() {
           className="es-display"
           style={{ fontSize: 28, margin: "0 0 -3px", padding: "0 4px", letterSpacing: "-0.6px" }}
         >
-          Settings
+          You
         </h1>
 
         {earned && (
@@ -136,11 +144,11 @@ export function YouScreen() {
             value={`${you.categoryCount} · ${you.cappedCount} capped`}
           />
           <Row
-            href={ADVANCED}
+            href="/settings/recurring"
             label="Recurring"
             value={you.recurringCount ? `${formatCurrency(you.recurringTotal)} a month` : "None yet"}
           />
-          <Row href={ADVANCED} label="Currency" value={settings.currency} />
+          <Row href="/settings/currency" label="Currency" value={settings.currency} />
         </Group>
 
         <Group label="Work" delay=".14s">
@@ -178,7 +186,7 @@ export function YouScreen() {
                   style={{
                     padding: "7px 11px",
                     borderRadius: 7,
-                    fontSize: 10,
+                    fontSize: 11,
                     letterSpacing: "1.3px",
                     textTransform: "uppercase",
                     background: theme === t ? "var(--ink)" : "transparent",
@@ -192,7 +200,7 @@ export function YouScreen() {
             </span>
           </div>
           <Row
-            href={ADVANCED}
+            href="/settings/lock"
             label="Lock with a PIN"
             sub="Asked for after a few minutes away"
             value={pinOn ? "On" : "Off"}
@@ -202,32 +210,29 @@ export function YouScreen() {
               Evening nudge
               <br />
               <span style={{ fontSize: 11.5, color: "var(--ink-3)" }}>
-                If nothing was written down that day
+                If nothing was logged that day
               </span>
             </span>
             <span style={{ fontSize: 13.5, color: "var(--ink-3)" }}>{nudgeOn ? "On" : "Off"}</span>
-            <Switch
-              on={nudgeOn}
-              label="Evening nudge"
-              onToggle={() =>
-                updateSettings({
-                  notificationPrefs: { ...(settings.notificationPrefs ?? {}), enabled: !nudgeOn },
-                })
-              }
-            />
+            <Switch on={nudgeOn} label="Evening nudge" onToggle={() => void toggleNudge()} disabled={nudgeBusy} />
           </div>
+          {nudgeMsg && (
+            <p role="alert" style={{ fontSize: 12, color: "var(--over)", margin: "0 0 10px" }}>
+              {nudgeMsg}
+            </p>
+          )}
         </Group>
 
         <section className="es-fade" style={{ animationDelay: ".22s" }}>
           <p className="es-grp">Your data</p>
           <div className="es-set">
-            <Row href={ADVANCED} label="Take a copy" value="CSV or JSON" />
-            <Row href={ADVANCED} label="Bring entries in" value="From a file" />
+            <Row href="/settings/data#copy" label="Take a copy" value="Spreadsheet" />
+            <Row href="/settings/data#import" label="Bring entries in" value="From a CSV" />
           </div>
           {/* Out of the card on purpose. It was one mis-tap from Take a
               copy, in the same weight, with the same arrow. */}
           <div style={{ padding: "17px 5px 0" }}>
-            <Link href={ADVANCED} style={{ fontSize: 13.5, color: "var(--over)", textDecoration: "none" }}>
+            <Link href="/settings/data#delete" style={{ fontSize: 13.5, color: "var(--over)", textDecoration: "none" }}>
               Delete everything
             </Link>
             <p style={{ fontSize: 11.5, color: "var(--ink-3)", margin: "4px 0 0" }}>
@@ -238,60 +243,39 @@ export function YouScreen() {
         </section>
 
         <Group label="Account" delay=".26s">
-          <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "13px 0 12px" }}>
-            <div style={{ position: "relative", width: 60, height: 60, flex: "none" }}>
-              {/* Corner mounts over blank paper, the way a photograph is
-                  held into a ledger. Not a circle with an initial in it. */}
-              <div style={{ width: 60, height: 60, borderRadius: 3, background: "var(--rule-2)" }} />
-              {CORNERS.map((c) => (
-                <span key={c.k} style={{ position: "absolute", width: 0, height: 0, borderStyle: "solid", ...c.s }} />
-              ))}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p className="es-display" style={{ fontSize: 19, margin: 0 }}>
+          {/* The card is the name-and-email row: a separate row repeating
+              the name directly under it was the same thing said twice. */}
+          <Link href="/settings/account" className="es-srow" style={{ gap: 13, padding: "13px 0 12px" }}>
+            <PhotoMount src={user?.avatarUrl} size={60} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="es-display" style={{ display: "block", fontSize: 19 }}>
                 {user?.name ?? "Your account"}
-              </p>
-              <p
+              </span>
+              <span
                 style={{
+                  display: "block",
                   fontSize: 12.5,
                   color: "var(--ink-3)",
-                  margin: "3px 0 0",
+                  marginTop: 3,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
                 }}
               >
                 {user?.email ?? "Not signed in"}
-              </p>
-            </div>
-          </div>
-          <Row href={ADVANCED} label="Name and email" value={user?.name ?? "—"} />
-          <Row href={ADVANCED} label="Password" value="••••••••" />
-          <Row href={ADVANCED} label="Two-step sign in" value="Manage" />
-          <Row href={ADVANCED} label="Everything else" value="The old settings" />
+              </span>
+            </span>
+            <span className="es-arr" aria-hidden="true">
+              →
+            </span>
+          </Link>
+          <Row href="/settings/security" label="Sign in & security" sub="Password, two-step, your devices" value="" />
         </Group>
 
         <footer className="es-fade" style={{ animationDelay: ".3s", padding: "0 4px", display: "flex", flexDirection: "column", gap: 11 }}>
-          <button
-            type="button"
-            className="es-btn es-press es-mono"
-            onClick={signOut}
-            disabled={busy}
-            style={{
-              width: "100%",
-              height: 46,
-              borderRadius: 14,
-              border: "1px solid var(--rule)",
-              background: "none",
-              fontSize: 10.5,
-              letterSpacing: "1.5px",
-              textTransform: "uppercase",
-              color: "var(--ink-2)",
-              opacity: busy ? 0.5 : 1,
-            }}
-          >
+          <Btn onClick={signOut} disabled={busy} style={{ width: "100%" }}>
             {busy ? "Signing out…" : "Sign out"}
-          </button>
+          </Btn>
           <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
             <Link href="/privacy" style={{ fontSize: 11.5, color: "var(--ink-3)", textDecoration: "none" }}>
               Privacy
@@ -308,7 +292,6 @@ export function YouScreen() {
       <HomeDock
         morphingOrigin={quick.morphingOrigin}
         onAdd={quick.handleAdd}
-        loggedToday={you.loggedToday}
       />
 
       <MorphExpenseForm
@@ -324,96 +307,5 @@ export function YouScreen() {
         onDelete={() => {}}
       />
     </div>
-  );
-}
-
-const CORNERS = [
-  { k: "tl", s: { top: 0, left: 0, borderWidth: "13px 13px 0 0", borderColor: "var(--rule) transparent transparent transparent" } },
-  { k: "tr", s: { top: 0, right: 0, borderWidth: "0 13px 13px 0", borderColor: "transparent var(--rule) transparent transparent" } },
-  { k: "bl", s: { bottom: 0, left: 0, borderWidth: "13px 0 0 13px", borderColor: "transparent transparent transparent var(--rule)" } },
-  { k: "br", s: { bottom: 0, right: 0, borderWidth: "0 0 13px 13px", borderColor: "transparent transparent var(--rule) transparent" } },
-] as const;
-
-function Group({ label, delay, children }: { label: string; delay: string; children: React.ReactNode }) {
-  return (
-    <section className="es-fade" style={{ animationDelay: delay }}>
-      <p className="es-grp">{label}</p>
-      <div className="es-set">{children}</div>
-    </section>
-  );
-}
-
-function Row({
-  href,
-  label,
-  sub,
-  value,
-  figure,
-}: {
-  href: string;
-  label: string;
-  sub?: string;
-  value: string;
-  figure?: boolean;
-}) {
-  return (
-    <Link href={href} className="es-srow">
-      <span style={{ flex: 1, fontSize: 14.5 }}>
-        {label}
-        {sub && (
-          <>
-            <br />
-            <span style={{ fontSize: 11.5, color: "var(--ink-3)" }}>{sub}</span>
-          </>
-        )}
-      </span>
-      <span
-        className={figure ? "es-mono" : undefined}
-        style={{ fontSize: figure ? 14 : 13.5, color: figure ? "var(--ink)" : "var(--ink-3)" }}
-      >
-        {value}
-      </span>
-      {/* A chevron is an iOS idiom. This is the system's own label face. */}
-      <span className="es-arr" aria-hidden="true">
-        →
-      </span>
-    </Link>
-  );
-}
-
-function Switch({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onToggle}
-      style={{
-        width: 40,
-        height: 23,
-        borderRadius: 12,
-        flex: "none",
-        border: "none",
-        padding: 0,
-        position: "relative",
-        cursor: "pointer",
-        background: on ? "var(--ink)" : "var(--rule)",
-        transition: "background .22s",
-      }}
-    >
-      <span
-        style={{
-          position: "absolute",
-          top: 3,
-          left: on ? 20 : 3,
-          width: 17,
-          height: 17,
-          borderRadius: 9,
-          background: "var(--card)",
-          transition: "left .22s cubic-bezier(.3,1.3,.5,1)",
-        }}
-      />
-    </button>
   );
 }

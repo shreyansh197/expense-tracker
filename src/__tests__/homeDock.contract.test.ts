@@ -47,21 +47,16 @@ describe("the dock", () => {
     expect(dock).toContain('width: "auto"');
   });
 
-  test("the plus says whether today has been written down", () => {
-    // Solid once something has, a ring until then: the same grammar as
-    // the day bubbles on Home.
-    expect(dock).toContain("loggedToday");
-    // Inside the button, drawn in the dock's own ink on the light face —
-    // no cut-out ring, which is what turned it into a badge when it hung
-    // outside on the dark bar.
-    expect(dock).toContain("inset 0 0 0 1.5px var(--dock)");
-    expect(dock).not.toContain("2px solid var(--dock)");
-    expect(dock).toContain("top: 8");
-    expect(dock).toContain("right: 8");
+  test("the plus is only a plus", () => {
+    // It carried a dot for "logged today" — unexplained, and wired up on
+    // one screen of three, so on Home and Month it was always filled.
+    // Home's day dots already say it.
+    expect(dock).not.toContain("loggedToday");
+    expect(dock).not.toContain("inset 0 0 0 1.5px var(--dock)");
     // And it is a plus, not two words — which is what frees the room
     // for a fourth tab at all.
     expect(dock).not.toContain("Add spend<");
-    expect(dock).toContain('aria-label="Add spend"');
+    expect(dock).toContain('aria-label="Log a spend"');
   });
 
   test("the ghost that flies out of the plus is the plus", () => {

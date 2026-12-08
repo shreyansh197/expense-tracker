@@ -261,12 +261,12 @@ export function MonthScreen() {
 
   const morphingOrigin = seed && !open ? seed.origin : null;
 
-  // What is "remaining" here is headroom after committed payments, which is
-  // the honest figure for "then X a day" inside the form.
+  // Free = headroom after committed payments (negative when over) — the
+  // same figure Home's daily number is built on.
   const formLedger: FormLedger = {
     month: ledger.month,
     year: ledger.year,
-    remaining: ledger.spine.headroom,
+    free: ledger.spine.headroom - ledger.spine.overBy,
     daysRemaining: ledger.forecast.remainingDays,
     categories: ledger.meta,
     colors: ledger.colors,

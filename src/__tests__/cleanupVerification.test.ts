@@ -191,15 +191,11 @@ describe("Dashboard page uses new components", () => {
 
 describe("New component files exist", () => {
   const newFiles = [
-    "components/dashboard/UpcomingStream.tsx",
-    "components/settings/NotificationSettings.tsx",
     "hooks/useNotifications.ts",
     "lib/pushSubscription.ts",
     "app/api/push/subscribe/route.ts",
     "app/api/push/send/route.ts",
     "app/api/push/vapid-key/route.ts",
-    // New feature files
-    "components/expenses/QuickTemplates.tsx",
   ];
 
   for (const file of newFiles) {

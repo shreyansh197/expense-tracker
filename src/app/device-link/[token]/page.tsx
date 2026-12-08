@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberReturn } from "@/lib/returnTo";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Smartphone, Loader2, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
@@ -17,7 +18,9 @@ export default function DeviceLinkPage() {
 
   const handleAccept = async () => {
     if (!isAuthenticated) {
-      router.push(`/login?device-link=${token}`);
+      // Sign in first, then come straight back here to accept.
+      rememberReturn(`/device-link/${token}`);
+      router.push("/");
       return;
     }
 

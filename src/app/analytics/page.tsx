@@ -18,7 +18,7 @@ import { MonthScreen } from "@/components/month/MonthScreen";
 export default function MonthPage() {
   return (
     <Suspense>
-      <AppShell hideBottomNav>
+      <AppShell>
         <MonthScreen />
       </AppShell>
     </Suspense>

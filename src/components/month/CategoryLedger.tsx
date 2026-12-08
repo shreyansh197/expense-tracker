@@ -128,14 +128,14 @@ export function CategoryLedger({ ledger, formatCurrency, onPick }: CategoryLedge
                 {(r.committed > 0 || r.overBudget) && (
                   <div style={{ display: "flex", gap: 12, marginTop: 7 }}>
                     {r.committed > 0 && (
-                      <span className="es-mono" style={{ fontSize: 10, letterSpacing: ".8px", color: "var(--ink-4)" }}>
+                      <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".8px", color: "var(--ink-4)" }}>
                         {r.committed === r.total
                           ? "ALL RECURRING"
                           : `${formatCurrency(r.committed)} RECURRING`}
                       </span>
                     )}
                     {r.overBudget && r.budget !== null && (
-                      <span className="es-mono" style={{ fontSize: 10, letterSpacing: ".8px", color: "var(--over)" }}>
+                      <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".8px", color: "var(--over)" }}>
                         {formatCurrency(Math.round(subMoney(r.total, r.budget)))} OVER
                       </span>
                     )}
@@ -162,7 +162,7 @@ export function CategoryLedger({ ledger, formatCurrency, onPick }: CategoryLedge
                         paddingLeft: 14,
                       }}
                     >
-                      <span className="es-mono" style={{ fontSize: 10, color: "var(--ink-4)", flex: "none" }}>
+                      <span className="es-mono" style={{ fontSize: 11, color: "var(--ink-4)", flex: "none" }}>
                         {String(e.day).padStart(2, "0")}
                       </span>
                       <span

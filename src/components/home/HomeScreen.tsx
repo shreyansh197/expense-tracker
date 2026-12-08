@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRecurringExpenses } from "@/hooks/useRecurringExpenses";
+import { useRouter } from "next/navigation";
+import { useRecurringExpenses, type AutoLogged } from "@/hooks/useRecurringExpenses";
+import { sumMoney } from "@/lib/money";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
@@ -19,6 +21,9 @@ import { DayReceipt } from "./DayReceipt";
 import { QuickLogRow } from "./QuickLogRow";
 import { HomeDock } from "./HomeDock";
 import { HomeToast } from "./HomeToast";
+import { HomeSlipCard } from "./HomeSlipCard";
+import { useHomeSlip, useRecapFilmData } from "./useHomeSlip";
+import { MonthRecapFilm } from "./MonthRecapFilm";
 import { MorphExpenseForm, type FormDraft, type FormSeed } from "./MorphExpenseForm";
 import "@/components/paper/paper.css";
 
@@ -51,7 +56,6 @@ export function HomeScreen() {
   // because Home is the screen people land on: the first auto-logs recurring
   // expenses when they fall due, the second owns the push subscription
   // lifecycle and the budget milestone alerts.
-  useRecurringExpenses(currentMonth, currentYear);
   useNotifications(currentMonth, currentYear, ledger.expenses);
 
   // SSR renders with no workspace, so hold the first paint until the client
@@ -91,6 +95,32 @@ export function HomeScreen() {
     setToast({ text, color, undo });
     toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   }, []);
+
+  // Recurring payments log themselves when they fall due; say which, by
+  // name, in the same toast every other log uses — a count ("Applied 2
+  // recurring expenses") told nobody what had just left their budget.
+  const ledgerRef = useRef(ledger);
+  useEffect(() => {
+    ledgerRef.current = ledger;
+  }, [ledger]);
+  const onAutoLogged = useCallback(
+    (items: AutoLogged[]) => {
+      const l = ledgerRef.current;
+      const first = items[0];
+      const name = first.remark?.trim() || l.categoryName(first.category);
+      const text =
+        items.length === 1
+          ? `${name} ${formatCurrency(Math.round(first.amount))} logged — it was due${first.day === new Date().getDate() ? " today" : ""}`
+          : `${items.length} repeating payments logged · ${formatCurrency(Math.round(sumMoney(items.map((i) => i.amount))))}`;
+      flash(text, l.colors[first.category] ?? "var(--ink-3)", null);
+    },
+    [flash, formatCurrency],
+  );
+  useRecurringExpenses(currentMonth, currentYear, onAutoLogged);
+
+  const { slip, dismiss: dismissSlip } = useHomeSlip(ledger.expenses);
+  const recapFilm = useRecapFilmData(slip, ledger.colors, ledger.categoryName, symbol);
+  const router = useRouter();
 
   // ── opening and closing the form ──────────────────────────────
 
@@ -354,13 +384,15 @@ export function HomeScreen() {
   const needsBudget = mounted && ledger.budget <= 0;
 
   const flipLabel = mode === "day" ? "Show the month's remaining amount" : "Show the daily amount";
-  const heroValue = mode === "day" ? ledger.perDay : ledger.remaining;
+  const heroValue = mode === "day" ? ledger.perDay : ledger.free;
   const heroCaption =
     mode === "day"
       ? ledger.daysRemaining > 0
         ? `a day, for the next ${ledger.daysRemaining} ${ledger.daysRemaining === 1 ? "day" : "days"}`
         : "left for the last day"
-      : `left of ${formatCurrency(ledger.budget)} this month`;
+      : ledger.committedToCome > 0
+        ? `free after ${formatCurrency(ledger.committedToCome)} of bills to come`
+        : `left of ${formatCurrency(ledger.budget)} this month`;
 
   return (
     <div className="es-home">
@@ -458,7 +490,7 @@ export function HomeScreen() {
               spend this month?
             </span>
             <Link
-              href="/settings"
+              href="/settings/budget"
               className="es-press"
               style={{
                 height: 44,
@@ -490,6 +522,31 @@ export function HomeScreen() {
               flipLabel={flipLabel}
             />
           </div>
+        )}
+
+        {slip && slip.kind === "nudge" && !needsBudget && ledger.isCurrentMonth && (
+          <HomeSlipCard
+            key={slip.key}
+            slip={slip}
+            formatCurrency={formatCurrency}
+            onDismiss={dismissSlip}
+            onOpenMonth={(m, y) => {
+              setMonth(m, y);
+              router.push("/analytics");
+            }}
+          />
+        )}
+
+        {slip && slip.kind === "recap" && recapFilm && !needsBudget && ledger.isCurrentMonth && (
+          <MonthRecapFilm
+            key={slip.key}
+            data={recapFilm}
+            onClose={() => dismissSlip(slip)}
+            onSeeMonth={() => {
+              setMonth(slip.month, slip.year);
+              router.push("/analytics");
+            }}
+          />
         )}
 
         <BubbleCalendar

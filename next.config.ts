@@ -42,6 +42,18 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
     ],
   },
+  // Screens retired in the redesign. Old bookmarks, home-screen shortcuts and
+  // links in emails still point at them, so send each to where its job lives
+  // now instead of a 404.
+  async redirects() {
+    return [
+      { source: "/expenses", destination: "/analytics", permanent: false },
+      { source: "/category/:slug", destination: "/analytics", permanent: false },
+      { source: "/settings/advanced", destination: "/settings", permanent: false },
+      { source: "/landing", destination: "/", permanent: false },
+      { source: "/login", destination: "/", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

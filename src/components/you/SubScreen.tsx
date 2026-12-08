@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { markBack, usePageEnter } from "@/components/paper/usePageEnter";
 import type { ReactNode } from "react";
 import "@/components/paper/paper.css";
 
@@ -9,10 +10,22 @@ import "@/components/paper/paper.css";
  * page. No dock — on a drill-in the way out is the way you came, and a
  * dock here would offer three ways to leave a screen with one job.
  */
-export function SubScreen({ title, children }: { title: string; children: ReactNode }) {
+export function SubScreen({
+  title,
+  children,
+  back = "/settings",
+  backLabel = "Back to settings",
+}: {
+  title: string;
+  children: ReactNode;
+  back?: string;
+  backLabel?: string;
+}) {
+  const enter = usePageEnter();
   return (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
+        className={enter}
         style={{
           // width + border-box, not margin auto alone: `margin: 0 auto`
           // on a column flex item turns off the stretch that would have
@@ -28,10 +41,11 @@ export function SubScreen({ title, children }: { title: string; children: ReactN
           gap: 14,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}>
           <Link
-            href="/settings"
-            aria-label="Back to settings"
+            href={back}
+            onClick={markBack}
+            aria-label={backLabel}
             className="es-press"
             style={{
               width: 38,
@@ -61,7 +75,11 @@ export function SubScreen({ title, children }: { title: string; children: ReactN
             {title}
           </h1>
         </div>
-        {children}
+        {/* Each slip arrives a beat after the one above it, so the page
+            assembles top-down instead of appearing whole. */}
+        <div className="es-stagger" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberReturn } from "@/lib/returnTo";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -43,8 +44,9 @@ export default function InvitePage() {
 
   const handleAccept = async () => {
     if (!isAuthenticated) {
-      // Redirect to register/login with invite context
-      router.push(`/login?invite=${token}`);
+      // Sign in first, then come straight back here to accept.
+      rememberReturn(`/invite/${token}`);
+      router.push("/");
       return;
     }
 

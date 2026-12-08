@@ -9,12 +9,6 @@ interface HomeDockProps {
   /** Hidden while the Add form has morphed out of it. */
   morphingOrigin: string | null;
   onAdd: (el: HTMLElement) => void;
-  /**
-   * Whether anything has been written down today. The plus carries a ring
-   * when nothing has, filled once something is — which is the same
-   * grammar as the day bubbles on Home, where solid means it happened.
-   */
-  loggedToday?: boolean;
 }
 
 interface DockLink {
@@ -58,7 +52,7 @@ const useMeasure = typeof window === "undefined" ? useEffect : useLayoutEffect;
  * after you rather than cutting, which is the only thing that tells you
  * they are one strip and not three buttons.
  */
-export function HomeDock({ morphingOrigin, onAdd, loggedToday = true }: HomeDockProps) {
+export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { settings } = useSettings();
@@ -237,7 +231,7 @@ export function HomeDock({ morphingOrigin, onAdd, loggedToday = true }: HomeDock
         type="button"
         className="es-btn es-press"
         data-es-origin="ADD"
-        aria-label="Add spend"
+        aria-label="Log a spend"
         onClick={(e) => onAdd(e.currentTarget)}
         style={{
           position: "relative",
@@ -265,29 +259,10 @@ export function HomeDock({ morphingOrigin, onAdd, loggedToday = true }: HomeDock
         >
           <path d="M12 5v14M5 12h14" />
         </svg>
-        {/* Solid once something has been written down today, a ring until
-            then. Nothing is said out loud; the evening nudge finally has
-            somewhere to live that is not a notification.
-
-            Inside the button, top right, as the canvas drew it. It was
-            briefly hung off the outside corner because at 8x zoom the ring
-            looked like it could read as a degree sign — but it does not at
-            the size a thumb sees, and outside the button it needed a 2px
-            cut-out ring to survive the dark dock, which made it a badge
-            rather than a mark. */}
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            top: 8,
-            right: 8,
-            width: 7,
-            height: 7,
-            borderRadius: 4,
-            background: loggedToday ? "var(--dock)" : "transparent",
-            boxShadow: loggedToday ? "none" : "inset 0 0 0 1.5px var(--dock)",
-          }}
-        />
+        {/* No mark on the plus. A dot here once said whether anything had
+            been logged today, but it was a sign people had to be told the
+            meaning of — on the one button everyone uses — and Home's own
+            day dots already say it in a place built to. */}
       </button>
     </nav>
   );

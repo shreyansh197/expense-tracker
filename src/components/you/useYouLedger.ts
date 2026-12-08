@@ -7,13 +7,14 @@ import { useSettings } from "@/hooks/useSettings";
 import { db } from "@/lib/db";
 import { addMoney } from "@/lib/money";
 import { getAllCategories } from "@/lib/categories";
+import { committedPerMonth } from "@/lib/recurring";
 
 /** One mark per month kept, oldest first. Two years is as far back as a row of them reads. */
 export const MARKS = 21;
 
 export interface YouLedger {
   loading: boolean;
-  /** Everything ever written down. */
+  /** Everything ever logged. */
   entries: number;
   /** The first month with anything in it, as "Mar 2024". */
   since: string | null;
@@ -21,7 +22,7 @@ export interface YouLedger {
   monthsUnder: number;
   /** Most recent MARKS months, oldest first. Hollow where the month went over. */
   marks: { key: string; over: boolean }[];
-  /** Whether anything has been written down today. */
+  /** Whether anything has been logged today. */
   loggedToday: boolean;
   budget: number;
   monthOverride: number | null;
@@ -105,7 +106,8 @@ export function useYouLedger(): YouLedger {
       loggedToday: raw.today,
       budget: budgets[thisKey] ?? settings.salary,
       monthOverride: budgets[thisKey] ?? null,
-      recurringTotal: recurring.reduce((a, r) => addMoney(a, r.amount), 0),
+      // Each rule's monthly share: a yearly premium is a twelfth of itself a month.
+      recurringTotal: committedPerMonth(recurring),
       recurringCount: recurring.length,
       categoryCount: cats.length,
       cappedCount: cats.filter((c) => (caps[c.id] ?? 0) > 0).length,

@@ -21,6 +21,10 @@ interface SwipeRowProps {
    * stays where it was and only the paper gets wider.
    */
   bleed?: number;
+  /** Peek the tray open and shut once, to show the row can be swiped.
+   *  The caller decides when (once per person, on the first row). */
+  hint?: boolean;
+  onHinted?: () => void;
 }
 
 /** Each action is this wide; the tray is twice it. */
@@ -84,6 +88,8 @@ export function SwipeRow({
   label,
   surface = "var(--card)",
   bleed = 0,
+  hint = false,
+  onHinted,
 }: SwipeRowProps) {
   const [dx, setDx] = useState(0);
   const [settling, setSettling] = useState(true);
@@ -105,6 +111,32 @@ export function SwipeRow({
   const after = useCallback((ms: number, fn: () => void) => {
     timers.current.push(setTimeout(fn, ms));
   }, []);
+
+  // The peek: the real tray, opened a little and closed again, so the hint
+  // is the gesture itself rather than a caption describing it.
+  const onHintedRef = useRef(onHinted);
+  useEffect(() => {
+    onHintedRef.current = onHinted;
+  }, [onHinted]);
+  useEffect(() => {
+    if (!hint) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      onHintedRef.current?.();
+      return;
+    }
+    const open = setTimeout(() => {
+      setSettling(true);
+      setDx(-ACTION_W * 1.1);
+    }, 1100);
+    const shut = setTimeout(() => {
+      setDx(0);
+      onHintedRef.current?.();
+    }, 1100 + 850);
+    return () => {
+      clearTimeout(open);
+      clearTimeout(shut);
+    };
+  }, [hint]);
 
   useEffect(() => {
     const pending = timers.current;

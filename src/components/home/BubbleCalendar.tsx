@@ -67,7 +67,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
           <span
             key={i}
             className="es-mono"
-            style={{ textAlign: "center", fontSize: 10, color: "var(--ink-4)" }}
+            style={{ textAlign: "center", fontSize: 11, color: "var(--ink-4)" }}
           >
             {w}
           </span>
@@ -151,12 +151,12 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
               <span
                 style={{
                   position: "absolute",
-                  fontSize: inDot ? 10 : 11,
+                  fontSize: 11,
                   fontWeight: inDot ? 600 : 500,
                   color: inDot
                     ? "var(--card)"
                     : !tappable
-                      ? "var(--ink-5)"
+                      ? "var(--ink-4)"
                       : "var(--ink-3)",
                 }}
               >

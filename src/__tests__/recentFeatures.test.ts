@@ -7,8 +7,8 @@
  *  - CategoryManager merge guard: stale UI cleared on null workspace
  */
 
-import { parseCSV, autoMapHeaders, convertRow } from "../components/expenses/CSVImportWizard";
-import type { MappedField } from "../components/expenses/CSVImportWizard";
+import { parseCSV, autoMapHeaders, convertRow } from "../lib/csvImport";
+import type { MappedField } from "../lib/csvImport";
 import type { RecurringFrequency } from "../types";
 import * as fs from "fs";
 import * as path from "path";

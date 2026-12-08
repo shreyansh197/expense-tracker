@@ -36,7 +36,6 @@ jest.mock("@/hooks/useDexieQuery", () => ({ useDexieQuery: () => [] }));
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { db } from "@/lib/db";
-import { reassignExpenseCategory } from "@/lib/expenseOps";
 import { useExpenses } from "@/hooks/useExpenses";
 
 const expense = (over: Record<string, unknown> = {}) => ({
@@ -62,30 +61,7 @@ beforeEach(async () => {
   await db.calcCache.clear();
 });
 
-describe("reassignExpenseCategory (category merge)", () => {
-  test("moves matching expenses and queues one sync mutation per expense", async () => {
-    const moved = [expense(), expense(), expense({ month: 4 })];
-    const untouched = [
-      expense({ category: "groceries" }),
-      expense({ workspaceId: OTHER_WS }),
-      expense({ deletedAt: 5 }),
-    ];
-    await db.expenses.bulkPut([...moved, ...untouched]);
-
-    expect(await reassignExpenseCategory(WS, "food-1234", "groceries")).toBe(3);
-
-    for (const e of moved) expect((await db.expenses.get(e.id))?.category).toBe("groceries");
-    expect((await db.expenses.get(untouched[1].id))?.category).toBe("food-1234"); // other workspace
-    expect((await db.expenses.get(untouched[2].id))?.category).toBe("food-1234"); // deleted row
-
-    const queued = await db.mutations.toArray();
-    expect(queued).toHaveLength(3);
-    expect(new Set(queued.map((m) => m.id))).toEqual(new Set(moved.map((e) => e.id)));
-    for (const m of queued) {
-      expect(m).toMatchObject({ table: "expenses", operation: "upsert", workspaceId: WS, data: { category: "groceries" } });
-    }
-    expect(new Set(queued.map((m) => m.idempotencyKey)).size).toBe(3);
-  });
+describe("expense actions", () => {
 
   describe("expense actions with an encryption key (async encryption)", () => {
     beforeEach(() => mockHasKey.mockReturnValue(true));
@@ -97,12 +73,6 @@ describe("reassignExpenseCategory (category merge)", () => {
       await hook.addExpense(input);
       const [row] = await db.expenses.toArray();
       await hook.updateExpense(row.id, { amount: 11 });
-      expect(mockEncryptedInTransaction).toEqual([false, false]);
-    });
-
-    test("category merge encrypts before opening the transaction", async () => {
-      await db.expenses.bulkPut([expense(), expense()]);
-      await reassignExpenseCategory(WS, "food-1234", "groceries");
       expect(mockEncryptedInTransaction).toEqual([false, false]);
     });
 
@@ -140,12 +110,6 @@ describe("reassignExpenseCategory (category merge)", () => {
       await useExpenses(3, 2025).deleteExpenses(rows.map((r) => r.id));
       expect(await db.expenses.count()).toBe(0);
       expect(await db.mutations.count()).toBe(3);
-    }, 5000);
-
-    test("category merge queues every change", async () => {
-      await db.expenses.bulkPut([expense(), expense()]);
-      expect(await reassignExpenseCategory(WS, "food-1234", "groceries")).toBe(2);
-      expect(await db.mutations.count()).toBe(2);
     }, 5000);
 
     test("a failed queue write still rolls the whole action back", async () => {
@@ -187,47 +151,5 @@ describe("reassignExpenseCategory (category merge)", () => {
       expect(await db.expenses.get(e.id)).toEqual(e);
       expect(await db.mutations.count()).toBe(0);
     });
-  });
-
-  test("bumps updatedAt so the change wins last-writer-wins merges", async () => {
-    const e = expense();
-    await db.expenses.put(e);
-    await reassignExpenseCategory(WS, "food-1234", "groceries");
-    expect((await db.expenses.get(e.id))!.updatedAt).toBeGreaterThan(e.updatedAt);
-  });
-
-  test("invalidates cached calculations for every affected month only", async () => {
-    await db.expenses.bulkPut([expense({ month: 3 }), expense({ month: 4 })]);
-    await db.calcCache.bulkPut([
-      { key: `${WS}-3-2025` }, { key: `${WS}-4-2025` }, { key: `${WS}-5-2025` },
-    ] as never[]);
-    await reassignExpenseCategory(WS, "food-1234", "groceries");
-    expect((await db.calcCache.toArray()).map((r) => (r as { key: string }).key)).toEqual([`${WS}-5-2025`]);
-  });
-
-  test("merging a category into itself, or an empty one, queues nothing", async () => {
-    await db.expenses.put(expense());
-    expect(await reassignExpenseCategory(WS, "food-1234", "food-1234")).toBe(0);
-    expect(await reassignExpenseCategory(WS, "nothing-here", "groceries")).toBe(0);
-    expect(await db.mutations.count()).toBe(0);
-  });
-
-  test("rolls back expense changes and queued mutations when queueing fails", async () => {
-    const rows = [expense(), expense()];
-    await db.expenses.bulkPut(rows);
-    const add = jest.spyOn(db.mutations, "add");
-    const originalAdd = add.getMockImplementation();
-    let calls = 0;
-    add.mockImplementation(function (...args) {
-      if (++calls === 2) return Dexie.Promise.reject(new Error("queue full"));
-      return originalAdd!.apply(db.mutations, args);
-    });
-    try {
-      await expect(reassignExpenseCategory(WS, "food-1234", "groceries")).rejects.toThrow("queue full");
-      expect((await db.expenses.toArray()).map((e) => e.category)).toEqual(["food-1234", "food-1234"]);
-      expect(await db.mutations.count()).toBe(0);
-    } finally {
-      add.mockRestore();
-    }
   });
 });

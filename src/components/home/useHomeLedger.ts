@@ -7,7 +7,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { useCalculationsContext } from "@/contexts/CalculationsContext";
 import { getAllCategories } from "@/lib/categories";
 import { getDaysInMonth } from "@/lib/utils";
-import { sumMoney } from "@/lib/money";
+import { subMoney, sumMoney } from "@/lib/money";
 import {
   getEvenDailyShare,
   getDaySummaries,
@@ -37,9 +37,16 @@ export interface HomeLedger {
   budget: number;
   spent: number;
   remaining: number;
+  /** Recurring payments still due this month (today's included until they
+   *  are logged). Drawn as rings; already spoken for. */
+  committedToCome: number;
+  /** remaining − committedToCome: the money that is actually free. The same
+   *  figure Month calls headroom, so the two screens never disagree. */
+  free: number;
   /** Budget ÷ days in month: the line between a black dot and a red one. */
   dailyShare: number;
-  /** What is left per remaining day. Negative when the month is overspent. */
+  /** What is free per remaining day, after the recurring still to come.
+   *  Negative when the month is overspent. */
   perDay: number;
 
   expenses: Expense[];
@@ -94,7 +101,16 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
     const remaining = calcs.remaining;
     const daysRemaining = calcs.daysRemaining;
     const dailyShare = getEvenDailyShare(budget, daysInMonth);
-    const perDay = daysRemaining > 0 ? Math.floor(remaining / daysRemaining) : remaining;
+    // Same window as Month's forecast (from today, unlogged only), so rent
+    // being auto-logged on the 1st moves money from "to come" to "spent"
+    // and the daily figure does not jump.
+    const committedToCome = sumMoney(
+      Array.from(
+        getPlannedByDay(settings.recurringExpenses ?? [], expenses, month, year, Math.max(1, today)).values(),
+      ).map((items) => getPlannedTotal(items)),
+    );
+    const free = subMoney(remaining, committedToCome);
+    const perDay = daysRemaining > 0 ? Math.floor(free / daysRemaining) : free;
 
     const summaries = getDaySummaries(expenses, month, year, dailyShare);
     // Only days still ahead get a dashed ring; a recurring payment whose day
@@ -130,6 +146,8 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       budget,
       spent,
       remaining,
+      committedToCome,
+      free,
       dailyShare,
       perDay,
       expenses,
