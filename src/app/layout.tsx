@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Sora, Plus_Jakarta_Sans } from "next/font/google";
+import { Sora, Plus_Jakarta_Sans, Archivo, Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
@@ -18,6 +18,28 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
   variable: "--font-jakarta",
   weight: ["300", "400", "500", "600", "700"],
+});
+
+/* The Home screen's three faces. Archivo carries the big numbers, Geist the
+   interface, Geist Mono the small ledger labels. They are loaded here so the
+   rest of the app can use them too; nothing else changes typeface. */
+const archivo = Archivo({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-archivo",
+  axes: ["wdth"],
+});
+
+const geist = Geist({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-geist",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-geist-mono",
 });
 
 export const metadata: Metadata = {
@@ -66,7 +88,11 @@ export default async function RootLayout({
 }>) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning className={`${sora.variable} ${jakarta.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${sora.variable} ${jakarta.variable} ${archivo.variable} ${geist.variable} ${geistMono.variable}`}
+    >
       <head>
         {/* Preconnect to font and Supabase origins to cut TTFB */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />

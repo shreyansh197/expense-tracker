@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState, useRef } from "react";
-import { m, AnimatePresence } from "framer-motion";
-import { Coffee, Pencil, Check, X } from "lucide-react";
-import { SpendingStream } from "@/components/dashboard/SpendingStream";
+import { useMemo } from "react";
+import { m, useReducedMotion } from "framer-motion";
 import { useUIStore } from "@/stores/uiStore";
-import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
-import { duration, ease } from "@/lib/motion/tokens";
 import type { CategoryTotal, CategoryMeta } from "@/types";
+
+/*
+  Home, v2. Two questions, answered in one glance:
+  where did the money go (the ring and the short list), and what can I spend today (one line).
+  The cumulative chart, averages, recurring and streak moved to Analytics, behind "Details".
+  Same props as before, so callers do not change.
+*/
 
 interface MonthSummaryHeroProps {
   monthlyTotal: number;
@@ -28,27 +31,22 @@ interface MonthSummaryHeroProps {
   userName?: string;
   todayTotal: number;
   yesterdayExpense?: { amount: number; category: string; remark: string; label: string } | null;
-  achievementLabel?: string;
-  // SpendingStream props
   dailyValues: number[];
   daysInMonth: number;
   anomalyDays: Set<number>;
   monthName: string;
-  /** Numeric month (1-12) and year being displayed — passed to SpendingStream for the today marker */
-  month: number;
-  year: number;
-  /** When true, renders a compact sticky bar instead of full hero */
+  month?: number;
+  year?: number;
+  onBudgetEdit?: (val: number) => void;
   compact?: boolean;
-  /** Called when user edits the budget/salary inline */
-  onBudgetEdit?: (newBudget: number) => void;
 }
 
-/** Meter colour follows budget health: calm → caution → over. */
-function meterColor(budgetUsedPercent: number): string {
-  if (budgetUsedPercent > 100) return "var(--danger)";
-  if (budgetUsedPercent > 80) return "var(--warning)";
-  return "var(--accent)";
-}
+const SIZE = 200;
+const R = 80;
+const STROKE = 16;
+const C = 2 * Math.PI * R;
+const GAP = 3;
+const NUM: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 
 export function MonthSummaryHero({
   monthlyTotal,
@@ -56,83 +54,77 @@ export function MonthSummaryHero({
   budgetUsedPercent,
   effectiveBudget,
   daysRemaining,
-  avgDaily,
-  paceToStayUnder,
+  categoryTotals,
+  categories,
   formatCurrency,
-  userName,
+  onCategoryClick,
   todayTotal,
   yesterdayExpense,
-  dailyValues,
   daysInMonth,
-  anomalyDays,
   monthName,
-  month,
-  year,
   compact = false,
-  onBudgetEdit,
 }: MonthSummaryHeroProps) {
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 5) return "Working late";
-    if (h < 12) return "Good morning";
-    if (h < 17) return "Good afternoon";
-    if (h < 21) return "Good evening";
-    return "Good night";
-  }, []);
+  const reduced = useReducedMotion();
+  const fmt = (n: number) => formatCurrency(Math.round(n));
+  const hasBudget = effectiveBudget > 0;
+  const over = hasBudget && remaining < 0;
+  const elapsed = Math.min(Math.max(daysInMonth - daysRemaining, 0), daysInMonth);
+  const used = hasBudget ? Math.min(Math.max(budgetUsedPercent / 100, 0), 1) : 0;
+  const paceAt = daysInMonth > 0 ? elapsed / daysInMonth : 0;
+  const fill = over ? "var(--danger)" : "var(--accent)";
 
-  const [editingBudget, setEditingBudget] = useState(false);
-  const [budgetInput, setBudgetInput] = useState("");
-  const budgetInputRef = useRef<HTMLInputElement>(null);
+  /* top five categories, the rest folded into Other */
+  const segments = useMemo(() => {
+    const meta = Object.fromEntries(categories.map((c) => [c.id, c]));
+    const rows = categoryTotals.filter((c) => c.total > 0).sort((a, b) => b.total - a.total);
+    const sum = rows.reduce((s, c) => s + c.total, 0);
+    if (sum <= 0) return [];
+    const top = rows.slice(0, 5).map((c) => ({
+      slug: c.category as string,
+      label: meta[c.category]?.label ?? c.category,
+      color: meta[c.category]?.color ?? "var(--accent)",
+      total: c.total,
+      frac: c.total / sum,
+    }));
+    const rest = rows.slice(5).reduce((s, c) => s + c.total, 0);
+    return rest > 0
+      ? [...top, { slug: "", label: "Other", color: "var(--border-strong)", total: rest, frac: rest / sum }]
+      : top;
+  }, [categoryTotals, categories]);
 
-  const handleBudgetEditStart = () => {
-    setBudgetInput(effectiveBudget > 0 ? String(effectiveBudget) : "");
-    setEditingBudget(true);
-    setTimeout(() => budgetInputRef.current?.focus(), 40);
-  };
+  const arcs = useMemo(() => {
+    let acc = 0;
+    return segments.map((s) => {
+      const len = Math.max(s.frac * C - GAP, 0.5);
+      const start = acc * C;
+      acc += s.frac;
+      return { ...s, len, start };
+    });
+  }, [segments]);
 
-  const handleBudgetSave = () => {
-    const val = parseFloat(budgetInput);
-    if (!isNaN(val) && val > 0) onBudgetEdit?.(val);
-    setEditingBudget(false);
-  };
-
-  const fill = Math.min(Math.max(budgetUsedPercent, 0), 100) / 100;
-  const usedPct = Math.round(budgetUsedPercent);
-
-  // ─── Compact bar (pinned + revealed by StickyReveal) ───
-  // Full-bleed and opaque in the page colour, so it reads as the page header
-  // continuing rather than a panel floating over the content.
+  /* ── Compact sticky bar ── */
   if (compact) {
     return (
       <div
-        className="-mx-4 border-b px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-        style={{ background: "var(--page-bg)", borderColor: "var(--border)" }}
+        className="sticky top-0 z-[var(--z-sticky)]"
+        style={{ background: "var(--background)", borderBottom: "1px solid var(--border)" }}
       >
-        <div className="flex h-12 items-center justify-between gap-3">
+        <div className="flex h-12 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-3">
-            <AnimatedNumber
-              value={monthlyTotal}
-              format={formatCurrency}
-              duration={350}
-              className="font-numeric text-base font-semibold leading-none"
-              style={{ color: "var(--text-primary)" }}
-            />
-            {effectiveBudget > 0 && (
-              <div className="flex items-center gap-2">
-                <div className="meter-track h-1.5 w-16" style={{ background: "var(--surface-hover)" }}>
-                  <div
-                    className="meter-fill rounded-full"
-                    style={{ "--fill": fill, background: meterColor(budgetUsedPercent) } as React.CSSProperties}
-                  />
-                </div>
-                <span className="font-numeric text-xs" style={{ color: "var(--text-muted)" }}>
-                  {usedPct}%
-                </span>
+            <span className="text-base font-medium" style={{ color: "var(--text-primary)", ...NUM }}>
+              {fmt(monthlyTotal)}
+            </span>
+            {hasBudget && (
+              <div className="h-1 w-16 overflow-hidden rounded-full" style={{ background: "var(--surface-secondary)" }}>
+                <div
+                  className="h-full w-full origin-left rounded-full transition-transform duration-300"
+                  style={{ background: fill, transform: `scaleX(${used})`, transitionTimingFunction: "var(--ease)" }}
+                />
               </div>
             )}
           </div>
-          {daysRemaining > 0 && effectiveBudget > 0 && (
-            <span className="shrink-0 text-xs" style={{ color: "var(--text-muted)" }}>
+          {hasBudget && daysRemaining > 0 && (
+            <span className="text-xs" style={{ color: "var(--text-muted)", ...NUM }}>
               {daysRemaining}d left
             </span>
           )}
@@ -141,181 +133,169 @@ export function MonthSummaryHero({
     );
   }
 
-  // ─── Full hero ────────────────────────────────────────────
+  /* ── the one line about today ── */
+  let figure: number | null = null;
+  let tail = "";
+  let sub = "";
+  if (hasBudget) {
+    if (over) {
+      figure = Math.abs(remaining);
+      tail = "over budget";
+      sub = `${fmt(effectiveBudget)} budget`;
+    } else if (daysRemaining > 0) {
+      figure = remaining / daysRemaining;
+      tail = "left per day";
+      sub = `${fmt(remaining)} left of ${fmt(effectiveBudget)} · ${daysRemaining} ${daysRemaining === 1 ? "day" : "days"} to go`;
+    } else {
+      figure = remaining;
+      tail = "left this month";
+      sub = `of ${fmt(effectiveBudget)}`;
+    }
+  }
+
+  const centerText = fmt(monthlyTotal);
+  const centerSize = centerText.length > 8 ? 22 : 28;
 
   return (
-    <m.div
-      className="card-terrain p-5 sm:p-6"
-      initial={{ opacity: 0, y: 8 }}
+    <m.section
+      className="px-1 pb-2 pt-2"
+      initial={reduced ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: duration.emphasis, ease: ease.out }}
+      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+      aria-label={`${monthName} spending`}
     >
-      {/* Greeting */}
-      {userName && (
-        <p className="text-[0.8125rem]" style={{ color: "var(--text-muted)" }}>
-          {greeting}, {userName.split(" ")[0]}
-        </p>
-      )}
-
-      {/* Hero amount — the one number this screen exists for */}
-      <m.p
-        layoutId="monthly-total"
-        className="text-hero-amount mt-2"
-        style={{ color: "var(--text-primary)" }}
-      >
-        <AnimatedNumber value={monthlyTotal} format={formatCurrency} duration={500} />
-      </m.p>
-
-      <p className="mt-2.5 text-sm" style={{ color: remaining < 0 ? "var(--danger-text)" : "var(--text-secondary)", fontWeight: remaining < 0 ? 600 : undefined }}>
-        {effectiveBudget > 0
-          ? remaining >= 0
-            ? `${formatCurrency(remaining)} left`
-            : `${formatCurrency(Math.abs(remaining))} past budget`
-          : `spent in ${monthName}`}
-        {daysRemaining > 0 && effectiveBudget > 0 && (
-          <span style={{ color: "var(--text-muted)", fontWeight: 400 }}> · {daysRemaining} {daysRemaining === 1 ? "day" : "days"} to go</span>
-        )}
-      </p>
-
-      {/* Budget meter */}
-      {(effectiveBudget > 0 || onBudgetEdit) && (
-        <div className="mt-5">
-          <div className="mb-2 flex min-h-6 items-center justify-between gap-3">
-            {onBudgetEdit ? (
-              <AnimatePresence mode="wait" initial={false}>
-                {editingBudget ? (
-                  <m.div
-                    key="edit"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: duration.fast }}
-                    className="flex items-center gap-1.5"
-                  >
-                    <input
-                      ref={budgetInputRef}
-                      type="number"
-                      value={budgetInput}
-                      onChange={(e) => setBudgetInput(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") handleBudgetSave(); if (e.key === "Escape") setEditingBudget(false); }}
-                      className="h-9 w-32 rounded-ui-md px-2.5 font-numeric outline-none focus:ring-2 focus:ring-accent/40"
-                      style={{ background: "var(--surface-secondary)", border: "1px solid var(--border)", color: "var(--text-primary)" }}
-                      placeholder="Monthly budget"
-                      aria-label="Set monthly budget"
-                    />
-                    <button onClick={handleBudgetSave} className="flex h-9 w-9 items-center justify-center rounded-ui-md" style={{ background: "var(--accent)", color: "var(--on-accent)" }} aria-label="Save budget"><Check size={16} aria-hidden="true" /></button>
-                    <button onClick={() => setEditingBudget(false)} className="flex h-9 w-9 items-center justify-center rounded-ui-md" style={{ background: "var(--surface-secondary)", color: "var(--text-secondary)" }} aria-label="Cancel"><X size={16} aria-hidden="true" /></button>
-                  </m.div>
-                ) : (
-                  <m.button
-                    key="label"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: duration.fast }}
-                    onClick={handleBudgetEditStart}
-                    className="-my-2.5 flex min-h-11 items-center gap-1.5 text-[0.8125rem] transition-colors hover:text-[var(--text-primary)]"
-                    style={{ color: "var(--text-muted)" }}
-                    aria-label="Edit monthly budget"
-                  >
-                    {effectiveBudget > 0 ? (
-                      <span>
-                        of <span className="font-numeric font-medium" style={{ color: "var(--text-secondary)" }}>{formatCurrency(effectiveBudget)}</span> budget
-                      </span>
-                    ) : "Set a budget"}
-                    <Pencil size={12} aria-hidden="true" />
-                  </m.button>
-                )}
-              </AnimatePresence>
-            ) : <span />}
-            {effectiveBudget > 0 && !editingBudget && (
-              <span className="font-numeric text-[0.8125rem] font-medium" style={{ color: budgetUsedPercent > 100 ? "var(--danger-text)" : "var(--text-secondary)" }}>
-                {usedPct}%
-              </span>
-            )}
-          </div>
-          {effectiveBudget > 0 && (
-            <div
-              className="meter-track h-2 w-full"
-              style={{ background: "var(--surface-secondary)" }}
-              role="progressbar"
-              aria-valuenow={Math.min(usedPct, 100)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`Budget: ${usedPct}% of ${formatCurrency(effectiveBudget)} used`}
-            >
-              <div
-                className="meter-fill rounded-full"
-                style={{ "--fill": fill, background: meterColor(budgetUsedPercent) } as React.CSSProperties}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Pace insight — one clear, human line instead of a stat grid */}
-      {effectiveBudget > 0 && paceToStayUnder > 0 && (
-        <p className="mt-3.5 flex items-start gap-2 text-[0.8125rem] leading-snug" style={{ color: "var(--text-secondary)" }}>
+      {/* ring: where it went */}
+      <div className="relative mx-auto" style={{ width: SIZE, height: SIZE }}>
+        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="var(--surface-secondary)" strokeWidth={STROKE} />
+          {arcs.map((a) => (
+            <circle
+              key={a.slug || "other"}
+              cx={SIZE / 2}
+              cy={SIZE / 2}
+              r={R}
+              fill="none"
+              stroke={a.color}
+              strokeWidth={STROKE}
+              strokeDasharray={`${a.len} ${C - a.len}`}
+              strokeDashoffset={-a.start}
+              transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
+            />
+          ))}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className="mt-[0.4em] h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: avgDaily > paceToStayUnder ? "var(--warning)" : "var(--success)" }}
-            aria-hidden="true"
-          />
-          <span>
-            {avgDaily > paceToStayUnder
-              ? `Spending ${formatCurrency(Math.round(avgDaily))}/day — aim for ${formatCurrency(Math.round(paceToStayUnder))} to stay on track`
-              : `On track — ${formatCurrency(Math.round(paceToStayUnder))}/day keeps you under budget`}
+            className="font-medium leading-none"
+            style={{ fontSize: centerSize, color: "var(--text-primary)", letterSpacing: "-0.02em", ...NUM }}
+          >
+            {centerText}
           </span>
+          <span className="mt-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
+            spent in {monthName}
+          </span>
+        </div>
+      </div>
+
+      {/* what can I spend today */}
+      {figure !== null && (
+        <div className="mt-6 text-center">
+          <p className="leading-none" style={{ ...NUM }}>
+            <span
+              className="text-[28px] font-medium"
+              style={{ color: over ? "var(--danger-text)" : "var(--text-primary)", letterSpacing: "-0.02em" }}
+            >
+              {fmt(figure)}
+            </span>{" "}
+            <span className="text-sm" style={{ color: "var(--text-secondary)" }}>
+              {tail}
+            </span>
+          </p>
+          <p className="mt-2 text-sm" style={{ color: "var(--text-muted)", ...NUM }}>
+            {sub}
+          </p>
+          <div
+            className="relative mt-4 h-1 w-full rounded-full"
+            style={{ background: "var(--surface-secondary)" }}
+            role="progressbar"
+            aria-valuenow={Math.round(used * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${Math.round(budgetUsedPercent)}% of budget used`}
+          >
+            <div
+              className="h-full w-full origin-left rounded-full transition-transform duration-300"
+              style={{ background: fill, transform: `scaleX(${used})`, transitionTimingFunction: "var(--ease)" }}
+            />
+            <span
+              className="absolute -top-1 h-3 w-px"
+              style={{ left: `${paceAt * 100}%`, background: "var(--text-muted)" }}
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* the short list */}
+      {segments.length > 0 ? (
+        <ul className="mt-6" style={{ borderTop: "1px solid var(--border)" }}>
+          {arcs.map((a) => {
+            const pct = a.frac * 100;
+            const row = (
+              <>
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.color }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-left text-[15px]" style={{ color: "var(--text-primary)" }}>
+                  {a.label}
+                </span>
+                <span className="text-[15px]" style={{ color: "var(--text-primary)", ...NUM }}>
+                  {fmt(a.total)}
+                </span>
+                <span className="w-10 text-right text-sm" style={{ color: "var(--text-muted)", ...NUM }}>
+                  {pct < 0.5 ? "<1%" : `${Math.round(pct)}%`}
+                </span>
+              </>
+            );
+            return (
+              <li key={a.slug || "other"} style={{ borderBottom: "1px solid var(--border)" }}>
+                {a.slug ? (
+                  <button
+                    onClick={() => onCategoryClick(a.slug)}
+                    className="flex min-h-11 w-full items-center gap-3 px-1 py-2"
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  <div className="flex min-h-11 items-center gap-3 px-1 py-2">{row}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-6 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+          Nothing spent yet. Tap + to add your first expense.
         </p>
       )}
 
-      {/* Quiet day / yesterday repeat */}
-      {todayTotal === 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="flex items-center gap-1.5 text-[0.8125rem]" style={{ color: "var(--text-muted)" }}>
-            <Coffee size={14} aria-hidden="true" />
-            <span>Quiet day so far</span>
-          </p>
-          {yesterdayExpense && (
-            <button
-              onClick={() => useUIStore.getState().openAddForm({
-                amount: yesterdayExpense.amount,
-                category: yesterdayExpense.category,
-                remark: yesterdayExpense.remark,
-              })}
-              className="chip"
-            >
-              Same as yesterday · {yesterdayExpense.label}
-            </button>
-          )}
-        </div>
+      {/* one-tap repeat */}
+      {todayTotal === 0 && yesterdayExpense && (
+        <button
+          onClick={() =>
+            useUIStore.getState().openAddForm({
+              amount: yesterdayExpense.amount,
+              category: yesterdayExpense.category,
+              remark: yesterdayExpense.remark,
+            })
+          }
+          className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[10px] px-3 text-sm"
+          style={{
+            background: "var(--surface-secondary)",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          Repeat yesterday: {yesterdayExpense.label}
+        </button>
       )}
-
-      {/* Daily spend */}
-      <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h3 className="text-[0.8125rem] font-semibold" style={{ color: "var(--text-primary)" }}>Daily spend</h3>
-          {effectiveBudget > 0 && paceToStayUnder > 0 && (
-            <span className="flex items-center gap-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
-              <svg width="14" height="2" viewBox="0 0 14 2" aria-hidden="true">
-                <line x1="0" y1="1" x2="14" y2="1" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" />
-              </svg>
-              Pace to stay under
-            </span>
-          )}
-        </div>
-        <SpendingStream
-          budgetUsedPercent={budgetUsedPercent}
-          dailyValues={dailyValues}
-          daysInMonth={daysInMonth}
-          dailyBudgetPace={paceToStayUnder}
-          anomalyDays={anomalyDays}
-          effectiveBudget={effectiveBudget}
-          formatCurrency={formatCurrency}
-          month={month}
-          year={year}
-        />
-      </div>
-    </m.div>
+    </m.section>
   );
 }

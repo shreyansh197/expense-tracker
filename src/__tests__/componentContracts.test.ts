@@ -222,10 +222,6 @@ describe("touch target contracts — critical regression guards", () => {
     expect(src).not.toMatch(/className="[^"]*p-0\.5[^"]*"[^>]*aria-label="Clear/);
   });
 
-  test("SavingsGoalsWidget close button is not h-7 w-7 (was 28px)", () => {
-    const src = readComponent("components/dashboard/SavingsGoalsWidget.tsx");
-    expect(src).not.toMatch(/h-7 w-7/);
-  });
 });
 
 // =========== aria-label contracts ===========

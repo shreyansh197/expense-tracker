@@ -105,66 +105,6 @@ describe("AccentColorPicker component contract", () => {
   });
 });
 
-// =========== useAchievements hook CONTRACT ===========
-
-describe("useAchievements hook contract", () => {
-  const src = readComponent("hooks/useAchievements.tsx" in {} ? "hooks/useAchievements.tsx" : "hooks/useAchievements.ts");
-
-  // -- Type Safety --
-  test("exports ACHIEVEMENT_DEFS array", () => {
-    expect(src).toContain("export const ACHIEVEMENT_DEFS");
-  });
-
-  test("exports AchievementDef interface", () => {
-    expect(src).toContain("export interface AchievementDef");
-  });
-
-  test("exports AchievementStatus interface", () => {
-    expect(src).toContain("export interface AchievementStatus");
-  });
-
-  test("exports useAchievements function", () => {
-    expect(src).toContain("export function useAchievements");
-  });
-
-  // -- Hook patterns --
-  test("uses useMemo for expensive computations", () => {
-    expect(src).toContain("useMemo");
-  });
-
-  test("uses useRef for stable persistence tracking", () => {
-    expect(src).toContain("useRef");
-  });
-
-  test("uses useCallback for stable persistNew", () => {
-    expect(src).toContain("useCallback");
-  });
-
-  // -- Achievement IDs match between defs and checks --
-  test("all 8 achievement IDs are present", () => {
-    const ids = ["getting_started", "week_warrior", "monthly_master", "budget_hero", "triple_crown",
-      "goal_setter", "goal_crusher", "recurring_pro"];
-    for (const id of ids) {
-      expect(src).toContain(`"${id}"`);
-    }
-  });
-
-  // -- Deduplication guard --
-  test("has deduplication guard to prevent double-persisting", () => {
-    expect(src).toContain("lastPersistedRef");
-    expect(src).toContain("if (key === lastPersistedRef.current) return");
-  });
-
-  // -- Filters deleted expenses --
-  test("filters deleted expenses from context", () => {
-    expect(src).toContain("!e.deletedAt");
-  });
-
-  test("handles missing achievements gracefully with ?? []", () => {
-    expect(src).toContain("settings.achievements ?? []");
-  });
-});
-
 // =========== Types contract ===========
 
 describe("Types — Phase F additions", () => {

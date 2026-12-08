@@ -74,7 +74,6 @@ const MIGRATED_COMPONENTS = [
   "components/pwa/InstallButton.tsx",
   "app/auth/complete/page.tsx",
   "components/settings/SettingsFooterLogout.tsx",
-  "components/settings/GoalsManager.tsx",
   // SpendingHeatmap removed (dead code cleanup — file deleted)
 ];
 
@@ -214,12 +213,3 @@ describe("auth complete page", () => {
   });
 });
 
-// =========== GoalsManager uses goal tokens ===========
-
-describe("GoalsManager", () => {
-  test("references goal or success/warning tokens", () => {
-    const src = readSrc("components/settings/GoalsManager.tsx");
-    const hasGoalTokens = src.includes("var(--goal-") || src.includes("var(--success") || src.includes("var(--warning");
-    expect(hasGoalTokens).toBe(true);
-  });
-});

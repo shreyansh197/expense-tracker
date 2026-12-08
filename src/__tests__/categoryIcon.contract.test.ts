@@ -68,14 +68,41 @@ describe("PageHeader contract", () => {
     expect(src.indexOf("{children}")).toBeLessThan(src.indexOf("{actions}"));
   });
 
+  // Home is the exception: it brings its own header, checked below, because
+  // the date and the sync dot sit on paper rather than in the app chrome.
   test("every top-level screen uses it", () => {
-    for (const file of ["app/page.tsx", "app/expenses/page.tsx", "app/business/page.tsx", "components/analytics/AnalyticsHeader.tsx"]) {
+    for (const file of ["app/expenses/page.tsx", "app/business/page.tsx", "components/analytics/AnalyticsHeader.tsx"]) {
       expect(readSource(file)).toContain("<PageHeader");
     }
+  });
+
+  test("Home supplies its own header landmark instead", () => {
+    const home = readSource("components/home/HomeScreen.tsx");
+    expect(home).toContain("<header");
+    expect(home).toMatch(/aria-label="Choose month"/);
   });
 });
 
 describe("shell contracts from the redesign", () => {
+  test("the month swipe lets go of gestures that are not its own", () => {
+    const shell = readSource("components/layout/AppShell.tsx");
+    // Strips of chips, a scrubbable month bar, rows you swipe to delete:
+    // all of them read a sideways drag, and the shell used to take it
+    // and change the month under the person instead.
+    expect(shell).toContain("ownsSideways");
+    expect(readSource("components/layout/monthSwipe.ts")).toContain(
+      'closest("[data-no-month-swipe], .es-scroll")',
+    );
+    // The children cannot stop it themselves — this listens for touch
+    // events and they handle pointer ones, which are separate streams.
+    expect(readSource("components/paper/SwipeRow.tsx")).toContain("data-no-month-swipe");
+    expect(readSource("components/month/MonthSpine.tsx")).toContain("data-no-month-swipe");
+    // And the axis is settled from the movement, not from where the
+    // finger started and where it left.
+    expect(shell).toContain("onTouchMove");
+    expect(shell).toContain("if (Math.abs(dy) >= Math.abs(dx)) s.mine = false;");
+  });
+
   test("the add button is docked in the nav bar, not floating over content", () => {
     const nav = stripComments(readSource("components/layout/BottomNav.tsx"));
     expect(nav).not.toContain("fixed left-1/2");

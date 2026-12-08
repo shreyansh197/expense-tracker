@@ -54,7 +54,7 @@ export function SplashScreen() {
         boxShadow: "0 0 40px var(--accent-soft), 0 0 80px var(--primary-soft)",
         animation: "et-icon-scale 0.4s cubic-bezier(0.22, 1, 0.36, 1) both",
       }}>
-        <Image src="/icons/icon-192.png" alt="ExpenStream" width={80} height={80} style={{ display: "block", width: "100%", height: "100%" }} />
+        <Image src="/icons/icon-192.png" alt="ExpenStream" width={80} height={80} priority style={{ display: "block", width: "100%", height: "100%" }} />
       </div>
 
       {/* App name */}

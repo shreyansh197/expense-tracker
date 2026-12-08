@@ -175,9 +175,9 @@ export default function LandingPage() {
             body="Works with zero internet. Changes sync instantly when you're back online — across all your devices."
           />
           <FeatureCard
-            emoji="🎯"
-            title="Savings Goals"
-            body="Define goals, track progress, and celebrate milestones. Turn intentions into achievements."
+            emoji="🔁"
+            title="Recurring, Handled"
+            body="Add SIPs, rent and subscriptions once. They log themselves on the right day, weekly to yearly."
           />
         </div>
       </section>

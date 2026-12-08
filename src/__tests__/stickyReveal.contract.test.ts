@@ -31,11 +31,20 @@ describe("StickyReveal contract", () => {
     expect(src).toContain("reducedMotion ? fadeUpReduced : stickyReveal");
   });
 
-  test("Home pins the compact money-spent bar through StickyReveal (regression: abrupt bar)", () => {
-    const page = readSource("app/page.tsx");
-    expect(page).toContain("<StickyReveal show={heroScrolledOut && !heroLoading && expenses.length > 0}>");
-    expect(page).not.toMatch(/\{heroScrolledOut && !heroLoading && expenses\.length > 0 && \(/);
-    const hero = readSource("components/dashboard/MonthSummaryHero.tsx");
-    expect(hero).not.toContain("sticky top-0 z-[var(--z-sticky)] backdrop-blur-md");
+  // The compact money-spent bar belonged to the old dashboard Home. The
+  // Home screen no longer has one: its hero scrolls away and the dock
+  // carries the one thing that must stay reachable. The regression this
+  // test guards (a bar appearing abruptly, with no animation) is still
+  // worth pinning for the screens that do use StickyReveal.
+  test("no screen snaps a sticky element in without StickyReveal", () => {
+    for (const file of ["app/expenses/page.tsx", "components/dashboard/MonthSummaryHero.tsx"]) {
+      expect(readSource(file)).not.toContain("sticky top-0 z-[var(--z-sticky)] backdrop-blur-md");
+    }
+  });
+
+  test("Home's own header is a static landmark, not a pinned bar", () => {
+    const home = readSource("components/home/HomeScreen.tsx");
+    expect(home).toContain("<header");
+    expect(home).not.toContain("StickyReveal");
   });
 });

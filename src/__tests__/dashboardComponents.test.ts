@@ -7,7 +7,6 @@
  * Tests structural contracts of new dashboard components:
  *   - UpcomingStream (US-DASH-001)
  *   - MonthStartAnchor (US-DASH-002)
- *   - PostcardPrompt (US-DASH-003)
  *   - SpendingHeatmap pulse consolidation (US-DASH-004)
  *
  * Environment: Node (Jest), file-based AST/source analysis
@@ -76,7 +75,9 @@ describe("UpcomingStream component contract", () => {
   });
 
   test("TC-DASH-001-11: handles day overflow (day > daysInMonth)", () => {
-    expect(src).toMatch(/day\s*>\s*daysInMonth/);
+    // Occurrence days (incl. clamping 31 → 30/28) now come from lib/dayLedger,
+    // which also honours each rule's frequency; see dayLedger.test.ts.
+    expect(src).toContain("getPlannedByDay");
   });
 
   test("TC-DASH-001-12: has Calendar icon in header", () => {
@@ -97,63 +98,6 @@ describe("MonthStartAnchor deleted (dead code cleanup)", () => {
 });
 
 // =========================================================================
-// TC-DASH-003: PostcardPrompt component contract
-// Priority: MEDIUM | US-DASH-003
-// =========================================================================
-
-describe("PostcardPrompt component contract", () => {
-  const src = readComponent("components/dashboard/PostcardPrompt.tsx");
-
-  test("TC-DASH-003-01: exports PostcardPrompt as named export", () => {
-    expect(src).toMatch(/export\s+function\s+PostcardPrompt/);
-  });
-
-  test("TC-DASH-003-02: uses 'use client' directive", () => {
-    expect(src).toContain('"use client"');
-  });
-
-  test("TC-DASH-003-03: accepts month, year, hasExpenses props", () => {
-    expect(src).toContain("month: number");
-    expect(src).toContain("year: number");
-    expect(src).toContain("hasExpenses: boolean");
-  });
-
-  test("TC-DASH-003-04: only shows days 28-31", () => {
-    expect(src).toContain("today >= 28");
-  });
-
-  test("TC-DASH-003-05: uses localStorage for dismiss persistence", () => {
-    expect(src).toContain("localStorage");
-    expect(src).toContain("expenstream-postcard-prompt-dismissed");
-  });
-
-  test("TC-DASH-003-06: uses uiStore openPostcard to open postcard", () => {
-    expect(src).toContain('openPostcard');
-    expect(src).toContain("useUIStore");
-  });
-
-  test("TC-DASH-003-07: has dismiss button with aria-label", () => {
-    expect(src).toContain('aria-label="Dismiss"');
-  });
-
-  test("TC-DASH-003-08: returns null when shouldShow is false", () => {
-    expect(src).toContain("if (!shouldShow) return null");
-  });
-
-  test("TC-DASH-003-09: handles SSR (typeof window check)", () => {
-    expect(src).toContain('typeof window === "undefined"');
-  });
-
-  test("TC-DASH-003-10: does not show when hasExpenses is false", () => {
-    expect(src).toContain("!hasExpenses");
-  });
-
-  test("TC-DASH-003-11: only shows for current month/year", () => {
-    expect(src).toContain("month !== currentMonth");
-    expect(src).toContain("year !== currentYear");
-  });
-});
-
 // =========================================================================
 // TC-DASH-004: SpendingHeatmap — DELETED (dead code cleanup)
 // The pure pulse-rate calculation logic is preserved in TC-DASH-005.

@@ -112,8 +112,6 @@ const INVENTORY: InventoryEntry[] = [
   { path: "components/business/BusinessExport.tsx", mustContain: ["<button"] },
   { path: "components/business/LedgerCard.tsx", mustContain: ['role="progressbar"', 'aria-label="Collection progress"'] },
   { path: "components/dashboard/BudgetVsActuals.tsx", mustContain: ["No category data yet for this month."] },
-  { path: "components/dashboard/FingerprintBlob.tsx", mustContain: ["<DataTableView", 'aria-hidden="true"'] },
-  { path: "components/dashboard/MoneyDnaCard.tsx", mustContain: ["aria-expanded={expanded}"] },
   { path: "components/dashboard/NarrativeInsight.tsx", mustContain: ['aria-live="polite"', 'aria-atomic="true"'] },
   { path: "components/expenses/EchoCard.tsx", mustContain: ['role="status"', 'aria-live="polite"', "useReducedMotion"] },
   { path: "components/expenses/ExpenseFormModal.tsx", mustContain: ["<BottomSheet"] },

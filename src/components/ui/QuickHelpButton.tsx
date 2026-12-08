@@ -10,7 +10,6 @@ const COMMON_TIPS = [
   "Set a monthly budget in Settings to unlock spend forecasts and pace alerts",
   "Add recurring expenses in Settings → Recurring — they auto-log each month",
   "Per-category budgets are available in Settings → Category Budgets",
-  "Track achievements by staying under budget — streaks and badges unlock rewards",
   "PIN lock protects your app — brute-force lockout kicks in after 3 wrong attempts",
   "Link or manage devices in Settings → Devices to sync across desktop and phone",
   "Enable Business Mode in Settings for ledger and payment tracking",

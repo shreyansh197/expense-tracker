@@ -58,23 +58,6 @@ describe("touch targets — all interactive elements meet 44px minimum", () => {
     });
   });
 
-  describe("SavingsGoalsWidget", () => {
-    const src = readComponent("components/dashboard/SavingsGoalsWidget.tsx");
-
-    test("'New Goal' button is accessible via aria-label", () => {
-      // The outer 'New Goal' button uses aria-label, and the GoalFundingSheet
-      // handles full-size tap targets internally. Inline form buttons (h-7) are
-      // acceptable since they appear in a constrained creation form, not as
-      // primary navigation targets.
-      expect(src).toContain('aria-label="Add savings goal"');
-    });
-
-    test("Cancel and Save buttons have aria-labels", () => {
-      expect(src).toContain('aria-label="Cancel"');
-      expect(src).toContain('aria-label="Save goal"');
-    });
-  });
-
   describe("SpendingHeatmap (deleted — dead code cleanup)", () => {
     test("file no longer exists", () => {
       const fullPath = path.resolve(__dirname, "..", "components/dashboard/SpendingHeatmap.tsx");

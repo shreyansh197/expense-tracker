@@ -258,30 +258,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [state.tokens?.accessToken, fetchEncryptionKey]);
 
-  // ── Sync profile (avatar, name) on first load ─────────────
-  useEffect(() => {
-    if (!state.tokens?.accessToken) return;
-    let cancelled = false;
-    const syncProfile = async () => {
-      try {
-        const res = await authFetch("/api/auth/check");
-        if (cancelled) return;
-        if (res.ok) {
-          const data = await res.json().catch(() => null);
-          if (data?.user) {
-            const current = getAuthState().user;
-            if (current && (current.avatarUrl !== data.user.avatarUrl || current.name !== data.user.name)) {
-              setAuthState({ user: { ...current, name: data.user.name, avatarUrl: data.user.avatarUrl } });
-            }
-          }
-        }
-      } catch { /* non-fatal */ }
-    };
-    syncProfile();
-    return () => { cancelled = true; };
-  }, [state.tokens?.accessToken]);
-
-  // ── Session heartbeat: detect revoked sessions ────────────
+  // ── Session heartbeat: detect revoked sessions, and carry the profile ──
+  //
+  // There used to be a second effect beside this one that called
+  // /api/auth/check on mount purely to pick up a changed avatar or name.
+  // The heartbeat's own ok branch already does exactly that, so the two
+  // fired the same request at the same moment on every load. The heartbeat
+  // now runs once immediately instead.
   const logoutRef = useRef(logout);
   useEffect(() => { logoutRef.current = logout; });
 
@@ -320,7 +303,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const id = setInterval(checkSession, INTERVAL_MS);
+    // Once now — this is what picks up a profile changed on another device
+    // — and then on the interval.
+    checkSession();
+
+    // Nothing is listening while the tab is hidden, and a session revoked
+    // in the background matters at the moment the tab comes back, which the
+    // visibility handler below already covers. Ticking through a hidden tab
+    // is two requests a minute for as long as it is left open.
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") checkSession();
+    }, INTERVAL_MS);
 
     // Also check when tab becomes visible again
     const onVisibility = () => {

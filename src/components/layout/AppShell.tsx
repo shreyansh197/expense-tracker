@@ -18,6 +18,7 @@ import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
 import { useToast } from "@/components/ui/Toast";
 import { PinLock } from "@/components/app/PinLock";
 import { usePinLock } from "@/hooks/usePinLock";
+import { ownsSideways } from "@/components/layout/monthSwipe";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { PullToRefreshIndicator } from "@/components/ui/PullToRefreshIndicator";
 import { pullChanges } from "@/lib/syncEngine";
@@ -28,7 +29,14 @@ import { useSunsetTheme } from "@/hooks/useSunsetTheme";
 import { WatcherConstellation } from "@/components/ui/WatcherConstellation";
 import { useWatcher } from "@/hooks/useWatcher";
 
-function AppShellInner({ children }: { children: React.ReactNode }) {
+interface AppShellProps {
+  children: React.ReactNode;
+  /** Set by a route that brings its own bottom navigation (the Home screen's
+   *  dock), so the two don't stack on top of each other on mobile. */
+  hideBottomNav?: boolean;
+}
+
+function AppShellInner({ children, hideBottomNav }: AppShellProps) {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   useKeyboardShortcuts(() => setShowShortcuts(true));
@@ -64,15 +72,58 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }, [toast]);
 
   // Swipe to navigate months (mobile)
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  //
+  // Only when nothing nearer the finger wants the gesture. The page is
+  // full of things that read a sideways drag themselves — strips of
+  // chips you scroll, a month bar you scrub, rows you swipe to delete —
+  // and this used to take every one of them and change the month under
+  // the person instead. It cannot be left to the child to stop: this
+  // listens for touch events and they handle pointer ones, which are
+  // separate streams, so stopping propagation on one says nothing to
+  // the other.
+  const touchStart = useRef<{ x: number; y: number; mine: boolean; axis: boolean } | null>(null);
   const onTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    // A second finger means a pinch or a scroll, not a month swipe.
+    if (e.touches.length !== 1) {
+      touchStart.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStart.current = {
+      x: t.clientX,
+      y: t.clientY,
+      mine: !ownsSideways(e.target, e.currentTarget),
+      axis: false,
+    };
+  }, []);
+  const onTouchMove = useCallback((e: React.TouchEvent) => {
+    const s = touchStart.current;
+    if (!s) return;
+    if (e.touches.length !== 1) {
+      touchStart.current = null;
+      return;
+    }
+    // Settle the axis the first time the finger has gone anywhere, and
+    // let the gesture go if it turns out to be a scroll. Comparing only
+    // where the finger started and where it left meant a long vertical
+    // scroll that wandered sideways on the way counted as a swipe.
+    if (!s.axis) {
+      const dx = e.touches[0].clientX - s.x;
+      const dy = e.touches[0].clientY - s.y;
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+        s.axis = true;
+        if (Math.abs(dy) >= Math.abs(dx)) s.mine = false;
+      }
+    }
   }, []);
   const onTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (!touchStart.current) return;
-    const dx = e.changedTouches[0].clientX - touchStart.current.x;
-    const dy = e.changedTouches[0].clientY - touchStart.current.y;
+    const s = touchStart.current;
+    if (!s) return;
+    const dx = e.changedTouches[0].clientX - s.x;
+    const dy = e.changedTouches[0].clientY - s.y;
+    const mine = s.mine;
     touchStart.current = null;
+    if (!mine) return;
     // Only trigger if horizontal swipe is dominant and >80px
     if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
@@ -113,16 +164,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Sidebar />
             <main
               id="main-content"
-              className="app-shell-content flex-1 overflow-y-auto pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-0"
+              className={`app-shell-content flex-1 overflow-y-auto lg:pb-0 ${hideBottomNav ? "" : "pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+1.5rem)]"}`}
               onTouchStart={onTouchStart}
+              onTouchMove={onTouchMove}
               onTouchEnd={onTouchEnd}
+              onTouchCancel={() => (touchStart.current = null)}
             >
               <RouteTransition>
                 {children}
               </RouteTransition>
             </main>
           </div>
-          <BottomNav />
+          {!hideBottomNav && <BottomNav />}
           <WatcherConstellation insight={insight} onDismiss={dismiss} />
         </CalculationsProvider>
       </ErrorBoundary>
@@ -135,7 +188,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+
+
+export function AppShell({ children, hideBottomNav }: AppShellProps) {
   const { updateSettings, markOnboarded } = useSettings();
   const { isAuthenticated } = useAuth();
   const [hydrated, setHydrated] = useState(false);
@@ -211,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell fixed inset-0 flex flex-col">
-      <AppShellInner>{children}</AppShellInner>
+      <AppShellInner hideBottomNav={hideBottomNav}>{children}</AppShellInner>
       {pinLock.isLocked && (
         <PinLock
           onVerify={pinLock.verifyPin}

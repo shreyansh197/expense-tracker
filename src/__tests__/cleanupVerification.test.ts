@@ -127,9 +127,28 @@ describe("Dashboard page uses new components", () => {
     path.resolve(SRC, "app", "page.tsx"),
     "utf-8",
   );
+  // Home is now the HomeScreen component; page.tsx is only the route that
+  // mounts it, so the assertions about what Home shows read this file.
+  const homeSrc = fs.readFileSync(
+    path.resolve(SRC, "components", "home", "HomeScreen.tsx"),
+    "utf-8",
+  );
+  const calendarSrc = fs.readFileSync(
+    path.resolve(SRC, "components", "home", "BubbleCalendar.tsx"),
+    "utf-8",
+  );
+  const receiptSrc = fs.readFileSync(
+    path.resolve(SRC, "components", "home", "DayReceipt.tsx"),
+    "utf-8",
+  );
 
-  test("TC-CLEAN-005-01: imports UpcomingStream", () => {
-    expect(dashboardSrc).toContain("UpcomingStream");
+  // Recurring expenses still to come used to be a list (UpcomingStream).
+  // Home now draws them on the calendar as dashed rings and lists them in
+  // the receipt when you tap the day — same information, fewer words.
+  test("TC-CLEAN-005-01: shows recurring expenses that are still to come", () => {
+    expect(calendarSrc).toContain("plannedTotalFor");
+    expect(receiptSrc).toContain("plannedByDay");
+    expect(receiptSrc).toContain("COMING UP");
   });
 
   // TC-CLEAN-005-02: MonthStartAnchor was removed from page.tsx (dead code cleanup)
@@ -137,20 +156,31 @@ describe("Dashboard page uses new components", () => {
     expect(dashboardSrc).not.toContain("MonthStartAnchor");
   });
 
-  test("TC-CLEAN-005-03: imports PostcardPrompt", () => {
-    expect(dashboardSrc).toContain("PostcardPrompt");
+  // TC-CLEAN-005-03: goals, challenges, Money DNA, postcard and achievements were removed
+  test("TC-CLEAN-005-03: does NOT use the removed extras", () => {
+    for (const name of ["PostcardPrompt", "MonthlyPostcard", "SavingsGoalsWidget", "SpendingChallenges", "MoneyDnaCard", "useAchievements"]) {
+      expect(dashboardSrc).not.toContain(name);
+    }
   });
 
-  test("TC-CLEAN-005-05: imports useNotifications", () => {
-    expect(dashboardSrc).toContain("useNotifications");
+  // Home is where people land, so the hooks with side effects have to run
+  // here or they never run at all.
+  test("TC-CLEAN-005-05: keeps notifications and recurring auto-logging running", () => {
+    expect(homeSrc).toContain("useNotifications");
+    expect(homeSrc).toContain("useRecurringExpenses");
   });
 
-  test("TC-CLEAN-005-06: passes todayTotal", () => {
-    expect(dashboardSrc).toContain("todayTotal");
+  test("TC-CLEAN-005-06: shows what was spent today", () => {
+    expect(homeSrc).toContain("<DayReceipt");
+    expect(receiptSrc).toContain("TODAY");
+    expect(receiptSrc).toContain("totalFor");
   });
 
-  test("TC-CLEAN-005-07: passes avgDaily", () => {
-    expect(dashboardSrc).toContain("avgDaily");
+  // The old hero showed the average spent per day so far. Home shows what is
+  // left to spend per remaining day instead — the figure you can act on.
+  test("TC-CLEAN-005-07: leads with what is left to spend per day", () => {
+    expect(homeSrc).toContain("<HeroOdometer");
+    expect(homeSrc).toContain("ledger.perDay");
   });
 });
 
@@ -162,7 +192,6 @@ describe("Dashboard page uses new components", () => {
 describe("New component files exist", () => {
   const newFiles = [
     "components/dashboard/UpcomingStream.tsx",
-    "components/dashboard/PostcardPrompt.tsx",
     "components/settings/NotificationSettings.tsx",
     "hooks/useNotifications.ts",
     "lib/pushSubscription.ts",

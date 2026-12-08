@@ -46,7 +46,8 @@ export function useExpenses(month: number, year: number) {
   const loading = queryResult === EMPTY && wid !== null;
   const syncStatus: SyncStatus = "synced";
 
-  const addExpense = useCallback(async (input: ExpenseInput) => {
+  /** Adds the expense and resolves with its id, so callers can offer Undo (deleteExpense(id)). */
+  const addExpense = useCallback(async (input: ExpenseInput): Promise<string> => {
     const workspace = getActiveWorkspaceId();
     if (!workspace) throw new Error("Sign in before adding an expense.");
 
@@ -92,6 +93,7 @@ export function useExpenses(month: number, year: number) {
       await invalidateCalcCache(workspace, input.month, input.year);
     });
     trySyncPush(workspace, true);
+    return id;
   }, []);
 
   const updateExpense = useCallback(async (id: string, updates: Partial<ExpenseInput>) => {

@@ -7,6 +7,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getAllCategories, buildCategoryMap } from "@/lib/categories";
 import { addMoney } from "@/lib/money";
+import { getPlannedByDay } from "@/lib/dayLedger";
+import { useExpenses } from "@/hooks/useExpenses";
 import type { RecurringExpense } from "@/types";
 
 interface UpcomingItem {
@@ -25,6 +27,8 @@ interface UpcomingItem {
 export function UpcomingStream() {
   const { settings } = useSettings();
   const { formatCurrency } = useCurrency();
+  const now = new Date();
+  const { expenses } = useExpenses(now.getMonth() + 1, now.getFullYear());
 
   const categoryMap = useMemo(
     () => buildCategoryMap(getAllCategories(settings.customCategories, settings.hiddenDefaults)),
@@ -36,15 +40,16 @@ export function UpcomingStream() {
     const active = recurringExpenses.filter((r: RecurringExpense) => r.active);
     if (active.length === 0) return [];
 
-    const today = new Date().getDate();
-    const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    const date = new Date();
+    const today = date.getDate();
 
+    // Honour each rule's frequency and skip occurrences already logged.
+    const planned = getPlannedByDay(active, expenses, date.getMonth() + 1, date.getFullYear(), today);
     const items: UpcomingItem[] = [];
-    for (const r of active) {
-      // Only show upcoming (today or later, within 7 days)
-      const day = r.day > daysInMonth ? daysInMonth : r.day;
+    for (const [day, list] of planned) {
       const daysUntil = day - today;
-      if (daysUntil < 0 || daysUntil > 7) continue;
+      if (daysUntil > 7) continue;
+      for (const { recurring: r } of list) {
 
       const meta = categoryMap[r.category];
       items.push({
@@ -54,12 +59,13 @@ export function UpcomingStream() {
         categoryIcon: meta?.icon ?? "📦",
         categoryColor: meta?.color ?? "var(--text-muted)",
       });
+      }
     }
 
     // Sort by soonest first
     items.sort((a, b) => a.daysUntil - b.daysUntil);
     return items;
-  }, [settings.recurringExpenses, categoryMap]);
+  }, [settings.recurringExpenses, categoryMap, expenses]);
 
   if (upcoming.length === 0) return null;
 
@@ -78,7 +84,7 @@ export function UpcomingStream() {
       <ul className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
         {upcoming.map((item) => (
           <li
-            key={item.recurring.id}
+            key={`${item.recurring.id}-${item.daysUntil}`}
             className="flex items-center gap-3 py-3 last:pb-0"
             style={{ borderColor: "var(--border-subtle)" }}
           >

@@ -96,31 +96,6 @@ describe("color token consistency — no raw hex in non-palette components", () 
   }
 });
 
-// =========== SavingsGoalsWidget uses token references ===========
-
-describe("color token consistency — SavingsGoalsWidget", () => {
-  const src = readComponent("components/dashboard/SavingsGoalsWidget.tsx");
-
-  test("uses accent token var(--accent) for progress and fund button", () => {
-    expect(src).toContain("var(--accent)");
-  });
-
-  test("uses accent-soft token for soft backgrounds", () => {
-    expect(src).toContain("var(--accent-soft)");
-  });
-
-  test("delegates funding and withdrawals to the shared funding sheet", () => {
-    expect(src).toContain("<GoalFundingSheet");
-    expect(src).toContain("applyGoalFunding");
-  });
-
-  test("does not have hardcoded #ef4444 or #dc2626", () => {
-    expect(src).not.toContain("#ef4444");
-    expect(src).not.toContain("#dc2626");
-    expect(src).not.toContain("rgba(239,68,68");
-  });
-});
-
 // =========== AuthModal uses CSS token references ===========
 
 describe("color token consistency — AuthModal", () => {

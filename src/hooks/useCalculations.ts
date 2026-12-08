@@ -20,10 +20,9 @@ import {
 import { getDaysInMonth } from "@/lib/utils";
 import { addMoney } from "@/lib/money";
 import { fetchRates, convert, getFallbackRates } from "@/lib/exchangeRates";
-import { getGoalContributionsTotal } from "@/lib/goals";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
-import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult, Goal } from "@/types";
+import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
 
 export function useCalculations(
   expenses: Expense[],
@@ -36,7 +35,6 @@ export function useCalculations(
   baseCurrency?: string,
   multiCurrencyEnabled?: boolean,
   monthlyBudgets?: Record<string, number>,
-  goals?: Goal[],
 ) {
   const daysInMonth = useMemo(() => getDaysInMonth(month, year), [month, year]);
   const elapsedDays = useMemo(() => getElapsedDays(month, year), [month, year]);
@@ -79,8 +77,6 @@ export function useCalculations(
   }, [expenses, multiCurrencyEnabled, rates, baseCurrency]);
 
   // Calculate effective budget with per-month override and rollover.
-  // Savings goal contributions do NOT change the budget itself — they're
-  // reflected in monthlyTotal ("money spent") instead, see below.
   const effectiveBudget = useMemo(() => {
     // Per-month budget override takes priority over global salary
     // Only use the override if it's a positive number (0 or missing = use salary)
@@ -97,13 +93,10 @@ export function useCalculations(
     return addMoney(baseBudget, Math.max(0, rollover));
   }, [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets]);
 
-  // Funds added to savings goals this month count as money spent, app-wide;
-  // withdrawing funds this month gives that money back (reduces money spent).
-  const monthlyTotal = useMemo(() => {
-    const expensesTotal = getMonthlyTotal(normalizedExpenses, month, year);
-    const goalContributions = getGoalContributionsTotal(goals, month, year);
-    return addMoney(expensesTotal, goalContributions);
-  }, [normalizedExpenses, month, year, goals]);
+  const monthlyTotal = useMemo(
+    () => getMonthlyTotal(normalizedExpenses, month, year),
+    [normalizedExpenses, month, year],
+  );
 
   const remaining = useMemo(
     () => getMonthlySaving(effectiveBudget, monthlyTotal),

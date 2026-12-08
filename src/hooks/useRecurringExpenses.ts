@@ -7,12 +7,18 @@ import { useToast } from "@/components/ui/Toast";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { waitForFirstPull } from "@/lib/syncEngine";
+import { getRecurringOccurrenceDays } from "@/lib/dayLedger";
 import type { RecurringExpense } from "@/types";
 
 const APPLIED_KEY = "expenstream-recurring-applied";
 
-function getAppliedKey(recurringId: string, month: number, year: number): string {
-  return `${recurringId}:${month}:${year}`;
+/**
+ * Monthly rules keep the original `id:month:year` key so occurrences applied
+ * before this change are not logged twice. Rules that fire more than once a
+ * month (weekly, bi-weekly) need the day in the key.
+ */
+function getAppliedKey(r: RecurringExpense, day: number, month: number, year: number): string {
+  return (r.frequency ?? "monthly") === "monthly" ? `${r.id}:${month}:${year}` : `${r.id}:${year}-${month}-${day}`;
 }
 
 function getAppliedSet(): Set<string> {
@@ -59,16 +65,21 @@ export function useRecurringExpenses(month: number, year: number) {
     const today = now.getDate();
     const applied = getAppliedSet();
 
-    const candidates = active.filter((r: RecurringExpense) => {
-      const key = getAppliedKey(r.id, month, year);
-      return r.day <= today && !applied.has(key) && !_inFlight.has(key);
-    });
+    // One candidate per due occurrence: weekly/bi-weekly rules can fall on
+    // several days, quarterly/annual ones only in some months.
+    const candidates: { r: RecurringExpense; day: number; key: string }[] = [];
+    for (const r of active) {
+      for (const day of getRecurringOccurrenceDays(r, month, year)) {
+        const key = getAppliedKey(r, day, month, year);
+        if (day <= today && !applied.has(key) && !_inFlight.has(key)) candidates.push({ r, day, key });
+      }
+    }
 
     if (candidates.length === 0) return;
 
     // Claim all candidates atomically before any async work
-    for (const r of candidates) {
-      _inFlight.add(getAppliedKey(r.id, month, year));
+    for (const { key } of candidates) {
+      _inFlight.add(key);
     }
 
     (async () => {
@@ -78,13 +89,11 @@ export function useRecurringExpenses(month: number, year: number) {
       await waitForFirstPull();
 
       let appliedCount = 0;
-      for (const r of candidates) {
+      for (const { r, day, key } of candidates) {
         try {
-          const key = getAppliedKey(r.id, month, year);
-
-          // Mark applied in localStorage BEFORE writing to IDB to prevent
-          // re-entry from any effect re-run triggered by the IDB write
-          markApplied(key);
+          // Re-entry from effect re-runs is blocked by _inFlight, so the key is
+          // only marked applied once the expense exists. Marking it first (as
+          // before) meant a failed write was never retried that month.
 
           // Authoritative IDB check — guards against a second device or tab
           // that already wrote the expense before our localStorage was set
@@ -95,28 +104,30 @@ export function useRecurringExpenses(month: number, year: number) {
               .equals([wid, month, year])
               .toArray();
 
+            const monthly = (r.frequency ?? "monthly") === "monthly";
             const alreadyExists = freshExpenses.some(
-              (e) => e.recurringId === r.id && !e.deletedAt
+              (e) => e.recurringId === r.id && !e.deletedAt && (monthly || e.day === day)
             );
 
-            if (alreadyExists) continue;
+            if (alreadyExists) { markApplied(key); continue; }
           }
 
           await addExpenseRef.current({
             category: r.category,
             amount: r.amount,
-            day: r.day,
+            day,
             month,
             year,
             remark: r.remark,
             isRecurring: true,
             recurringId: r.id,
           });
+          markApplied(key);
           appliedCount++;
         } catch {
-          // Silently fail — will retry next time
+          // Not marked applied, so the next run retries this occurrence.
         } finally {
-          _inFlight.delete(getAppliedKey(r.id, month, year));
+          _inFlight.delete(key);
         }
       }
       if (appliedCount > 0) {
