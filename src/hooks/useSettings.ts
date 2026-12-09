@@ -19,8 +19,11 @@ import {
   loadSettings,
   saveLocal,
   storageKeyForUser,
+  isSeeded,
+  addUnseededPatch,
 } from "./settingsStore";
 import {
+  adoptRemote,
   pushToApi,
   loadSettingsFromIDB,
   _fetchSettingsFromApi,
@@ -83,14 +86,17 @@ export function useSettings() {
 
         if ((!remote || remote.salary === 0) && bestKnownSalary === 0) {
           const apiSettings = await _fetchSettingsFromApi();
-          if (apiSettings && apiSettings.salary > 0) {
-            saveLocal(apiSettings);
-            _setShared(apiSettings);
-          }
+          if (apiSettings) adoptRemote(apiSettings);
           return;
         }
 
         if (!remote) return;
+
+        if (!isSeeded()) {
+          // A fresh phone: the account is the truth, whatever the timestamps say.
+          adoptRemote(remote);
+          return;
+        }
 
         if (remote.salary === 0 && bestKnownSalary > 0) {
           const best = _settings.salary >= local.salary ? _settings : local;
@@ -113,15 +119,11 @@ export function useSettings() {
           // causing deleted rules to be resurrected from stale local state.
           // Spread DEFAULT_SETTINGS first to ensure new fields survive.
           // Preserve sunsetTheme from current state if remote doesn't carry it.
-          const merged = {
-            ...DEFAULT_SETTINGS,
+          // Preserve local-only fields that may not exist in the remote API response yet.
+          adoptRemote({
             ...remote,
-            sunsetTheme: remote.sunsetTheme || _settings.sunsetTheme || false,
-            // Preserve local-only fields that may not exist in the remote API response yet.
             quickTemplates: remote.quickTemplates?.length ? remote.quickTemplates : (_settings.quickTemplates?.length ? _settings.quickTemplates : local.quickTemplates ?? []),
-          };
-          saveLocal(merged);
-          _setShared(merged);
+          });
         } else if (localTs > 0 && localTs > remoteTs) {
           if (_settings.updatedAt < localTs) _setShared(local);
           guardedPush(local);
@@ -153,7 +155,10 @@ export function useSettings() {
       const next = { ..._settings, ...updates, updatedAt: Date.now() };
       saveLocal(next);
       _setShared(next);
-      await pushToApi(next);
+      // Not yet holding the account's settings: remember this change, so it
+      // is laid over them when they arrive instead of being lost.
+      if (!isSeeded()) addUnseededPatch(updates);
+      await pushToApi(next, Object.keys(updates) as (keyof UserSettings)[]);
     },
     []
   );
@@ -167,7 +172,8 @@ export function useSettings() {
     };
     saveLocal(next);
     _setShared(next);
-    pushToApi(next);
+    if (!isSeeded()) addUnseededPatch({ customCategories: next.customCategories, categories: next.categories });
+    pushToApi(next, ["customCategories", "categories"]);
   }, []);
 
   const deleteCategory = useCallback((id: string) => {
@@ -181,7 +187,8 @@ export function useSettings() {
     };
     saveLocal(next);
     _setShared(next);
-    pushToApi(next);
+    if (!isSeeded()) addUnseededPatch({ customCategories: next.customCategories, categories: next.categories, hiddenDefaults: next.hiddenDefaults });
+    pushToApi(next, ["customCategories", "categories", "hiddenDefaults"]);
   }, []);
 
   const markOnboarded = useCallback(() => {

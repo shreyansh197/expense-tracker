@@ -14,7 +14,81 @@ export function storageKeyForUser(userId: string | null): string {
 }
 
 export let _currentUserId: string | null = null;
-export function setCurrentUserId(id: string | null) { _currentUserId = id; }
+export function setCurrentUserId(id: string | null) {
+  _currentUserId = id;
+  // Decide "seeded" before anything on this phone can write settings.
+  if (id) isSeeded(id);
+}
+
+// ── Has this phone got the account's settings yet? ──
+//
+// A fresh install starts on DEFAULT_SETTINGS: no recurring, no custom
+// categories. Pushing that whole object — as every settings change used to,
+// and the "repair" pushes still do — overwrote the account with empties
+// (Dec 2026: a reinstall to pick up the new icon wiped a user's recurring
+// payments and categories). So:
+//   - ordinary changes send only the fields that changed (any phone, any time);
+//   - a FULL push is allowed only once this phone is seeded — it has taken
+//     the account's settings at least once;
+//   - changes made before seeding are remembered and laid over the
+//     account's settings when they arrive, so they are not lost either.
+
+const SEEDED_BASE = "expenstream-settings-seeded";
+const PATCH_BASE = "expenstream-settings-unseeded-patch";
+const seededKey = (u: string | null) => `${SEEDED_BASE}-${u ?? "anon"}`;
+const patchKey = (u: string | null) => `${PATCH_BASE}-${u ?? "anon"}`;
+
+/**
+ * First call for a user decides: a phone that already holds settings from
+ * before this version was fed by the account all along, so it is seeded; a
+ * phone with none is a fresh install and is not, until the account's
+ * settings arrive.
+ */
+export function isSeeded(userId: string | null = _currentUserId): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const flag = localStorage.getItem(seededKey(userId));
+    if (flag === "1") return true;
+    if (flag === "0") return false;
+    const hasLocal = localStorage.getItem(storageKeyForUser(userId)) !== null;
+    localStorage.setItem(seededKey(userId), hasLocal ? "1" : "0");
+    return hasLocal;
+  } catch {
+    return false;
+  }
+}
+
+export function markSeeded(userId: string | null = _currentUserId) {
+  try {
+    localStorage.setItem(seededKey(userId), "1");
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readUnseededPatch(userId: string | null = _currentUserId): Partial<UserSettings> {
+  try {
+    return JSON.parse(localStorage.getItem(patchKey(userId)) ?? "{}") as Partial<UserSettings>;
+  } catch {
+    return {};
+  }
+}
+
+export function addUnseededPatch(updates: Partial<UserSettings>, userId: string | null = _currentUserId) {
+  try {
+    localStorage.setItem(patchKey(userId), JSON.stringify({ ...readUnseededPatch(userId), ...updates }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearUnseededPatch(userId: string | null = _currentUserId) {
+  try {
+    localStorage.removeItem(patchKey(userId));
+  } catch {
+    /* ignore */
+  }
+}
 
 export const DEFAULT_SETTINGS: UserSettings = {
   salary: DEFAULT_SALARY,

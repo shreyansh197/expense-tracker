@@ -19,13 +19,27 @@ import {
   loadSettings,
   saveLocal,
   storageKeyForUser,
+  isSeeded,
+  markSeeded,
+  readUnseededPatch,
+  clearUnseededPatch,
 } from "./settingsStore";
 
 /** Push settings via sync/commit API — never pushes unmodified defaults */
-export async function pushToApi(s: UserSettings) {
+/**
+ * keys: send only these fields — every ordinary change. Without keys the
+ * whole object goes, which is only ever a repair, and only from a phone
+ * that is seeded (see settingsStore): a fresh install's whole object is
+ * DEFAULT_SETTINGS, and sending it wiped accounts.
+ */
+export async function pushToApi(s: UserSettings, keys?: readonly (keyof UserSettings)[]) {
   if (s.updatedAt === 0) return;
   const wid = getActiveWorkspaceId();
   if (!wid || !isAuthenticated()) return;
+  if (!keys && !isSeeded()) {
+    console.log("[settings:push] Skipping full push — this phone hasn't received the account's settings yet");
+    return;
+  }
 
   // Data to sync to Supabase — only columns that exist in the remote schema.
   const settingsData = {
@@ -64,14 +78,39 @@ export async function pushToApi(s: UserSettings) {
     updatedAt: s.updatedAt,
   });
 
+  const data = keys
+    ? Object.fromEntries(Object.entries(settingsData).filter(([k]) => (keys as readonly string[]).includes(k)))
+    : settingsData;
+  if (Object.keys(data).length === 0) return;
+
   await enqueueMutation({
     table: "workspace_settings",
     operation: "upsert",
-    data: settingsData,
+    data,
     idempotencyKey: makeIdempotencyKey(),
   }, wid);
 
   trySyncPush(wid);
+}
+
+/**
+ * Take the account's settings as this phone's: anything changed here before
+ * they arrived is laid over them (it was already sent, field by field), and
+ * from now on this phone is seeded.
+ */
+export function adoptRemote(remote: UserSettings, userId: string | null = _currentUserId): UserSettings {
+  const merged: UserSettings = {
+    ...DEFAULT_SETTINGS,
+    ...remote,
+    sunsetTheme: remote.sunsetTheme || _settings.sunsetTheme || false,
+    ...readUnseededPatch(userId),
+  };
+  if (userId) localStorage.setItem(storageKeyForUser(userId), JSON.stringify(merged));
+  else saveLocal(merged);
+  _setShared(merged);
+  markSeeded(userId);
+  clearUnseededPatch(userId);
+  return merged;
 }
 
 /** Load settings from IDB (populated by sync engine pulls) */
@@ -222,14 +261,19 @@ export function _syncFromIDB() {
     if ((!remote || remote.salary === 0) && bestKnownSalary === 0) {
       console.log(`[settings:syncFromIDB] All sources have salary=0, trying failsafe API fetch…`);
       const apiSettings = await _fetchSettingsFromApi();
-      if (apiSettings && apiSettings.salary > 0 && _currentUserId === userIdAtCallTime) {
-        saveLocal(apiSettings);
-        _setShared(apiSettings);
-      }
+      // Whatever the account holds — recurring, categories — not only when
+      // it has a budget.
+      if (apiSettings && _currentUserId === userIdAtCallTime) adoptRemote(apiSettings, userIdAtCallTime);
       return;
     }
 
     if (!remote) return;
+
+    if (!isSeeded(userIdAtCallTime)) {
+      // A fresh phone: the account is the truth, whatever the timestamps say.
+      adoptRemote(remote, userIdAtCallTime);
+      return;
+    }
 
     if (remote.salary === 0 && bestKnownSalary > 0) {
       const best = _settings.salary >= local.salary ? _settings : local;
@@ -251,13 +295,7 @@ export function _syncFromIDB() {
       // "intentionally deleted" from "never added" without tombstones,
       // causing deleted rules to be resurrected from stale local state.
       // Preserve sunsetTheme from current state if remote doesn't carry it.
-      const merged = {
-        ...DEFAULT_SETTINGS,
-        ...remote,
-        sunsetTheme: remote.sunsetTheme || _settings.sunsetTheme || false,
-      };
-      localStorage.setItem(storageKeyForUser(userIdAtCallTime), JSON.stringify(merged));
-      _setShared(merged);
+      adoptRemote(remote, userIdAtCallTime);
     } else if (localTs > remoteTs && localTs > 0) {
       if (_settings.updatedAt < localTs) _setShared(local);
       pushToApi(local);

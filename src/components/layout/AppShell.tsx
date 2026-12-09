@@ -13,6 +13,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
 import { FirstBudget } from "@/components/welcome/FirstBudget";
 import { PinUnlock } from "@/components/welcome/PinUnlock";
+import { waitForFirstPull } from "@/lib/syncEngine";
+import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
 import "@/components/paper/paper.css";
 
 /** Set once the first-run budget question has been answered or skipped.
@@ -71,7 +73,14 @@ export function AppShell({ children }: AppShellProps) {
         const updates: { salary?: number; currency?: string } = {};
         if (typeof p.salary === "number" && p.salary > 0) updates.salary = p.salary;
         if (p.currency) updates.currency = p.currency;
-        if (Object.keys(updates).length) void updateSettings(updates);
+        // The sign-in screen asks everyone on a fresh install — including
+        // someone reinstalling, whose account already has a budget. So wait
+        // for the account's settings, and only fill in a budget it lacks.
+        if (Object.keys(updates).length) {
+          void Promise.race([waitForFirstPull(), new Promise((r) => setTimeout(r, 10_000))]).then(() => {
+            if (!(getSettingsSnapshot().salary > 0)) void updateSettings(updates);
+          });
+        }
       } catch {
         /* malformed: fall through to the question */
       }

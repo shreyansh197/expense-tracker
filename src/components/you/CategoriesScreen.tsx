@@ -14,6 +14,7 @@ import { homeColor } from "@/components/home/palette";
 import { addMoney } from "@/lib/money";
 import type { CategoryMeta } from "@/types";
 import { SubScreen } from "./SubScreen";
+import { RecoveryOffer } from "./RecoveryOffer";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
 
 /** Where the cap's tick sits on the track, so going over has somewhere to go. */
@@ -77,6 +78,7 @@ export function CategoriesScreen() {
 
   return (
     <SubScreen title="Categories">
+      <RecoveryOffer kind="categories" />
       <Group label="In the form" aside={`${shown.length} · ${capped} capped`}>
         {shown.map((c) => {
           const cap = caps[c.id] ?? 0;
