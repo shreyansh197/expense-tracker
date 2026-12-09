@@ -149,36 +149,53 @@ export async function POST(req: NextRequest) {
             results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Access denied" });
             continue;
           }
-          const record = await prisma.expense.upsert({
-            where: { id: expenseId },
-            create: {
-              id: expenseId,
-              workspaceId,
-              category: data.category as string,
-              amount: data.amount as number,
-              currency: (data.currency as string) ?? null,
-              day: data.day as number,
-              month: data.month as number,
-              year: data.year as number,
-              remark: (data.remark as string) ?? null,
-              isRecurring: (data.isRecurring as boolean) ?? false,
-              recurringId: (data.recurringId as string) ?? null,
-              version: 1,
-            },
-            update: {
-              category: data.category as string | undefined,
-              amount: data.amount as number | undefined,
-              currency: data.currency !== undefined ? (data.currency as string | null) : undefined,
-              day: data.day as number | undefined,
-              month: data.month as number | undefined,
-              year: data.year as number | undefined,
-              remark: data.remark as string | undefined,
-              isRecurring: data.isRecurring as boolean | undefined,
-              recurringId: data.recurringId as string | undefined,
-              deletedAt: data.deletedAt ? new Date(data.deletedAt as string) : undefined,
-              version: { increment: 1 },
-            },
-          });
+          // An edit sends only what changed. Prisma checks an upsert's
+          // `create` half even when the row exists, so a partial edit through
+          // upsert failed on the missing required fields. Update what exists;
+          // create only what is new, and only from a complete record.
+          let record: { id: string };
+          if (existingExpense) {
+            record = await prisma.expense.update({
+              where: { id: expenseId },
+              data: {
+                category: data.category as string | undefined,
+                amount: data.amount as number | undefined,
+                currency: data.currency !== undefined ? (data.currency as string | null) : undefined,
+                day: data.day as number | undefined,
+                month: data.month as number | undefined,
+                year: data.year as number | undefined,
+                remark: data.remark !== undefined ? (data.remark as string | null) : undefined,
+                isRecurring: data.isRecurring as boolean | undefined,
+                recurringId: data.recurringId !== undefined ? (data.recurringId as string | null) : undefined,
+                deletedAt: data.deletedAt ? new Date(data.deletedAt as string) : undefined,
+                version: { increment: 1 },
+              },
+              select: { id: true },
+            });
+          } else {
+            const missing = ["category", "amount", "day", "month", "year"].filter((k) => data[k] === undefined || data[k] === null);
+            if (missing.length) {
+              results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Expense not found" });
+              continue;
+            }
+            record = await prisma.expense.create({
+              data: {
+                id: expenseId,
+                workspaceId,
+                category: data.category as string,
+                amount: data.amount as number,
+                currency: (data.currency as string) ?? null,
+                day: data.day as number,
+                month: data.month as number,
+                year: data.year as number,
+                remark: (data.remark as string) ?? null,
+                isRecurring: (data.isRecurring as boolean) ?? false,
+                recurringId: (data.recurringId as string) ?? null,
+                version: 1,
+              },
+              select: { id: true },
+            });
+          }
           results.push({ idempotencyKey: mutation.idempotencyKey, status: "applied", id: record.id });
           await auditConflictResolution(mutation.conflict, mutation.table, record.id, auth.userId, ipHash);
         } else {
@@ -260,32 +277,45 @@ export async function POST(req: NextRequest) {
               results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Access denied" });
               continue;
             }
-            record = await prisma.businessLedger.upsert({
-              where: { id: ledgerId },
-              create: {
-                id: ledgerId,
-                workspaceId,
-                name: data.name as string,
-                expectedAmount: data.expectedAmount as number,
-                currency: (data.currency as string) ?? "INR",
-                status: (data.status as string) ?? "active",
-                dueDate: data.dueDate ? new Date(data.dueDate as string) : null,
-                tags: data.tags ?? [],
-                notes: (data.notes as string) ?? "",
-                version: 1,
-              },
-              update: {
-                name: data.name as string | undefined,
-                expectedAmount: data.expectedAmount as number | undefined,
-                currency: data.currency as string | undefined,
-                status: data.status as string | undefined,
-                dueDate: data.dueDate ? new Date(data.dueDate as string) : undefined,
-                tags: data.tags ?? undefined,
-                notes: data.notes as string | undefined,
-                deletedAt: data.deletedAt ? new Date(data.deletedAt as string) : undefined,
-                version: { increment: 1 },
-              },
-            });
+            if (existingLedger) {
+              // Settling, calling off, editing: only what changed is sent.
+              record = await prisma.businessLedger.update({
+                where: { id: ledgerId },
+                data: {
+                  name: data.name as string | undefined,
+                  expectedAmount: data.expectedAmount as number | undefined,
+                  currency: data.currency as string | undefined,
+                  status: data.status as string | undefined,
+                  // null clears the due date; absent leaves it alone.
+                  dueDate: data.dueDate === null ? null : data.dueDate ? new Date(data.dueDate as string) : undefined,
+                  tags: data.tags ?? undefined,
+                  notes: data.notes as string | undefined,
+                  deletedAt: data.deletedAt ? new Date(data.deletedAt as string) : undefined,
+                  version: { increment: 1 },
+                },
+                select: { id: true },
+              });
+            } else {
+              if (typeof data.name !== "string" || typeof data.expectedAmount !== "number") {
+                results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Ledger not found" });
+                continue;
+              }
+              record = await prisma.businessLedger.create({
+                data: {
+                  id: ledgerId,
+                  workspaceId,
+                  name: data.name,
+                  expectedAmount: data.expectedAmount,
+                  currency: (data.currency as string) ?? "INR",
+                  status: (data.status as string) ?? "active",
+                  dueDate: data.dueDate ? new Date(data.dueDate as string) : null,
+                  tags: data.tags ?? [],
+                  notes: (data.notes as string) ?? "",
+                  version: 1,
+                },
+                select: { id: true },
+              });
+            }
           } else {
             // New record — use create
             record = await prisma.businessLedger.create({
@@ -340,29 +370,40 @@ export async function POST(req: NextRequest) {
                 continue;
               }
             }
-            record = await prisma.businessPayment.upsert({
-              where: { id: paymentId },
-              create: {
-                id: paymentId,
-                workspaceId,
-                ledgerId: data.ledgerId as string,
-                amount: data.amount as number,
-                date: new Date(data.date as string),
-                method: (data.method as string) ?? null,
-                reference: (data.reference as string) ?? null,
-                notes: (data.notes as string) ?? null,
-                version: 1,
-              },
-              update: {
-                amount: data.amount as number | undefined,
-                date: data.date ? new Date(data.date as string) : undefined,
-                method: data.method as string | undefined,
-                reference: data.reference as string | undefined,
-                notes: data.notes as string | undefined,
-                deletedAt: data.deletedAt ? new Date(data.deletedAt as string) : undefined,
-                version: { increment: 1 },
-              },
-            });
+            if (existingPayment) {
+              record = await prisma.businessPayment.update({
+                where: { id: paymentId },
+                data: {
+                  amount: data.amount as number | undefined,
+                  date: data.date ? new Date(data.date as string) : undefined,
+                  method: data.method !== undefined ? (data.method as string | null) : undefined,
+                  reference: data.reference !== undefined ? (data.reference as string | null) : undefined,
+                  notes: data.notes !== undefined ? (data.notes as string | null) : undefined,
+                  deletedAt: data.deletedAt ? new Date(data.deletedAt as string) : undefined,
+                  version: { increment: 1 },
+                },
+                select: { id: true },
+              });
+            } else {
+              if (typeof data.ledgerId !== "string" || typeof data.amount !== "number" || typeof data.date !== "string") {
+                results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Payment not found" });
+                continue;
+              }
+              record = await prisma.businessPayment.create({
+                data: {
+                  id: paymentId,
+                  workspaceId,
+                  ledgerId: data.ledgerId,
+                  amount: data.amount,
+                  date: new Date(data.date),
+                  method: (data.method as string) ?? null,
+                  reference: (data.reference as string) ?? null,
+                  notes: (data.notes as string) ?? null,
+                  version: 1,
+                },
+                select: { id: true },
+              });
+            }
           } else {
             // Validate ledger belongs to this workspace
             const ledger = await prisma.businessLedger.findFirst({
