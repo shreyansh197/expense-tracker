@@ -108,71 +108,212 @@
   Flat and opaque, and the reasons are worth keeping, because a flat
   dark bar over flat cream paper invites both of the ideas below.
 
-  A frosted dock was tried and taken out. Over this page there is nothing
-  to frost: the paper is one flat cream and the cards are another shade
-  of it, so a blur samples cream and returns cream. Turned down far
-  enough to be honest about that it could not be seen at all, and turned
-  up far enough to see it stopped being a material — dark text on light
-  paper comes through a twenty-four pixel blur as a smudge with the shape
-  of words still in it, which reads as a fault. Glass wants photographs
-  behind it and there are none here.
+  A frosted, see-through dock was tried: over a page of figures it shows
+  a blurred offset copy of the numbers behind it, which reads as a
+  rendering fault rather than glass. A drop shadow was tried: on cream
+  paper it is a grey smudge, and the dark bar already stands off the page.
 
-  A soft shadow under it went the same way, for a plainer reason: nobody
-  could see it either. And it was borrowed from the same vocabulary as
-  the glass. This system does lift things off the page — the category
-  tickets each sit on an offset copy of themselves — but it does so with
-  a hard edge, the way one piece of paper shadows another, and never
-  with a gaussian blur. If the dock is ever to be lifted, it should be
-  lifted that way.
+  So the surface carries nothing. It floats by its margins — sized to what
+  it holds, never edge to edge — and by its shape. What tells you it is
+  one strip is the selection sliding between tabs, and what you do with it
+  is swipe; neither needs the surface to say anything.
 
-  So the surface carries nothing. What tells you the dock is one strip
-  and not three buttons is the selection sliding between them, and what
-  you do with it is swipe — neither of which needs the surface to say
-  anything at all.
+  Two sizes. Full: 68px, an icon over a word. Compact, while you read down
+  a screen: 56px, icons only, every target still 44px. Tab width is shared out of the room left
+  after clear paper either side and the plus, so four tabs still float on
+  a 320px phone; the plus never gives up width.
 */
 .es-dock {
+  --side: 18px;
+  --add: 56px;
+  --tab-h: 56px;
+  --tab-w: clamp(46px, calc((100vw - 2 * var(--side) - 12px - 8px - var(--add) - 2px * var(--n, 3)) / var(--n, 3)), 64px);
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 2 * var(--side));
+  height: 68px;
+  padding: 6px;
+  border-radius: 24px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 30;
   background: var(--dock);
+  transition:
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.es-dock[data-compact="yes"] {
+  /* Smaller, never below a 44px target. */
+  --add: 44px;
+  --tab-h: 44px;
+  --tab-w: 48px;
+  height: 56px;
+  border-radius: 20px;
 }
 
 /* #241f17 on a #14130f page is 1.14:1 — all but the same tone — so in the
-   dark the bar has nothing to separate it from what it floats over but
-   this. */
+   dark the bar needs an edge of its own to float at all. */
 :root.dark .es-dock {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+.es-dock-tab {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: var(--tab-w);
+  height: var(--tab-h);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-decoration: none;
+  color: var(--dock-dim);
+  transition:
+    color 0.28s,
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.es-dock-tab[data-active="yes"] {
+  color: var(--on-dock);
+}
+
+.es-dock-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 13px;
+  max-height: 13px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  transition:
+    opacity 0.2s ease-out,
+    max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Labels go first, then the bar closes up behind them; on the way back the
+   bar opens and the words arrive last. */
+.es-dock[data-compact="yes"] .es-dock-label {
+  opacity: 0;
+  max-height: 0;
+}
+.es-dock[data-compact="no"] .es-dock-label {
+  transition-delay: 0.12s, 0s;
+}
+.es-dock[data-compact="yes"] .es-dock-tab {
+  border-radius: 14px;
+}
+
+.es-dock-icon {
+  flex: 0 0 auto;
+  transition: transform 0.35s cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.es-dock-tab[data-active="yes"] .es-dock-icon {
+  stroke-width: 2.1;
 }
 
 /*
   The selection, which slides rather than cuts.
 
-  A rule and not a pill. The pill it replaces was #2E2A21 on a #16150F
-  dock — 1.28:1, a shape so close to its background that the text colour
-  was carrying the whole state on its own. This is the mark the rest of
-  the app measures with: the rules between rows, the rules on Month, the
-  tick at a category's cap. Fourth place, same meaning.
-
-  A touch of overshoot, because it is being thrown rather than placed —
-  but on the move only. Its first placement has to be silent, or every
-  load starts with the selection sliding in from the left edge.
+  A soft pill behind the tab, carried together with a full-strength label
+  and heavier icon — the pill alone is a quiet shape on a dark bar, so the
+  state never rests on it by itself. It is thrown rather than placed: a
+  touch of overshoot, on the move only. Its first placement is silent, and
+  while the dock itself resizes it follows its tab exactly instead of
+  chasing it.
 */
-.es-dock-rule {
+.es-dock-mark {
   position: absolute;
-  bottom: 11px;
+  top: 50%;
   left: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--on-dock);
+  height: var(--tab-h);
+  margin-top: calc(var(--tab-h) / -2);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--on-dock) 15%, transparent);
   transition:
-    transform 0.42s cubic-bezier(0.32, 1.28, 0.5, 1),
-    width 0.42s cubic-bezier(0.32, 1.28, 0.5, 1);
+    transform 0.46s cubic-bezier(0.32, 1.28, 0.5, 1),
+    width 0.46s cubic-bezier(0.32, 1.28, 0.5, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-dock[data-compact="yes"] .es-dock-mark {
+  border-radius: 14px;
 }
 
-.es-dock-rule[data-ready="no"] {
-  transition: none;
+.es-dock-mark[data-ready="no"] {
+  transition:
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The plus: the one thing in the dock that is never squeezed. Scoped under
+   .es-dock so it outranks .es-btn's reset of background and colour. */
+.es-dock .es-dock-add {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: var(--add);
+  height: var(--add);
+  margin-left: 8px;
+  border-radius: 18px;
+  background: var(--on-dock);
+  color: var(--dock-pill-ink);
+  display: grid;
+  place-items: center;
+  transition:
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-dock[data-compact="yes"] .es-dock-add {
+  border-radius: 14px;
+}
+.es-dock-add > svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.32s cubic-bezier(0.34, 1.5, 0.5, 1),
+    opacity 0.2s;
+}
+.es-dock-check {
+  opacity: 0;
+  transform: scale(0.6) rotate(-90deg);
+}
+.es-dock-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.32s 0.08s ease-out;
+}
+.es-dock-add[data-tick="yes"] .es-dock-plus {
+  opacity: 0;
+  transform: scale(0.6) rotate(90deg);
+}
+.es-dock-add[data-tick="yes"] .es-dock-check {
+  opacity: 1;
+  transform: none;
+}
+.es-dock-add[data-tick="yes"] .es-dock-check path {
+  stroke-dashoffset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .es-dock-rule {
-    transition: none;
+  .es-dock,
+  .es-dock-tab,
+  .es-dock-label,
+  .es-dock-mark,
+  .es-dock-add,
+  .es-dock-add > svg,
+  .es-dock-check path {
+    transition: none !important;
   }
 }
 
@@ -367,7 +508,7 @@ button.es-srow {
   width: 100%;
   max-width: 430px;
   margin: 0 auto;
-  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 }
 
 .es-pad {

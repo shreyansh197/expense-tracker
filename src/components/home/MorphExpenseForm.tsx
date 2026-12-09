@@ -103,6 +103,8 @@ const EASE_CLOSE = "cubic-bezier(.45,0,.2,1)";
 /** How long after closing the fold-back has fully finished — parents wait
  *  this long before clearing the seed, so the timers can't drift from the CSS. */
 export const MORPH_CLOSE_MS = 360;
+/** Fired when a new spend is saved from the dock's plus. */
+export const LOGGED_EVENT = "es:logged";
 
 /** The clip for a given origin rectangle. */
 function clipFor(i: Insets, radius: number): string {
@@ -649,7 +651,12 @@ export function MorphExpenseForm({
             type="button"
             className="es-btn es-press"
             disabled={value <= 0}
-            onClick={() => onSave({ category, amount: value, remark: remark.trim(), day, month, year }, seed?.editId)}
+            onClick={() => {
+              onSave({ category, amount: value, remark: remark.trim(), day, month, year }, seed?.editId);
+              // A new spend folds back into the dock's plus, which then shows
+              // a tick for a moment. Edits fold back into their row instead.
+              if (!seed?.editId && seed?.origin === "ADD") window.dispatchEvent(new Event(LOGGED_EVENT));
+            }}
             style={{
               height: 56,
               borderRadius: 17,

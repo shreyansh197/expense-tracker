@@ -8,42 +8,55 @@ describe("the dock", () => {
   const dock = readSource("components/home/HomeDock.tsx");
   const css = readSource("components/paper/paper.css");
 
-  test("the selection is a rule, and it slides rather than cuts", () => {
-    // The pill it replaces was #2E2A21 on a #16150F dock — 1.28:1, a
-    // shape so close to its background that the text colour was
-    // carrying the whole state on its own.
-    expect(css).not.toContain(".es-dock-pill");
-    expect(css).toContain(".es-dock-rule");
-    expect(css).toContain("background: var(--on-dock)");
-    // Measured, not worked out: the labels are words, so their widths
-    // come from the font, and the font arrives after the markup.
+  test("the selection is a mark behind the tab, and it slides rather than cuts", () => {
+    // A low-contrast pill alone once carried the state (1.28:1). The mark
+    // now never carries it alone: the active tab also gets the full-strength
+    // label colour and a heavier icon.
+    expect(css).toContain(".es-dock-mark");
+    expect(css).toContain('.es-dock-tab[data-active="yes"] {\n  color: var(--on-dock);');
+    expect(css).toContain('.es-dock-tab[data-active="yes"] .es-dock-icon');
+    // Measured, not worked out.
     expect(dock).toContain("getBoundingClientRect");
     expect(dock).toContain("ResizeObserver");
-    expect(css).toContain("transform 0.42s");
-    // The first placement has to be silent, or every load starts with
-    // the selection sliding in from the left edge.
-    expect(css).toContain('.es-dock-rule[data-ready="no"]');
-    expect(dock).toContain('data-ready={ready ? "yes" : "no"}');
+    expect(css).toContain("transform 0.46s");
+    // Silent on first placement, and it follows its tab exactly while
+    // the dock itself is resizing rather than chasing it.
+    expect(css).toContain('.es-dock-mark[data-ready="no"]');
+    expect(dock).toContain('data-ready={ready && !resizing ? "yes" : "no"}');
     expect(css).toContain("prefers-reduced-motion");
   });
 
-  test("the rule stops where the label does", () => {
-    // Under the word, not around it — so it has to come in by the tab's
-    // own side padding at each end.
-    expect(dock).toContain("const TAB_PAD = 13");
-    expect(dock).toContain("a.left - b.left + TAB_PAD");
-    expect(dock).toContain("a.width - TAB_PAD * 2");
-    // A selected tab that grows moves the one beside it, and the rule
-    // ends up measuring a target that is still moving.
-    expect(dock).toContain("padding: `0 ${TAB_PAD}px`");
+  test("it floats: sized to its contents, clear paper either side, the plus never squeezed", () => {
+    expect(css).toContain("max-width: calc(100% - 2 * var(--side))");
+    expect(css).toMatch(/--tab-w: clamp\(46px, calc\(\(100vw - 2 \* var\(--side\)/);
+    // At 320px with Work on, the plus was once squeezed to 21px wide.
+    const add = css.slice(css.indexOf(".es-dock .es-dock-add {"), css.indexOf("}", css.indexOf(".es-dock .es-dock-add {")));
+    expect(add).toContain("flex: 0 0 auto");
+    expect(add).toContain("width: var(--add)");
+  });
+
+  test("it tucks in while you read down, and is full size again going back", () => {
+    expect(dock).toContain("useCompactOnScroll");
+    expect(dock).toContain("SCROLL_INTENT = 24");
+    expect(dock).toContain("capture: true, passive: true");
+    // The iOS bounce past either end must not throw it open.
+    expect(dock).toContain("if (y < 0 || y > max) return;");
+    expect(dock).toContain('data-compact={compact ? "yes" : "no"}');
+    // Compact still keeps every target at 44px.
+    const compact = css.slice(css.indexOf('.es-dock[data-compact="yes"] {'), css.indexOf("}", css.indexOf('.es-dock[data-compact="yes"] {')));
+    expect(compact).toContain("--add: 44px");
+    expect(compact).toContain("--tab-h: 44px");
+  });
+
+  test("a new spend lands as a tick on the plus", () => {
+    expect(dock).toContain("LOGGED_EVENT");
+    expect(dock).toContain('data-tick={tick ? "yes" : "no"}');
+    expect(readSource("components/home/MorphExpenseForm.tsx")).toContain('seed?.origin === "ADD") window.dispatchEvent(new Event(LOGGED_EVENT))');
   });
 
   test("Work is a tab when it is on, and no tab when it is off", () => {
-    // Not a mode announced in a note. The old screen made it a switch
-    // under Appearance and then had to print one.
     expect(dock).toContain("settings.businessMode");
-    expect(dock).toContain('const WORK: DockLink = { href: "/business", label: "Work" }');
-    // The dock is sized to what it holds, so a fourth tab fits.
+    expect(dock).toContain('const WORK: DockLink = { href: "/business", label: "Work", icon: "work" }');
     expect(dock).toContain('width: "auto"');
   });
 
@@ -108,12 +121,12 @@ describe("the dock", () => {
     // One exception, and it is not a lift: #241f17 on a #14130f page is
     // 1.14:1, so in the dark the bar has no edge against what it floats
     // over unless it is given a hairline.
-    const dark = css.slice(css.indexOf(":root.dark .es-dock {"), css.indexOf(".es-dock-rule"));
+    const dark = css.slice(css.indexOf(":root.dark .es-dock {"), css.indexOf(".es-dock-tab {"));
     expect(dark).toContain("inset 0 1px 0");
     expect(dark).not.toContain("blur");
     // The reasons stay in the stylesheet: a flat dark bar over flat
     // cream invites both ideas again.
-    const section = css.slice(css.indexOf("── the dock"), css.indexOf(".es-dock-rule"));
+    const section = css.slice(css.indexOf("── the dock"), css.indexOf(".es-dock-tab {"));
     expect(section).toContain("frosted");
     expect(section).toContain("offset copy");
   });
