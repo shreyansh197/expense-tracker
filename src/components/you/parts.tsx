@@ -305,6 +305,7 @@ export function Btn({
   type = "button",
   style,
   small,
+  label,
 }: {
   kind?: BtnKind;
   children: ReactNode;
@@ -313,6 +314,8 @@ export function Btn({
   type?: "button" | "submit";
   style?: CSSProperties;
   small?: boolean;
+  /** Accessible name, when the visible text alone is ambiguous. */
+  label?: string;
 }) {
   const look: Record<BtnKind, CSSProperties> = {
     ink: { background: "var(--ink)", color: "var(--paper)", border: "1px solid var(--ink)" },
@@ -324,6 +327,7 @@ export function Btn({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-label={label}
       className="es-press"
       style={{
         height: small ? 34 : 46,

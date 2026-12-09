@@ -8,6 +8,7 @@ import { homeColor } from "@/components/home/palette";
 import { FREQUENCY_LABEL, committedPerMonth, isFloating, nextOccurrence, schedule } from "@/lib/recurring";
 import type { CategoryId, CategoryMeta, RecurringExpense, RecurringFrequency } from "@/types";
 import { SubScreen } from "./SubScreen";
+import { RecoveryOffer } from "./RecoveryOffer";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Segmented, Sheet, SheetActions, Stat } from "./parts";
 
 const FREQUENCIES: RecurringFrequency[] = ["monthly", "weekly", "bi-weekly", "quarterly", "annual"];
@@ -79,6 +80,8 @@ export function RecurringScreen() {
         value={formatCurrency(committed)}
         caption={active.length ? `${active.length} active · yearly ones count a twelfth` : "Nothing repeating yet"}
       />
+
+      <RecoveryOffer kind="recurring" />
 
       {floating.length > 0 && (
         <Group label="Needs a date">
