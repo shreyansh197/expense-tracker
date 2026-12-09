@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 /**
- * M4 · T-4.2.1 — every core chart exposes a keyboard-reachable `DataTableView`
- * text alternative whose rows come from the same model as the chart, and the
- * visual SVG/bars are hidden from assistive technology in favour of it.
+ * M4 · T-4.2.1 — every chart-like figure says its value to assistive tech.
+ * (The old DataTableView table alternative went with the charts it served;
+ * the remaining figure is a progress line, so a progressbar role does it.)
  */
 import { readSource } from "./helpers/contractAssertions";
 

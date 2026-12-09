@@ -40,6 +40,21 @@ describe("Deleted component files are removed", () => {
     "components/dashboard/AchievementsCard.tsx",
     "components/dashboard/SubscriptionsSummary.tsx",
     "components/dashboard/SpendingPulse.tsx",
+    // Pre-launch cleanup (Dec 2026): goals, Money DNA, challenges and the
+    // achievements hook were unreachable from every page, route and layout.
+    "components/settings/GoalsManager.tsx",
+    "components/dashboard/SavingsGoalsWidget.tsx",
+    "components/goals/GoalFundingSheet.tsx",
+    "components/dashboard/MoneyDnaCard.tsx",
+    "components/dashboard/FingerprintBlob.tsx",
+    "components/dashboard/SpendingChallenges.tsx",
+    "components/ui/DataTableView.tsx",
+    "lib/goals.ts",
+    "lib/moneyDna.ts",
+    "lib/fingerprint.ts",
+    "lib/challenges.ts",
+    "lib/chronicle.ts",
+    "hooks/useAchievements.ts",
   ];
 
   for (const file of deletedFiles) {

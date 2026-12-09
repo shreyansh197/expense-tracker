@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
 
 - **Prisma client** is a lazily-initialized singleton in `src/lib/server/prisma.ts` using `@prisma/adapter-pg` on top of `pg`.
 - **Server-only modules** live under `src/lib/server/**` and use `"server-only"` imports where needed.
-- **Cron / scheduled jobs** call `/api/push/send` every minute (see [vercel.json](../vercel.json)), guarded by a `CRON_SECRET` (whitelisted in middleware) and rate-limited. The route enqueues `push_deliveries` rows and delegates to the push dispatcher (`src/lib/server/pushDispatcher.ts`), which sends due deliveries, retries transient failures on a `30s → 5min → 30min → dead` backoff (±20% jitter, dead-lettered after 4 attempts), holds any delivery inside its recipient's quiet-hours window (rescheduled to the exact window-end instant, no attempt spent — Sprint 3.2), and prunes stale subscriptions on `404`/`410`. `GET /api/admin/push/health` (Sprint 3.2, `CRON_SECRET` only) surfaces 24h delivery counters for ops. See [docs/ops/push.md](ops/push.md).
+- **Cron / scheduled jobs** call `/api/push/send` every minute from an external scheduler (cron-job.org — Vercel Hobby cron is daily-only; see [docs/ops/push.md](ops/push.md)), guarded by a `CRON_SECRET` (whitelisted in middleware) and rate-limited. The route enqueues `push_deliveries` rows and delegates to the push dispatcher (`src/lib/server/pushDispatcher.ts`), which sends due deliveries, retries transient failures on a `30s → 5min → 30min → dead` backoff (±20% jitter, dead-lettered after 4 attempts), holds any delivery inside its recipient's quiet-hours window (rescheduled to the exact window-end instant, no attempt spent — Sprint 3.2), and prunes stale subscriptions on `404`/`410`. `GET /api/admin/push/health` (Sprint 3.2, `CRON_SECRET` only) surfaces 24h delivery counters for ops. See [docs/ops/push.md](ops/push.md).
 - **Bundle analyzer** available via `ANALYZE=true npm run build` (`@next/bundle-analyzer`).
 
 ---
@@ -367,7 +367,7 @@ Migration `012_enable_rls_all_tables.sql` enables **RLS on every table**. Polici
 
 ### 8.3 Migration history
 
-`001`→`015` covers: initial schema, auth, Google OAuth, phone OTP, device client id, new settings columns, expense currency, workspace encryption key, achievements/accent color, push + notification prefs, verification tokens, RLS-all-tables, rate-limit table, mutation idempotency, push deliveries (scheduler retry/dead-letter).
+`001`→`017` covers (002 is a clean slate that drops 001's tables): initial schema, auth, Google OAuth, phone OTP, device client id, new settings columns, expense currency, workspace encryption key, achievements/accent color, push + notification prefs, verification tokens, RLS-all-tables, rate-limit table, mutation idempotency, push deliveries (scheduler retry/dead-letter), active challenges, monthly budgets (017 — previously only created at runtime by `ensureSyncColumns`).
 
 [`prisma/migrations/`](../prisma/migrations) is the **sole authoritative** history. [`prisma/legacy/`](../prisma/legacy) archives the pre-Prisma Supabase SQL files (`supabase-setup.sql`, `supabase-migration*.sql`) for provenance only — see [`prisma/legacy/README.md`](../prisma/legacy/README.md) and [ADR-0001](adr/0001-postgres-over-firestore.md). Nothing under `prisma/legacy/` is applied by `prisma migrate`.
 
