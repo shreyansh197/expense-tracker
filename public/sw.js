@@ -1,4 +1,4 @@
-const CACHE_NAME = "expenstream-icons-74b974f1";
+const CACHE_NAME = "expenstream-icons-56968511";
 const SHELL_CACHE = "expenstream-shell-v2";
 const FONT_CACHE = "expenstream-fonts-v1";
 

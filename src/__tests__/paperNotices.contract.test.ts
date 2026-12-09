@@ -73,7 +73,8 @@ describe("art", () => {
     expect(art).toContain('"aria-hidden": true');
   });
   test("every drawing's motion stops under reduced motion", () => {
-    const rm = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    const notices = css.slice(css.indexOf("── notices: art, banners, toasts, pages"));
+    const rm = notices.slice(notices.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(rm).toContain(".es-art *");
     expect(rm).toContain(".es-bar");
     expect(rm).toContain(".es-toast");

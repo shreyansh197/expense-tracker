@@ -7,6 +7,7 @@ import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import { DockProvider } from "@/components/home/HomeDock";
+import { LaunchSplash } from "@/components/app/LaunchSplash";
 import { OfflineScreen } from "@/components/app/OfflineScreen";
 import { SWUpdateListener } from "@/components/pwa/SWUpdateListener";
 import { RecoveryCodeBanner } from "@/components/pwa/RecoveryCodeBanner";
@@ -108,6 +109,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
               <AppReviewPrompt />
               <ConfirmProvider>
                 <DockProvider>{children}</DockProvider>
+                {/* Over everything, once per launch: the month draws in and
+                    lands on the screen's mark. */}
+                <LaunchSplash />
               </ConfirmProvider>
             </ToastProvider>
           </SyncProvider>

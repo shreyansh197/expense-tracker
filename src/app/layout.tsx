@@ -4,6 +4,7 @@ import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "./providers";
+import launchImages from "../../public/splash/launch.json";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 
 const sora = Sora({
@@ -44,25 +45,33 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "ExpenStream",
-  description: "Stream your expenses. Track smarter. Live better.",
+  description: "Spend by the day.",
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/icons/favicon-32.png?v=74b974f1", sizes: "32x32", type: "image/png" },
-      { url: "/icons/icon-192.png?v=74b974f1", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png?v=74b974f1", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon.svg?v=56968511", type: "image/svg+xml" },
+      { url: "/icons/favicon-32.png?v=56968511", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png?v=56968511", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png?v=56968511", sizes: "512x512", type: "image/png" },
     ],
     shortcut: [
-      { url: "/icons/favicon-32.png?v=74b974f1", type: "image/png" },
+      { url: "/icons/favicon-32.png?v=56968511", type: "image/png" },
     ],
     apple: [
-      { url: "/icons/apple-touch-icon.png?v=74b974f1", sizes: "180x180", type: "image/png" },
+      { url: "/icons/apple-touch-icon.png?v=56968511", sizes: "180x180", type: "image/png" },
     ],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "ExpenStream",
+    // The first thing an iPhone shows when the app opens: paper and the
+    // month as an empty ring of dots — LaunchSplash's first frame, at the
+    // same size and place — so there is no dark screen and no jump.
+    startupImage: launchImages.map((l) => ({
+      url: l.url,
+      media: `(device-width: ${l.cw}px) and (device-height: ${l.ch}px) and (-webkit-device-pixel-ratio: ${l.s}) and (orientation: portrait) and (prefers-color-scheme: ${l.theme})`,
+    })),
   },
 };
 
@@ -78,7 +87,11 @@ export const viewport: Viewport = {
   //   address-bar animations, causing scroll jank.
   // Keyboard awareness is handled entirely by the Visual Viewport API
   // (useVisualViewport hook) without changing the viewport model at all.
-  themeColor: "#F6F3EE",
+  // The paper, in both themes: the status bar and the launch match the app.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eeeae1" },
+    { media: "(prefers-color-scheme: dark)", color: "#14130f" },
+  ],
 };
 
 export default async function RootLayout({
@@ -100,6 +113,17 @@ export default async function RootLayout({
         {process.env.NEXT_PUBLIC_SUPABASE_URL && (
           <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
         )}
+        {/* The theme before the first paint: without this a phone in dark
+            mode painted the light page, then switched — or the other way
+            round — on every launch. Same rule as ThemeProvider. */}
+        <Script
+          id="theme-init"
+          nonce={nonce}
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}`,
+          }}
+        />
         <Script
           id="pwa-install-listener"
           nonce={nonce}
