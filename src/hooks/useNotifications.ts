@@ -8,22 +8,34 @@ import { subscribeToPush, unsubscribeFromPush } from "@/lib/pushSubscription";
 import { evaluateSmartNudges, markNudgeSent } from "@/lib/smartNudges";
 import { getSpendingStreak } from "@/lib/calculations";
 import { buildCategoryMap } from "@/lib/categories";
+import { forecastMonth, getMonthSpine } from "@/lib/monthModel";
+import { moneyText } from "@/lib/notificationDigest";
 import type { Expense, NotificationPrefs } from "@/types";
 
-const LAST_BUDGET_ALERT_KEY = "expenstream-last-budget-alert";
+/** Pre-v2 in-tab alert ledger; cleared once, nothing reads it any more. */
+const LEGACY_BUDGET_ALERT_KEY = "expenstream-last-budget-alert";
 
 /**
- * useNotifications — coordinates push notification subscriptions.
+ * useNotifications — coordinates notifications from the Home screen.
  *
- * 1. Evening reminder — handled by the server via Web Push API.
- *    This hook manages the push subscription lifecycle (subscribe/unsubscribe)
- *    when the user toggles notifications on/off.
- * 2. Budget milestone alerts — stay in the hook because they need live
- *    calculation data from the React tree (fires in-tab only).
+ * 1. Push subscription lifecycle (subscribe/unsubscribe on the prefs toggle).
+ *    Every scheduled message — evening reminder, weekly digest, budget
+ *    alerts, the morning per-day figure, bill reminders — is composed on the
+ *    server from the same month model the app draws, and budget alerts are
+ *    sent at most once per month each (see /api/push/send).
+ * 2. Budget alerts used to fire here, in-tab, against whichever month Home
+ *    was *showing* — so paging back to a month you'd already been warned
+ *    about warned you again. They no longer fire client-side at all.
+ * 3. The two in-tab helpers that remain (the permission prompt and smart
+ *    nudges) only look at the real current month.
  */
 export function useNotifications(month: number, year: number, expenses?: Expense[]) {
   const { settings, updateSettings } = useSettings();
-  const { budgetUsedPercent, monthlyTotal, effectiveBudget, remaining } = useCalculationsContext();
+  const { budgetUsedPercent, effectiveBudget } = useCalculationsContext();
+  const now = new Date();
+  // Home can be paged to any month; alerts only ever concern this one.
+  const isCurrentMonth = month === now.getMonth() + 1 && year === now.getFullYear();
+  const currency = settings.currency || "INR";
   const subscribedRef = useRef(false);
   const nudgeCheckedRef = useRef("");
   const notifPromptShownRef = useRef(false);
@@ -63,50 +75,22 @@ export function useNotifications(month: number, year: number, expenses?: Expense
     }
   }, [prefs?.enabled, prefs, updateSettings]);
 
-  // Budget milestone alerts (in-tab, needs live data)
   useEffect(() => {
-    if (!prefs?.enabled || !prefs.budgetAlerts) return;
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    if (effectiveBudget <= 0) return;
-
-    const monthKey = `${year}-${month}`;
-    const lastAlert = localStorage.getItem(LAST_BUDGET_ALERT_KEY);
-    const alertedMilestones: number[] = lastAlert?.startsWith(monthKey)
-      ? JSON.parse(lastAlert.split(":").slice(1).join(":") || "[]")
-      : [];
-
-    const milestones = [75, 100];
-    for (const milestone of milestones) {
-      if (budgetUsedPercent >= milestone && !alertedMilestones.includes(milestone)) {
-        const body = milestone >= 100
-          ? `You've reached your monthly budget of ${formatSimple(effectiveBudget)}.`
-          : `You've used 75% of your monthly budget. ${formatSimple(effectiveBudget - monthlyTotal)} remaining.`;
-
-        new Notification("ExpenStream", {
-          body,
-          icon: "/icons/icon-192.png",
-          tag: `budget-${milestone}`,
-          silent: false,
-        });
-
-        alertedMilestones.push(milestone);
-        localStorage.setItem(LAST_BUDGET_ALERT_KEY, `${monthKey}:${JSON.stringify(alertedMilestones)}`);
-      }
-    }
-  }, [prefs?.enabled, prefs?.budgetAlerts, budgetUsedPercent, effectiveBudget, monthlyTotal, month, year]);
+    try { localStorage.removeItem(LEGACY_BUDGET_ALERT_KEY); } catch { /* storage unavailable */ }
+  }, []);
 
   // Contextual notification permission prompt at 70% budget
   useEffect(() => {
     if (typeof Notification === "undefined") return;
     if (Notification.permission !== "default") return;
-    if (budgetUsedPercent < 70) return;
+    if (!isCurrentMonth || budgetUsedPercent < 70) return;
     if (notifPromptShownRef.current) return;
     if (localStorage.getItem("expenstream-notif-prompt-shown")) return;
 
     notifPromptShownRef.current = true;
     localStorage.setItem("expenstream-notif-prompt-shown", "1");
     toast(
-      "You've used 70% of your budget — enable notifications to get alerted at 100%",
+      `${Math.floor(budgetUsedPercent)}% of this month's budget is spent. Turn on notifications to hear before it goes over.`,
       "info",
       {
         label: "Enable",
@@ -115,12 +99,12 @@ export function useNotifications(month: number, year: number, expenses?: Expense
         },
       }
     );
-  }, [budgetUsedPercent, toast]);
+  }, [budgetUsedPercent, isCurrentMonth, toast]);
 
   // Smart nudges (in-tab, max 3/week)
   useEffect(() => {
     const smartEnabled = (prefs as { smartNudges?: boolean } | undefined)?.smartNudges;
-    if (!smartEnabled || !expenses || expenses.length < 10) return;
+    if (!smartEnabled || !isCurrentMonth || !expenses || expenses.length < 10) return;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
 
     // Only check once per hour
@@ -135,12 +119,15 @@ export function useNotifications(month: number, year: number, expenses?: Expense
     }
 
     const streak = getSpendingStreak(expenses);
+    // "Left" means after the bills still due this month, as on the Month screen.
+    const f = forecastMonth({ expenses, recurring: settings.recurringExpenses ?? [], month, year });
+    const headroom = getMonthSpine(effectiveBudget, f.spent, f.committedToCome, f.remainingDays).headroom;
     const nudge = evaluateSmartNudges({
       allExpenses: expenses,
-      budgetRemaining: remaining,
+      budgetRemaining: headroom,
       currentStreak: streak,
       categoryLabels,
-      formatCurrency: formatSimple,
+      formatCurrency: (n: number) => moneyText(n, currency),
     });
 
     if (nudge) {
@@ -152,9 +139,5 @@ export function useNotifications(month: number, year: number, expenses?: Expense
       });
       markNudgeSent(nudge.id);
     }
-  }, [prefs, expenses, settings.customCategories, settings.hiddenDefaults, remaining]);
-}
-
-function formatSimple(n: number): string {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(n);
+  }, [prefs, isCurrentMonth, expenses, settings.customCategories, settings.hiddenDefaults, settings.recurringExpenses, effectiveBudget, month, year, currency]);
 }

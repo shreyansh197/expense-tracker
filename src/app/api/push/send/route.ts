@@ -5,41 +5,59 @@ import { rateLimit } from "@/lib/server/rateLimit";
 import { hasValidCronSecret } from "@/lib/server/secrets";
 import { resolveVapidSubject } from "@/lib/server/vapid";
 import { dispatchDueDeliveries, enqueueDeliveries, type EnqueueItem } from "@/lib/server/pushDispatcher";
+import { convert, getFallbackRates } from "@/lib/fxFallback";
+import {
+  buildMonthPicture,
+  composeBills,
+  composeEvening,
+  composeMorning,
+  composeWeekly,
+  monthKeyOf,
+  pickBudgetAlert,
+  resolveMonthBudget,
+  type BudgetAlertId,
+  type ComposedPush,
+} from "@/lib/notificationDigest";
+import type { Expense, RecurringExpense } from "@/types";
 
 /**
  * POST /api/push/send
- * Cron endpoint — runs every minute. Dispatches four notification types:
+ * Cron endpoint — runs every minute. Everything it says is computed from the
+ * same month model the app draws (`@/lib/notificationDigest`), so a push never
+ * disagrees with the screen it opens.
  *
- *  1. Evening reminder  — at user's saved eveningReminderTime (local tz)
- *  2. Weekly digest     — Sundays at eveningReminderTime
- *  3. Budget alerts     — daily at 12:00 local, when monthly spend ≥ 75 % of budget
- *  4. Smart nudges      — daily at 09:00 (morning) and 14:00 (afternoon) local
- *                         = max 2 nudges per day
+ *  1. Evening reminder — at eveningReminderTime: today's total against the
+ *                        even daily share, or a nudge when nothing is logged
+ *  2. Weekly digest    — Sundays at eveningReminderTime, in place of the
+ *                        reminder: this week vs last, and the month's pace
+ *  3. Budget alerts    — evaluated at 12:00 local; over / heading over
+ *                        (forecast) / 75% used, each at most once a month
+ *  4. Smart nudge      — 09:00 local: the per-day figure that keeps the
+ *                        month inside budget
+ *  5. Bill reminders   — 09:00 local, for recurring payments due tomorrow
  *
  * Secured by CRON_SECRET header. Call every minute from cron-job.org.
  */
 
-// ── Smart nudge message pools ─────────────────────────────────
-// Indexed by day-of-year so each day gets a fresh message automatically.
-const MORNING_NUDGES = [
-  "Start the day right — have you set a spending intention for today?",
-  "Good morning! Tracking even small purchases leads to big savings.",
-  "Tip: logging expenses takes just 30 seconds and saves hours of confusion.",
-  "A fresh day, a fresh budget check. How are you tracking this month?",
-  "Did you know? People who log expenses daily save noticeably more.",
-  "Morning habit: log yesterday's expenses before your first coffee.",
-  "Consistency is key — your future self will thank you for logging today.",
-];
+/** Old (pre-v2) budget tags, so an alert already sent this month isn't repeated. */
+const LEGACY_BUDGET_TAGS: Record<string, BudgetAlertId> = { "75": "spent-75", "100": "over" };
 
-const AFTERNOON_NUDGES = [
-  "Midday check-in: any purchases to log from this morning?",
-  "Quick log now saves a big catch-up later. Take 30 seconds!",
-  "Remember to log any lunch or subscription expenses today.",
-  "How's your spending going today? A quick check keeps you on track.",
-  "Afternoon reminder: small untracked purchases are the #1 budget buster.",
-  "Take a moment to log any expenses from your morning. Stay in control!",
-  "Budget check: are you on pace for the month? Log and find out.",
-];
+/** The user's wall-clock time as a plain local Date, so calendar maths runs in their zone. */
+function wallClock(now: Date, tz?: string): Date {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      timeZone: tz || "UTC",
+    }).formatToParts(now);
+    const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+    return new Date(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  } catch {
+    return new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes());
+  }
+}
+
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 export async function POST(req: NextRequest) {
   // ── Auth ──────────────────────────────────────────────────────
@@ -102,64 +120,26 @@ export async function POST(req: NextRequest) {
 
   // ── Time helpers ──────────────────────────────────────────────
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
-  const utcYear  = now.getUTCFullYear();
-  const utcMonth = now.getUTCMonth() + 1; // 1-based
   const utcTime  = `${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
-
-  // Day of year (1-based) — used to rotate nudge messages
-  const startOfYear = Date.UTC(utcYear, 0, 1);
-  const dayOfYear = Math.floor((now.getTime() - startOfYear) / 86_400_000);
-
-  /** HH:MM in a given IANA timezone, UTC fallback on error */
-  function localTimeIn(tz?: string): string {
-    try {
-      const parts = new Intl.DateTimeFormat("en-GB", {
-        hour: "2-digit", minute: "2-digit", hour12: false,
-        timeZone: tz || "UTC",
-      }).formatToParts(now);
-      return `${parts.find(p => p.type === "hour")!.value}:${parts.find(p => p.type === "minute")!.value}`;
-    } catch {
-      return utcTime;
-    }
-  }
-
-  /** 0 = Sunday … 6 = Saturday in a given IANA timezone */
-  function localDayOfWeekIn(tz?: string): number {
-    try {
-      const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz || "UTC" })
-        .format(now);
-      return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
-    } catch {
-      return now.getUTCDay();
-    }
-  }
-
-  /** YYYY-MM for the current month in a given IANA timezone */
-  function localMonthStrIn(tz?: string): string {
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        year: "numeric", month: "2-digit", timeZone: tz || "UTC",
-      }).formatToParts(now);
-      return `${parts.find(p => p.type === "year")!.value}-${parts.find(p => p.type === "month")!.value}`;
-    } catch {
-      return `${utcYear}-${String(utcMonth).padStart(2, "0")}`;
-    }
-  }
 
   // ── Query all enabled workspaces ──────────────────────────────
   let workspaceRows: Array<{
     workspace_id: string;
     currency: string;
+    salary: number;
     notification_prefs: Record<string, unknown>;
     monthly_budgets: Record<string, number> | null;
-    category_budgets: Record<string, number> | null;
-    recurring_expenses: Array<{ id: string; day: number; remark: string; amount: number; active: boolean }> | null;
+    rollover_enabled: boolean;
+    rollover_history: Record<string, number> | null;
+    multi_currency_enabled: boolean;
+    recurring_expenses: RecurringExpense[] | null;
   }>;
 
   try {
     workspaceRows = await prisma.$queryRawUnsafe<typeof workspaceRows>(
-      `SELECT workspace_id, currency, notification_prefs, monthly_budgets, category_budgets, recurring_expenses
+      `SELECT workspace_id, currency, salary::float8 AS salary, notification_prefs,
+              monthly_budgets, rollover_enabled, rollover_history, multi_currency_enabled,
+              recurring_expenses
        FROM workspace_settings
        WHERE notification_prefs IS NOT NULL
          AND (notification_prefs->>'enabled')::boolean = true`,
@@ -172,154 +152,160 @@ export async function POST(req: NextRequest) {
   // Note: we do not early-return on an empty workspace set — the scheduler must
   // still dispatch any due retries persisted by earlier ticks (see dispatch step).
 
-  // ── Decide which notifications to send per workspace ──────────
-  // { workspaceId → payload[] }
-  const notifMap = new Map<string, string[]>();
-
-  // Workspaces needing a budget query (budgetAlerts=true AND local time is 12:00)
-  const budgetCheckIds: string[] = [];
+  // ── Which workspaces have something due this minute ───────────
+  type Due = { evening: boolean; weekly: boolean; budget: boolean; morning: boolean; bills: boolean };
+  const due = new Map<string, { row: (typeof workspaceRows)[number]; local: Date; due: Due }>();
 
   for (const row of workspaceRows) {
-    const prefs   = row.notification_prefs;
-    const tz      = (prefs.timezone as string) || undefined;
-    const localT  = localTimeIn(tz);
-    const localD  = localDayOfWeekIn(tz);
-    const wid     = row.workspace_id;
-    const remind  = (prefs.eveningReminderTime as string) || "21:00";
-
-    const push = (payload: object) => {
-      if (!notifMap.has(wid)) notifMap.set(wid, []);
-      notifMap.get(wid)!.push(JSON.stringify(payload));
+    const prefs = row.notification_prefs;
+    const local = wallClock(now, (prefs.timezone as string) || undefined);
+    const t = hhmm(local);
+    const remind = (prefs.eveningReminderTime as string) || "21:00";
+    const sunday = local.getDay() === 0;
+    const weekly = !!prefs.weeklyDigest && sunday && t === remind;
+    const d: Due = {
+      weekly,
+      // On Sundays the digest carries the day; one push, not two.
+      evening: !!prefs.eveningReminder && t === remind && !weekly,
+      budget: !!prefs.budgetAlerts && t === "12:00",
+      morning: !!prefs.smartNudges && t === "09:00",
+      bills: t === "09:00" && (row.recurring_expenses?.length ?? 0) > 0,
     };
-
-    // 1. Evening reminder
-    if (prefs.eveningReminder && localT === remind) {
-      push({
-        title: "ExpenStream",
-        body: "Log your day? A quick note keeps your stream flowing.",
-        icon: "/icons/icon-192.png",
-        tag: `evening-reminder-${todayStr}`,
-        data: { url: "/expenses", type: "evening-reminder" },
-      });
-    }
-
-    // 2. Weekly digest — Sundays at eveningReminderTime
-    if (prefs.weeklyDigest && localD === 0 && localT === remind) {
-      push({
-        title: "Your Weekly Digest",
-        body: "Your weekly spending summary is ready. See how you did this week!",
-        icon: "/icons/icon-192.png",
-        tag: `weekly-digest-${todayStr}`,
-        data: { url: "/analytics", type: "weekly-digest" },
-      });
-    }
-
-    // 3. Budget alerts — check at 12:00 local once per day
-    if (prefs.budgetAlerts && localT === "12:00") {
-      budgetCheckIds.push(wid);
-    }
-
-    // 4. Smart nudges — morning at 09:00, afternoon at 14:00 (= 2/day max)
-    if (prefs.smartNudges) {
-      if (localT === "09:00") {
-        push({
-          title: "ExpenStream",
-          body: MORNING_NUDGES[dayOfYear % MORNING_NUDGES.length],
-          icon: "/icons/icon-192.png",
-          tag: `smart-nudge-morning-${todayStr}`,
-          data: { url: "/", type: "smart-nudge" },
-        });
-      }
-      if (localT === "14:00") {
-        push({
-          title: "ExpenStream",
-          body: AFTERNOON_NUDGES[dayOfYear % AFTERNOON_NUDGES.length],
-          icon: "/icons/icon-192.png",
-          tag: `smart-nudge-afternoon-${todayStr}`,
-          data: { url: "/", type: "smart-nudge" },
-        });
-      }
-    }
-
-    // 5. Bill reminders — day before a recurring expense (09:00 local)
-    if (localT === "09:00" && row.recurring_expenses?.length) {
-      const localDayStr = new Intl.DateTimeFormat("en-CA", { day: "numeric", timeZone: tz || "UTC" }).format(now);
-      const localDay = parseInt(localDayStr, 10);
-      const tomorrowDay = localDay + 1; // simplified: won't wrap month, good enough for reminders
-
-      for (const rec of row.recurring_expenses) {
-        if (!rec.active || rec.day !== tomorrowDay) continue;
-        push({
-          title: "Bill Due Tomorrow",
-          body: rec.remark
-            ? `${rec.remark} — ${row.currency || ""} ${rec.amount} due tomorrow`
-            : `Recurring expense of ${row.currency || ""} ${rec.amount} due tomorrow`,
-          icon: "/icons/icon-192.png",
-          tag: `bill-reminder-${rec.id}-${todayStr}`,
-          data: { url: "/expenses", type: "bill-reminder" },
-        });
-      }
+    if (d.weekly || d.evening || d.budget || d.morning || d.bills) {
+      due.set(row.workspace_id, { row, local, due: d });
     }
   }
 
-  // ── Budget alerts: query monthly spend once for all qualifying workspaces ──
-  if (budgetCheckIds.length > 0) {
-    // Current month as numeric year/month for the expenses table
-    // (expenses store year/month as SmallInt, not a date column)
-    const expTotals = await prisma.$queryRawUnsafe<Array<{ workspace_id: string; total: number }>>(
-      `SELECT workspace_id, COALESCE(SUM(amount), 0)::float AS total
+  // { workspaceId → payload[] }
+  const notifMap = new Map<string, string[]>();
+  const push = (wid: string, c: ComposedPush) => {
+    if (!notifMap.has(wid)) notifMap.set(wid, []);
+    notifMap.get(wid)!.push(
+      JSON.stringify({
+        title: c.title,
+        body: c.body,
+        icon: "/icons/icon-192.png",
+        tag: c.tag,
+        data: { url: c.url, type: c.type },
+      }),
+    );
+  };
+
+  if (due.size > 0) {
+    const ids = [...due.keys()];
+
+    // Seven months of entries: this month plus the six the forecast learns
+    // from (the Month screen's own lookback). Indexed on workspace_id.
+    const ordinal = (y: number, m: number) => y * 12 + (m - 1);
+    const latest = Math.max(...[...due.values()].map((v) => ordinal(v.local.getFullYear(), v.local.getMonth() + 1)));
+    const expenseRows = await prisma.$queryRawUnsafe<Array<{
+      id: string; workspace_id: string; category: string; amount: number; currency: string | null;
+      day: number; month: number; year: number; remark: string | null;
+      is_recurring: boolean; recurring_id: string | null;
+    }>>(
+      `SELECT id, workspace_id, category, amount::float8 AS amount, currency, day, month, year,
+              remark, is_recurring, recurring_id
        FROM expenses
        WHERE workspace_id = ANY($1::uuid[])
          AND deleted_at IS NULL
-         AND year  = $2
-         AND month = $3
-       GROUP BY workspace_id`,
-      budgetCheckIds,
-      utcYear,
-      utcMonth,
+         AND (year * 12 + month - 1) BETWEEN $2 AND $3`,
+      ids,
+      latest - 7,
+      latest + 1,
     );
 
-    const totalByWid = Object.fromEntries(expTotals.map(r => [r.workspace_id, r.total]));
+    // Budget alerts already sent this month, read back from the delivery log.
+    const sentTags = new Map<string, Set<string>>();
+    if ([...due.values()].some((v) => v.due.budget)) {
+      const rows = await prisma.$queryRawUnsafe<Array<{ workspace_id: string; payload: string }>>(
+        `SELECT s.workspace_id, d.payload
+         FROM push_deliveries d
+         JOIN push_subscriptions s ON s.id = d.subscription_id
+         WHERE s.workspace_id = ANY($1::uuid[])
+           AND d.created_at > now() - interval '45 days'
+           AND d.payload LIKE '%"type":"budget-alert"%'`,
+        ids,
+      );
+      for (const r of rows) {
+        try {
+          const tag = String(JSON.parse(r.payload).tag ?? "");
+          if (!sentTags.has(r.workspace_id)) sentTags.set(r.workspace_id, new Set());
+          sentTags.get(r.workspace_id)!.add(tag);
+        } catch { /* unreadable payload: ignore */ }
+      }
+    }
 
-    for (const row of workspaceRows.filter(r => budgetCheckIds.includes(r.workspace_id))) {
-      const wid      = row.workspace_id;
+    const byWorkspace = new Map<string, Expense[]>();
+    for (const r of expenseRows) {
+      const list = byWorkspace.get(r.workspace_id) ?? [];
+      list.push({
+        id: r.id,
+        category: r.category,
+        amount: Number(r.amount),
+        currency: r.currency ?? undefined,
+        day: r.day,
+        month: r.month,
+        year: r.year,
+        remark: r.remark ?? undefined,
+        isRecurring: r.is_recurring,
+        recurringId: r.recurring_id ?? undefined,
+        createdAt: 0,
+        updatedAt: 0,
+        deletedAt: null,
+        deviceId: "server",
+      });
+      byWorkspace.set(r.workspace_id, list);
+    }
+
+    for (const [wid, { row, local, due: d }] of due) {
       const currency = row.currency || "INR";
-      const total    = totalByWid[wid] ?? 0;
-      const tz       = (row.notification_prefs.timezone as string) || undefined;
-      const monthStr = localMonthStrIn(tz); // YYYY-MM in user's local tz
+      const recurring = row.recurring_expenses ?? [];
+      let expenses = byWorkspace.get(wid) ?? [];
+      if (row.multi_currency_enabled) {
+        // The app converts with live rates; the server has only the fallback
+        // table, which is close enough for a sentence that says "about".
+        const rates = getFallbackRates(currency);
+        expenses = expenses.map((e) =>
+          e.currency && e.currency !== currency ? { ...e, amount: convert(e.amount, e.currency, currency, rates) } : e,
+        );
+      }
 
-      // Resolve monthly budget: explicit override → sum of category budgets → skip
-      const monthlyOverride = (row.monthly_budgets as Record<string, number> | null)?.[monthStr] ?? 0;
-      const categoryTotal   = row.category_budgets
-        ? Object.values(row.category_budgets).reduce((a, b) => a + (Number(b) || 0), 0)
-        : 0;
-      const budget = monthlyOverride || categoryTotal;
-      if (budget <= 0) continue;
+      const month = local.getMonth() + 1;
+      const year = local.getFullYear();
+      const budget = resolveMonthBudget(
+        {
+          salary: Number(row.salary) || 0,
+          monthlyBudgets: row.monthly_budgets,
+          rolloverEnabled: row.rollover_enabled,
+          rolloverHistory: row.rollover_history,
+        },
+        month,
+        year,
+      );
+      const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });
 
-      const pct = Math.round((total / budget) * 100);
+      if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency));
+      if (d.evening) push(wid, composeEvening(picture, local.getDate(), expenses, currency));
+      if (d.morning) {
+        const m = composeMorning(picture, local, currency);
+        if (m) push(wid, m);
+      }
+      if (d.bills) for (const b of composeBills(recurring, expenses, local, currency)) push(wid, b);
 
-      const push = (payload: object) => {
-        if (!notifMap.has(wid)) notifMap.set(wid, []);
-        notifMap.get(wid)!.push(JSON.stringify(payload));
-      };
-
-      if (pct >= 100) {
-        push({
-          title: "Budget Limit Reached!",
-          body: `You've hit 100% of your ${currency} budget this month (${Math.round(total).toLocaleString()} / ${Math.round(budget).toLocaleString()}). Time to review!`,
-          icon: "/icons/icon-192.png",
-          // Tag includes month so alert resets next month; browser replaces duplicate tags
-          tag: `budget-alert-100-${monthStr}`,
-          data: { url: "/", type: "budget-alert", pct: 100 },
-        });
-      } else if (pct >= 75) {
-        push({
-          title: "Budget Alert",
-          body: `You've used ${pct}% of your ${currency} budget this month. Keep an eye on spending!`,
-          icon: "/icons/icon-192.png",
-          tag: `budget-alert-75-${monthStr}`,
-          data: { url: "/analytics", type: "budget-alert", pct },
-        });
+      if (d.budget) {
+        const mk = monthKeyOf(month, year);
+        const sent = new Set<string>();
+        for (const tag of sentTags.get(wid) ?? []) {
+          const v2 = /^budget-(over|pace-over|spent-75)-(\d{4}-\d{2})$/.exec(tag);
+          if (v2 && v2[2] === mk) sent.add(v2[1]);
+          const v1 = /^budget-alert-(75|100)-(\d{4}-\d{2})$/.exec(tag);
+          if (v1 && v1[2] === mk) {
+            sent.add(LEGACY_BUDGET_TAGS[v1[1]]);
+            if (v1[1] === "100") sent.add("spent-75");
+          }
+        }
+        const alert = pickBudgetAlert(picture, currency, sent);
+        if (alert) push(wid, alert);
       }
     }
   }

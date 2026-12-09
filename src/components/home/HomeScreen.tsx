@@ -56,7 +56,8 @@ export function HomeScreen() {
   // Both of these ran on the old dashboard and have to keep running here,
   // because Home is the screen people land on: the first auto-logs recurring
   // expenses when they fall due, the second owns the push subscription
-  // lifecycle and the budget milestone alerts.
+  // lifecycle. It is given the month on screen but only acts on the real
+  // current one, so paging through months never re-sends anything.
   useNotifications(currentMonth, currentYear, ledger.expenses);
 
   // SSR renders with no workspace, so hold the first paint until the client

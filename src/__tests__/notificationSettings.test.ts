@@ -267,7 +267,9 @@ describe("useNotifications hook contract", () => {
   });
 
   test("TC-SETTINGS-006-03: checks budgetAlerts pref before alerting", () => {
-    expect(src).toContain("budgetAlerts");
+    // Budget alerts moved server-side (once per month each, from the shared
+    // month model); the cron gates them on the pref.
+    expect(readComponent("app/api/push/send/route.ts")).toContain("prefs.budgetAlerts");
   });
 
   test("TC-SETTINGS-006-04: uses subscribedRef to track state", () => {

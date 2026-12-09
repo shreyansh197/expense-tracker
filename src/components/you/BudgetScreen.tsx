@@ -21,6 +21,15 @@ const SHOWN = 7;
  * what each month was given, what it actually took, grey where the
  * default was showing through and red where the month went over.
  */
+/** One money column: aligned at normal sizes, never broken mid-figure, never clipped. */
+const FIGURE = {
+  minWidth: 84,
+  textAlign: "right",
+  fontSize: 13.5,
+  whiteSpace: "nowrap",
+  fontVariantNumeric: "tabular-nums",
+} as const;
+
 export function BudgetScreen() {
   const { settings, updateSettings } = useSettings();
   const { formatCurrency, symbol } = useCurrency();
@@ -87,7 +96,7 @@ export function BudgetScreen() {
     <SubScreen title="The budget">
       <Slip label="Every month">
         <div style={{ display: "flex", alignItems: "baseline", gap: 4, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 4 }}>
-          <span className="es-display" style={{ fontSize: 38 }}>
+          <span className="es-display" style={{ fontSize: draft.length > 9 ? 30 : 38 }}>
             {symbol}
           </span>
           <input
@@ -98,7 +107,7 @@ export function BudgetScreen() {
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
             aria-label="Default monthly budget"
             className="es-display"
-            style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: 38, color: "var(--ink)", padding: 0 }}
+            style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: draft.length > 9 ? 30 : 38, color: "var(--ink)", padding: 0 }}
           />
         </div>
         <Note>Unless a month has a figure of its own.</Note>
@@ -118,8 +127,11 @@ export function BudgetScreen() {
               }}
               style={{ flexDirection: "column", alignItems: "stretch", gap: 7, padding: "11px 0" }}
             >
-              <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-                <span style={{ flex: 1, fontSize: 14.5 }}>
+              {/* The figures sit beside the month while they fit and drop to a
+                  line of their own, right-aligned, when they don't — so a
+                  ₹10,00,00,000 budget never runs into its own spent figure. */}
+              <span style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 12, rowGap: 3 }}>
+                <span style={{ flex: "1 0 auto", fontSize: 14.5 }}>
                   {r.label}
                   {r.current && (
                     <span className="es-mono" style={{ marginLeft: 7, fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-4)" }}>
@@ -127,12 +139,16 @@ export function BudgetScreen() {
                     </span>
                   )}
                 </span>
-                {/* Grey is the default showing through; ink is a figure somebody chose. */}
-                <span className="es-mono" style={{ width: 84, textAlign: "right", fontSize: 13.5, color: r.set === undefined ? "var(--ink-4)" : "var(--ink)", fontWeight: r.set === undefined ? 400 : 600 }}>
-                  {formatCurrency(r.against)}
-                </span>
-                <span className="es-mono" style={{ width: 84, textAlign: "right", fontSize: 13.5, color: r.over ? "var(--over)" : "var(--ink)" }}>
-                  {formatCurrency(r.spent)}
+                <span style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", columnGap: 16, rowGap: 2, marginLeft: "auto", maxWidth: "100%" }}>
+                  {/* Grey is the default showing through; ink is a figure somebody chose. */}
+                  <span className="es-mono" style={{ ...FIGURE, color: r.set === undefined ? "var(--ink-4)" : "var(--ink)", fontWeight: r.set === undefined ? 400 : 600 }}>
+                    <span className="es-sr-only">Given </span>
+                    {formatCurrency(r.against)}
+                  </span>
+                  <span className="es-mono" style={{ ...FIGURE, color: r.over ? "var(--over)" : "var(--ink)" }}>
+                    <span className="es-sr-only">, spent </span>
+                    {formatCurrency(r.spent)}
+                  </span>
                 </span>
               </span>
               <span aria-hidden="true" style={{ display: "block", height: 2, background: "var(--rule-2)", borderRadius: 1 }}>
