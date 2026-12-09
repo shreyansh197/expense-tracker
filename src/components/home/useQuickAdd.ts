@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useHomeLedger } from "./useHomeLedger";
 import type { FormDraft, FormSeed } from "./MorphExpenseForm";
+import { MORPH_CLOSE_MS } from "./MorphExpenseForm";
 
-const CLOSE_MS = 560;
+// The morph's own fold-back time, so this can't drift from its CSS.
+const CLOSE_MS = MORPH_CLOSE_MS;
 const TOAST_MS = 4000;
 
 /**

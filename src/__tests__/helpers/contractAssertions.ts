@@ -17,7 +17,11 @@ export function readSource(relativePath: string): string {
 /** Remove block, line, and JSX comments so assertions only see executable code. */
 export function stripComments(src: string): string {
   return src
-    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "")
+    // A JSX comment is ONE block comment in braces: its body may not contain
+    // "*/". The old pattern let `{` + a doc comment (an interface or object
+    // literal) run on to the next "*/}" far below, silently deleting the code
+    // between — in MorphExpenseForm, 12.8k of 24k characters.
+    .replace(/\{\s*\/\*(?:(?!\*\/)[\s\S])*\*\/\s*\}/g, "")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 }
