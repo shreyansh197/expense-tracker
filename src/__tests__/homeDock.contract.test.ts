@@ -10,42 +10,47 @@ describe("the dock", () => {
 
   test("the selection is a mark behind the tab, and it slides rather than cuts", () => {
     // A low-contrast pill alone once carried the state (1.28:1). The mark
-    // now never carries it alone: the active tab also gets the full-strength
+    // never carries it alone: the active tab also gets the full-strength
     // label colour and a heavier icon.
     expect(css).toContain(".es-dock-mark");
     expect(css).toContain('.es-dock-tab[data-active="yes"] {\n  color: var(--on-dock);');
     expect(css).toContain('.es-dock-tab[data-active="yes"] .es-dock-icon');
-    // Measured, not worked out.
-    expect(dock).toContain("getBoundingClientRect");
-    expect(dock).toContain("ResizeObserver");
+    // Tabs are equal width, so its place is index × width in CSS and it
+    // moves with the tabs exactly while the dock resizes.
+    expect(css).toContain("transform: translate(calc(var(--i, 0) * (var(--tab-w) + 2px)), -50%)");
+    expect(dock).toContain('["--i" as string]: Math.max(0, activeIndex)');
     expect(css).toContain("transform 0.46s");
-    // Silent on first placement, and it follows its tab exactly while
-    // the dock itself is resizing rather than chasing it.
-    expect(css).toContain('.es-dock-mark[data-ready="no"]');
-    expect(dock).toContain('data-ready={ready && !resizing ? "yes" : "no"}');
+    // Silent on first placement; no transition while scrubbing.
+    expect(css).toContain('.es-dock[data-motion="scrub"] .es-dock-mark');
+    expect(dock).toContain('data-ready={ready ? "yes" : "no"}');
     expect(css).toContain("prefers-reduced-motion");
   });
 
   test("it floats: sized to its contents, clear paper either side, the plus never squeezed", () => {
     expect(css).toContain("max-width: calc(100% - 2 * var(--side))");
-    expect(css).toMatch(/--tab-w: clamp\(46px, calc\(\(100vw - 2 \* var\(--side\)/);
+    expect(css).toMatch(/--full-w: clamp\(46px, calc\(\(100vw - 2 \* var\(--side\)/);
     // At 320px with Work on, the plus was once squeezed to 21px wide.
     const add = css.slice(css.indexOf(".es-dock .es-dock-add {"), css.indexOf("}", css.indexOf(".es-dock .es-dock-add {")));
     expect(add).toContain("flex: 0 0 auto");
     expect(add).toContain("width: var(--add)");
   });
 
-  test("it tucks in while you read down, and is full size again going back", () => {
-    expect(dock).toContain("useCompactOnScroll");
-    expect(dock).toContain("SCROLL_INTENT = 24");
+  test("its size follows the finger, not a timer", () => {
+    // One progress value, one-for-one with scroll distance, written to a
+    // CSS variable — every size is computed from it.
+    expect(dock).toContain("progress.current + dy / SCRUB_RANGE");
+    expect(dock).toContain('nav.style.setProperty("--p"');
+    expect(css).toContain("height: calc(68px - 12px * var(--p))");
+    // Tucked in, every target is still 44px.
+    expect(css).toContain("--tab-h: calc(56px - 12px * var(--p))");
+    expect(css).toContain("--add: calc(56px - 12px * var(--p))");
+    // Held while the finger is down; settles on release in the last direction.
+    expect(dock).toContain("if (touching) return;");
+    expect(dock).toContain('apply(dir > 0 ? 1 : 0, "settle")');
+    // Never thrown open by reaching the bottom; the iOS bounce is ignored.
+    expect(dock).not.toMatch(/max - 4/);
+    expect(dock).toContain("y > max) return;");
     expect(dock).toContain("capture: true, passive: true");
-    // The iOS bounce past either end must not throw it open.
-    expect(dock).toContain("if (y < 0 || y > max) return;");
-    expect(dock).toContain('data-compact={compact ? "yes" : "no"}');
-    // Compact still keeps every target at 44px.
-    const compact = css.slice(css.indexOf('.es-dock[data-compact="yes"] {'), css.indexOf("}", css.indexOf('.es-dock[data-compact="yes"] {')));
-    expect(compact).toContain("--add: 44px");
-    expect(compact).toContain("--tab-h: 44px");
   });
 
   test("a new spend lands as a tick on the plus", () => {

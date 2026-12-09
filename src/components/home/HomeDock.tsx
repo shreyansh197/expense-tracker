@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { LOGGED_EVENT, MORPH_CLOSE_MS } from "@/components/home/MorphExpenseForm";
 
@@ -30,15 +30,12 @@ const YOU: DockLink = { href: "/settings", label: "You", icon: "you" };
 const SWIPE = 44;
 /** Past this much, it was a drag and not a tap. */
 const SLOP = 8;
-/** Scroll this far one way before the dock changes size — no flicker on a jiggle. */
-const SCROLL_INTENT = 24;
-/** The dock's own resize transition, so the mark can wait it out. */
-const RESIZE_MS = 420;
+/** Scroll distance that takes the dock from full size to tucked in. */
+const SCRUB_RANGE = 72;
+/** Quiet time after the last scroll before a half-way dock settles. */
+const SETTLE_AFTER_MS = 140;
 /** How long the plus shows its tick after a save. */
 const TICK_MS = 750;
-
-/** Layout effects do not run on the server, and warn if you ask them to. */
-const useMeasure = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Thin ink outlines, drawn to sit with the paper type rather than a UI kit. */
 function DockIcon({ name }: { name: DockLink["icon"] }) {
@@ -87,30 +84,69 @@ function DockIcon({ name }: { name: DockLink["icon"] }) {
 }
 
 /**
- * Small while you read, full size the moment you head back.
+ * Follows your finger, the way Instagram's bar does.
  *
- * Listens in the capture phase so it hears whichever element is scrolling —
- * the page on most screens, a receipt list on Home. Horizontal strips (chip
- * rows, the tip cards) are ignored: they are not something being read down.
- * The rubber-band past either end on iOS is ignored too, or the bounce at
- * the bottom would throw the dock open again.
+ * Scrolling drives a single progress value, 0 = full size, 1 = tucked in,
+ * one-for-one with the distance scrolled: SCRUB_RANGE px down takes it all
+ * the way in, the same distance back up brings it all the way out. It is
+ * written straight to a CSS variable on the dock — no React render per
+ * frame — and every size in the dock is computed from it in CSS.
+ *
+ * When you let go part-way it settles in the direction you were last
+ * moving, with a short transition; while your finger is still down it
+ * stays exactly where you left it. It is never reopened just because you
+ * reached the bottom; scrolling back up, reaching the very top, or changing
+ * screen opens it.
+ *
+ * Listens in the capture phase so it hears whichever element scrolls — the
+ * page on most screens, a receipt list on Home. Horizontal strips, the add
+ * form and the dock itself are ignored, and so is iOS's rubber-band past
+ * either end.
  */
-function useCompactOnScroll(pathname: string): boolean {
-  // Keyed to the route: a new screen always opens with the full dock.
-  const [state, setState] = useState<{ path: string; compact: boolean }>({ path: pathname, compact: false });
-  const pathRef = useRef(pathname);
-  useMeasure(() => {
-    pathRef.current = pathname;
-  }, [pathname]);
+function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname: string) {
+  const progress = useRef(0);
+
+  const apply = useCallback(
+    (p: number, motion: "scrub" | "settle") => {
+      const nav = navRef.current;
+      progress.current = p;
+      if (!nav) return;
+      nav.dataset.motion = motion;
+      nav.style.setProperty("--p", p.toFixed(4));
+    },
+    [navRef],
+  );
+
+  // A new screen always opens with the full dock.
+  useEffect(() => {
+    apply(0, "settle");
+  }, [pathname, apply]);
 
   useEffect(() => {
     const last = new WeakMap<object, number>();
-    let travel = 0;
+    let dir = 0;
     let raf = 0;
+    let idle: ReturnType<typeof setTimeout> | undefined;
     let pending: Element | null = null;
 
-    const set = (compact: boolean) =>
-      setState((s) => (s.path === pathRef.current && s.compact === compact ? s : { path: pathRef.current, compact }));
+    // While a finger is on the glass the dock stays exactly where the
+    // finger put it, even if it pauses half-way; it settles on release
+    // (or once momentum scrolling stops).
+    let touching = false;
+    const settle = () => {
+      if (touching) return;
+      const p = progress.current;
+      if (p > 0 && p < 1) apply(dir > 0 ? 1 : 0, "settle");
+    };
+    const onFingerDown = () => {
+      touching = true;
+      clearTimeout(idle);
+    };
+    const onFingerUp = () => {
+      touching = false;
+      clearTimeout(idle);
+      idle = setTimeout(settle, SETTLE_AFTER_MS);
+    };
 
     const read = () => {
       raf = 0;
@@ -120,35 +156,43 @@ function useCompactOnScroll(pathname: string): boolean {
       const max = el.scrollHeight - el.clientHeight;
       if (max < 120) return; // not a vertical reader
       const y = el.scrollTop;
-      if (y < 0 || y > max) return; // overscroll bounce
-      const prev = last.get(el) ?? y;
+      const prev = last.get(el);
       last.set(el, y);
-      const dy = y - prev;
-      if (y < 40 || y >= max - 4) {
-        travel = 0;
-        set(false);
+      if (y <= 0) {
+        apply(0, "settle");
         return;
       }
+      if (prev === undefined || y > max) return; // first sight, or bounce past the end
+      const dy = y - prev;
       if (dy === 0) return;
-      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
-      if (travel > SCROLL_INTENT) set(true);
-      else if (travel < -SCROLL_INTENT) set(false);
+      dir = Math.sign(dy);
+      const next = Math.min(1, Math.max(0, progress.current + dy / SCRUB_RANGE));
+      if (next !== progress.current) apply(next, "scrub");
+      clearTimeout(idle);
+      idle = setTimeout(settle, SETTLE_AFTER_MS);
     };
 
     const onScroll = (e: Event) => {
       const t = e.target;
-      pending = t instanceof Element ? t : document.scrollingElement;
+      const el = t instanceof Element ? t : document.scrollingElement;
+      if (!el || (t instanceof Element && t.closest('[role="dialog"], .es-dock'))) return;
+      pending = el;
       if (!raf) raf = requestAnimationFrame(read);
     };
 
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    document.addEventListener("touchstart", onFingerDown, { passive: true });
+    document.addEventListener("touchend", onFingerUp, { passive: true });
+    document.addEventListener("touchcancel", onFingerUp, { passive: true });
     return () => {
       document.removeEventListener("scroll", onScroll, { capture: true });
+      document.removeEventListener("touchstart", onFingerDown);
+      document.removeEventListener("touchend", onFingerUp);
+      document.removeEventListener("touchcancel", onFingerUp);
       if (raf) cancelAnimationFrame(raf);
+      clearTimeout(idle);
     };
-  }, []);
-
-  return state.path === pathname && state.compact;
+  }, [apply]);
 }
 
 /**
@@ -162,9 +206,9 @@ function useCompactOnScroll(pathname: string): boolean {
  * the pixels.
  *
  * It floats: sized to what it holds, never edge to edge, with clear paper
- * either side even on a 320px phone. While you scroll down through a
- * screen it tucks in to icons only; scroll back up, reach either end, or
- * change screen and it is full size again. The plus never shrinks below a
+ * either side even on a 320px phone. As you scroll down through a screen
+ * it tucks in to icons only, in step with your finger; scroll back up,
+ * reach the top, or change screen and it opens out again. The plus never shrinks below a
  * comfortable target and never gives up width to the tabs.
  *
  * You can drag across it to move between destinations, which is why it is
@@ -176,7 +220,6 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { settings } = useSettings();
-  const compact = useCompactOnScroll(pathname);
 
   // Work is a place, not a mode. The old screen made it a switch under
   // Appearance and then had to print a note saying a tab was now
@@ -187,62 +230,20 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
   );
 
   const navRef = useRef<HTMLElement>(null);
-  const items = useRef<(HTMLAnchorElement | null)[]>([]);
-  const [mark, setMark] = useState<{ x: number; w: number } | null>(null);
   const [ready, setReady] = useState(false);
-  const [resizing, setResizing] = useState(false);
   const [tick, setTick] = useState(false);
+  useScrubOnScroll(navRef, pathname);
 
-  // Measured rather than worked out: the labels are words, so their
-  // widths come from the font, and the font arrives after the markup.
-  const place = useCallback(() => {
-    const i = links.findIndex((l) => l.href === pathname);
-    const el = i >= 0 ? items.current[i] : null;
-    const nav = navRef.current;
-    if (!el || !nav) {
-      setMark(null);
-      return;
-    }
-    const a = el.getBoundingClientRect();
-    const b = nav.getBoundingClientRect();
-    setMark({ x: a.left - b.left, w: a.width });
-  }, [pathname, links]);
-
-  useMeasure(() => {
-    place();
-  }, [place]);
-
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(place);
-    ro.observe(nav);
-    for (const el of items.current) if (el) ro.observe(el);
-    return () => ro.disconnect();
-  }, [place]);
+  // Every tab is the same width, so the mark's place is arithmetic in CSS
+  // (index × tab width) and follows the tabs exactly while the dock
+  // resizes — nothing to measure, nothing to chase.
+  const activeIndex = links.findIndex((l) => l.href === pathname);
 
   // The first placement is silent; everything after it slides.
   useEffect(() => {
-    if (!mark || ready) return;
     const id = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(id);
-  }, [mark, ready]);
-
-  // While the dock itself is growing or shrinking the mark is re-measured
-  // every frame; it must follow the tab exactly then, not chase it.
-  const firstSize = useRef(true);
-  useEffect(() => {
-    if (firstSize.current) {
-      firstSize.current = false;
-      return;
-    }
-    const on = requestAnimationFrame(() => setResizing(true));
-    const off = setTimeout(() => setResizing(false), RESIZE_MS + 40);
-    return () => {
-      cancelAnimationFrame(on);
-      clearTimeout(off);
-    };
-  }, [compact]);
+  }, []);
 
   // A new spend folds back into the plus; once it has landed, the plus
   // shows a tick for a moment. Confirmation without another toast.
@@ -291,7 +292,6 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
       ref={navRef}
       aria-label="Main"
       className="es-dock"
-      data-compact={compact ? "yes" : "no"}
       // The shell reads a sideways drag across the page as a change of
       // month. This one is the dock's.
       data-no-month-swipe=""
@@ -329,27 +329,20 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
         // less clear paper either side: it floats, it is not a tab bar.
         width: "auto",
         ["--n" as string]: links.length,
+        ["--i" as string]: Math.max(0, activeIndex),
         touchAction: "pan-y",
       }}
     >
-      {mark && (
-        <span
-          className="es-dock-mark"
-          aria-hidden="true"
-          data-ready={ready && !resizing ? "yes" : "no"}
-          style={{ width: mark.w, transform: `translateX(${mark.x.toFixed(1)}px)` }}
-        />
+      {activeIndex >= 0 && (
+        <span className="es-dock-mark" aria-hidden="true" data-ready={ready ? "yes" : "no"} />
       )}
 
-      {links.map((l, i) => {
+      {links.map((l) => {
         const active = pathname === l.href;
         return (
           <Link
             key={l.href}
             href={l.href}
-            ref={(el: HTMLAnchorElement | null) => {
-              items.current[i] = el;
-            }}
             aria-current={active ? "page" : undefined}
             aria-label={l.label}
             className="es-press es-dock-tab"
