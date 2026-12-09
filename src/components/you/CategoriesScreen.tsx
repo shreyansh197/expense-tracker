@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useHistoricalData } from "@/hooks/useHistoricalData";
 import { useDexieQuery } from "@/hooks/useDexieQuery";
+import { useExpenses } from "@/hooks/useExpenses";
 import { useUIStore } from "@/stores/uiStore";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ import { homeColor } from "@/components/home/palette";
 import { addMoney } from "@/lib/money";
 import type { CategoryMeta } from "@/types";
 import { SubScreen } from "./SubScreen";
-import { RecoveryOffer } from "./RecoveryOffer";
+import { RecoveryOffer, forgetFromRecovery } from "./RecoveryOffer";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
 
 /** Where the cap's tick sits on the track, so going over has somewhere to go. */
@@ -37,6 +38,7 @@ export function CategoriesScreen() {
   const { formatCurrency } = useCurrency();
   const { currentMonth, currentYear } = useUIStore();
   const hist = useHistoricalData(currentMonth, currentYear, LOOKBACK);
+  const { updateExpense } = useExpenses(currentMonth, currentYear);
   const wid = getActiveWorkspaceId();
 
   const caps = useMemo(() => settings.categoryBudgets ?? {}, [settings.categoryBudgets]);
@@ -142,13 +144,13 @@ export function CategoriesScreen() {
       {said && <Said tone="ok">{said}</Said>}
 
       {hiddenMeta.length > 0 && (
-        <Group label="Hidden" aside={`${hiddenMeta.length}`}>
+        <Group label="Deleted built-ins" aside={`${hiddenMeta.length}`}>
           {hiddenMeta.map((c) => (
             <div key={c.id} className="es-srow">
               <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flex: "none", boxShadow: "inset 0 0 0 1.5px var(--ink-4)" }} />
               <span style={{ flex: 1, fontSize: 14.5, color: "var(--ink-3)" }}>{c.label}</span>
-              <Btn small onClick={() => void updateSettings({ hiddenDefaults: hidden.filter((h) => h !== c.id) })}>
-                Show
+              <Btn small label={`Restore ${c.label}`} onClick={() => void updateSettings({ hiddenDefaults: hidden.filter((h) => h !== c.id) })}>
+                Restore
               </Btn>
             </div>
           ))}
@@ -166,6 +168,16 @@ export function CategoriesScreen() {
             average={editing.kind === "edit" ? average[editing.meta.id] ?? 0 : 0}
             entries={editing.kind === "edit" ? counts[editing.meta.id] ?? 0 : 0}
             canHide={shown.length > 1}
+            moveTo={shown.filter((c) => editing.kind !== "edit" || c.id !== editing.meta.id)}
+            onMove={async (from, to) => {
+              if (!wid) return;
+              const ids = await db.expenses
+                .where("workspaceId")
+                .equals(wid)
+                .filter((e) => !e.deletedAt && e.category === from)
+                .primaryKeys();
+              for (const id of ids) await updateExpense(String(id), { category: to });
+            }}
             onDone={(patch, message) => {
               void updateSettings(patch);
               setEditing(null);
@@ -187,6 +199,8 @@ function CategoryForm({
   average,
   entries,
   canHide,
+  moveTo,
+  onMove,
   onDone,
   onCancel,
 }: {
@@ -197,6 +211,9 @@ function CategoryForm({
   average: number;
   entries: number;
   canHide: boolean;
+  /** Where a deleted category's entries can go. */
+  moveTo: CategoryMeta[];
+  onMove: (from: string, to: string) => Promise<void>;
   onDone: (patch: Parameters<ReturnType<typeof useSettings>["updateSettings"]>[0], message: string) => void;
   onCancel: () => void;
 }) {
@@ -211,6 +228,8 @@ function CategoryForm({
   const [capText, setCapText] = useState(cap ? String(cap) : "");
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
 
   const caps = settings.categoryBudgets ?? {};
   const hidden = settings.hiddenDefaults ?? [];
@@ -247,19 +266,40 @@ function CategoryForm({
     }
   };
 
-  const remove = () => {
-    if (!meta) return;
+  const isCustom = editing.kind === "edit" && editing.custom;
+  const needsHome = isCustom && entries > 0;
+  const targetLabel = moveTo.find((c) => c.id === target)?.label;
+
+  const remove = async () => {
+    if (!meta || moving) return;
+    // The row's own line already says to pick a category first.
+    if (needsHome && !target) return;
     if (!armed) return setArmed(true);
     const nextCaps = { ...caps };
     delete nextCaps[meta.id];
-    if (editing.kind === "edit" && editing.custom) {
-      onDone({ customCategories: custom.filter((c) => c.id !== meta.id), categoryBudgets: nextCaps }, `Removed ${meta.label}.`);
+    if (isCustom) {
+      if (needsHome && target) {
+        setMoving(true);
+        try {
+          await onMove(meta.id, target);
+        } catch {
+          setMoving(false);
+          return setError("Could not move its entries. Nothing was deleted.");
+        }
+      }
+      forgetFromRecovery("categories", meta.id);
+      onDone(
+        {
+          customCategories: custom.filter((c) => c.id !== meta.id),
+          categories: settings.categories.filter((c) => c !== meta.id),
+          categoryBudgets: nextCaps,
+        },
+        needsHome && targetLabel ? `Deleted ${meta.label}. Its entries are in ${targetLabel} now.` : `Deleted ${meta.label}.`,
+      );
     } else {
-      onDone({ hiddenDefaults: [...hidden, meta.id] }, `${meta.label} is hidden from the form.`);
+      onDone({ hiddenDefaults: [...hidden, meta.id], categoryBudgets: nextCaps }, `Deleted ${meta.label}. Restore it any time below.`);
     }
   };
-
-  const tooUsed = editing.kind === "edit" && editing.custom && entries > 0;
 
   return (
     <>
@@ -320,21 +360,70 @@ function CategoryForm({
       </SheetActions>
 
       {!isNew && (
-        <div style={{ marginTop: 18, borderTop: "1px dashed var(--rule-2)", paddingTop: 6 }}>
-          {tooUsed ? (
-            <Note>
-              {entries} {entries === 1 ? "entry is" : "entries are"} filed here, so it stays. Rename it instead.
-            </Note>
-          ) : editing.kind === "edit" && !editing.custom && !canHide ? (
-            <Note>The last category in the form cannot be hidden.</Note>
+        <div style={{ marginTop: 18, borderTop: "1px dashed var(--rule-2)", paddingTop: 10 }}>
+          {!isCustom && !canHide ? (
+            <Note>The last category in the form cannot be deleted.</Note>
           ) : (
-            <ActionRow
-              tone="danger"
-              arrow={false}
-              label={armed ? "Tap again to confirm" : editing.kind === "edit" && editing.custom ? "Remove category" : "Hide from the form"}
-              sub={editing.kind === "edit" && !editing.custom ? "Past entries keep it. Show it again any time." : undefined}
-              onClick={remove}
-            />
+            <>
+              {needsHome && (
+                <>
+                  <span className="es-grp" style={{ display: "block", margin: "0 0 8px" }}>
+                    Move its {entries} {entries === 1 ? "entry" : "entries"} to
+                  </span>
+                  <div role="radiogroup" aria-label="Move its entries to" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                    {moveTo.map((c) => {
+                      const on = c.id === target;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          className="es-press"
+                          onClick={() => {
+                            setTarget(c.id);
+                            setArmed(false);
+                            setError(null);
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 7,
+                            height: 34,
+                            padding: "0 12px",
+                            borderRadius: 17,
+                            cursor: "pointer",
+                            fontSize: 13,
+                            fontWeight: on ? 700 : 500,
+                            color: on ? "var(--paper)" : "var(--ink)",
+                            background: on ? "var(--ink)" : "transparent",
+                            border: `1px solid ${on ? "var(--ink)" : "var(--edge)"}`,
+                          }}
+                        >
+                          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: homeColor(c.id, c) }} />
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+              <ActionRow
+                tone="danger"
+                arrow={false}
+                label={moving ? `Moving ${entries} entries…` : armed ? "Tap again to delete" : "Delete category"}
+                sub={
+                  isCustom
+                    ? needsHome
+                      ? targetLabel
+                        ? `Its entries move to ${targetLabel}, then it is gone.`
+                        : "Pick a category above for its entries."
+                      : "Nothing is filed here, so nothing else changes."
+                    : "Built in, so past entries keep it. Restore it any time."
+                }
+                onClick={() => void remove()}
+              />
+            </>
           )}
         </div>
       )}

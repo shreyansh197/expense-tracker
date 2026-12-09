@@ -2,18 +2,26 @@
  * Colours a new category can be given.
  *
  * Deep enough to carry white text (≥ 4.6:1), because the Add form fills the
- * screen with the category's colour. Chosen to sit in the gaps between the
- * built-in nine (components/home/palette.ts) — every one is at least ΔE₀₀ 12
+ * screen with the category's colour, yet not so dark (CIELAB L* 32–48) that
+ * a dot disappears on the dark card. Chosen to sit in the gaps between the
+ * built-in nine (components/home/palette.ts) — every one is at least ΔE₀₀ 10
  * from every other category colour — and well away from the "over" red
- * (ΔE₀₀ ≥ 28), which no category is allowed to look like.
+ * (ΔE₀₀ ≥ 28), which no category is allowed to look like. Listed by hue, so
+ * the picker reads round the colour wheel.
  */
 export const CATEGORY_SWATCHES = [
-  { hex: "#468313", name: "Leaf" },
-  { hex: "#475600", name: "Moss" },
   { hex: "#664D00", name: "Bronze" },
+  { hex: "#727538", name: "Olive" },
+  { hex: "#475600", name: "Moss" },
+  { hex: "#468313", name: "Leaf" },
+  { hex: "#196515", name: "Forest" },
+  { hex: "#2B535A", name: "Slate" },
+  { hex: "#42788A", name: "Steel" },
+  { hex: "#6D6CBB", name: "Periwinkle" },
   { hex: "#6B3F77", name: "Plum" },
   { hex: "#92649E", name: "Mauve" },
-  { hex: "#6D6CBB", name: "Periwinkle" },
+  { hex: "#981691", name: "Fuchsia" },
+  { hex: "#753851", name: "Wine" },
 ] as const;
 
 /** The first swatch nobody is using yet, so a new category starts distinct. */

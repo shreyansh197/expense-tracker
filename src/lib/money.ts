@@ -82,3 +82,21 @@ export function sumMoney(amounts: readonly number[]): number {
 export function formatMoney(amount: number, currency?: string): string {
   return formatCurrency(amount, currency);
 }
+
+/**
+ * Tidy what someone is typing into an amount box: digits and one decimal
+ * point, at most two places after it ("1500.5", "0.75", ".5" while typing).
+ * A comma is a decimal point only where it can't be grouping — no point
+ * typed, and one or two digits after the last comma ("12,5" from a comma
+ * keyboard). Otherwise commas group thousands ("2,000", "1,50,000").
+ * `maxWhole` caps the digits before the point.
+ */
+export function typedAmount(text: string, maxWhole = 12): string {
+  const commaDecimal = !text.includes(".") && /,\d{1,2}$/.test(text.trim());
+  const s = (commaDecimal ? text.replace(/,(?=\d{1,2}$)/, ".") : text).replace(/[^\d.]/g, "");
+  const dot = s.indexOf(".");
+  if (dot === -1) return s.slice(0, maxWhole);
+  const whole = s.slice(0, dot).slice(0, maxWhole);
+  const frac = s.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+  return `${whole}.${frac}`;
+}

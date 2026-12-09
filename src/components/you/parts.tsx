@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { typedAmount } from "@/lib/money";
 import { createPortal } from "react-dom";
 
 /**
@@ -444,7 +445,7 @@ export function AmountField({
           inputMode="decimal"
           value={value}
           autoFocus={autoFocus}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))}
+          onChange={(e) => onChange(typedAmount(e.target.value))}
           onKeyDown={(e) => {
             if (e.key === "Enter" && onEnter) onEnter();
           }}
