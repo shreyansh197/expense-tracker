@@ -8,7 +8,7 @@
  *   1. Two commits with the SAME idempotency key produce HTTP 200 with a
  *      response body whose `results` entry is byte-for-byte identical
  *      (same `status`, same entity `id`).
- *   2. The underlying Prisma upsert is called only once — the replay must
+ *   2. The underlying Prisma create is called only once — the replay must
  *      not create a duplicate row.
  *   3. The dedup ledger receives one INSERT storing the entity id, so
  *      future replays keep returning the same body even after a process
@@ -25,12 +25,15 @@ const mockPrisma = {
   $executeRawUnsafe: jest.fn(),
   expense: {
     upsert: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
     findUnique: jest.fn(),
     updateMany: jest.fn(),
   },
   workspaceSettings: { upsert: jest.fn() },
   businessLedger: {
     upsert: jest.fn(),
+    update: jest.fn(),
     findFirst: jest.fn(),
     findUnique: jest.fn(),
     create: jest.fn(),
@@ -38,6 +41,7 @@ const mockPrisma = {
   },
   businessPayment: {
     upsert: jest.fn(),
+    update: jest.fn(),
     findUnique: jest.fn(),
     create: jest.fn(),
     updateMany: jest.fn(),
@@ -160,7 +164,7 @@ beforeEach(() => {
   );
 
   mockPrisma.expense.findUnique.mockResolvedValue(null);
-  mockPrisma.expense.upsert.mockResolvedValue({ id: EXPENSE_ID });
+  mockPrisma.expense.create.mockResolvedValue({ id: EXPENSE_ID });
 });
 
 // ── The invariant ─────────────────────────────────────────────────────────
@@ -172,7 +176,7 @@ describe("POST /api/sync/commit — idempotency dedup", () => {
     const body1 = await res1.json();
 
     // First call actually upserts and records the dedup entry.
-    expect(mockPrisma.expense.upsert).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.expense.create).toHaveBeenCalledTimes(1);
     expect(mockPrisma.$executeRawUnsafe).toHaveBeenCalledTimes(1);
 
     const res2 = await POST(makeRequest(commitBody()));
@@ -180,7 +184,7 @@ describe("POST /api/sync/commit — idempotency dedup", () => {
     const body2 = await res2.json();
 
     // Replay must NOT upsert again, and must NOT insert another dedup row.
-    expect(mockPrisma.expense.upsert).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.expense.create).toHaveBeenCalledTimes(1);
     expect(mockPrisma.$executeRawUnsafe).toHaveBeenCalledTimes(1);
 
     // Response bodies must be identical (same key, same status, same entity id).
@@ -199,11 +203,11 @@ describe("POST /api/sync/commit — idempotency dedup", () => {
 
   test("replay after mixed batch: only the duplicate is skipped, new items apply", async () => {
     await POST(makeRequest(commitBody()));
-    mockPrisma.expense.upsert.mockClear();
+    mockPrisma.expense.create.mockClear();
 
     const newId = "33333333-3333-4333-8333-333333333333";
     const newKey = "idem-key-2024-def";
-    mockPrisma.expense.upsert.mockResolvedValueOnce({ id: newId });
+    mockPrisma.expense.create.mockResolvedValueOnce({ id: newId });
 
     const res = await POST(
       makeRequest({
@@ -220,7 +224,7 @@ describe("POST /api/sync/commit — idempotency dedup", () => {
     );
 
     const body = await res.json();
-    expect(mockPrisma.expense.upsert).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.expense.create).toHaveBeenCalledTimes(1);
     expect(body.results).toHaveLength(2);
     expect(body.results[0]).toEqual({
       idempotencyKey: KEY,

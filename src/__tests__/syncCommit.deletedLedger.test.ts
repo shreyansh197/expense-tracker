@@ -14,12 +14,15 @@ const mockPrisma = {
   $executeRawUnsafe: jest.fn(),
   expense: {
     upsert: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
     findUnique: jest.fn(),
     updateMany: jest.fn(),
   },
   workspaceSettings: { upsert: jest.fn() },
   businessLedger: {
     upsert: jest.fn(),
+    update: jest.fn(),
     findFirst: jest.fn(),
     findUnique: jest.fn(),
     create: jest.fn(),
@@ -27,6 +30,7 @@ const mockPrisma = {
   },
   businessPayment: {
     upsert: jest.fn(),
+    update: jest.fn(),
     findUnique: jest.fn(),
     create: jest.fn(),
     updateMany: jest.fn(),
