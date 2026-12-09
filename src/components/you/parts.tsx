@@ -316,7 +316,7 @@ export function Btn({
 }) {
   const look: Record<BtnKind, CSSProperties> = {
     ink: { background: "var(--ink)", color: "var(--paper)", border: "1px solid var(--ink)" },
-    quiet: { background: "transparent", color: "var(--ink)", border: "1px solid var(--rule)" },
+    quiet: { background: "transparent", color: "var(--ink)", border: "1px solid var(--edge)" },
     danger: { background: "var(--over)", color: "var(--card)", border: "1px solid var(--over)" },
   };
   return (
@@ -532,7 +532,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         data-leaving={leaving ? "" : undefined}
         style={{ pointerEvents: "auto" }}
       >
-        <div aria-hidden="true" style={{ width: 36, height: 4, borderRadius: 2, background: "var(--rule)", margin: "2px auto 10px" }} />
+        <div aria-hidden="true" style={{ width: 36, height: 4, borderRadius: 2, background: "var(--edge)", margin: "2px auto 10px" }} />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <h2 className="es-display" style={{ fontSize: 21, margin: 0, letterSpacing: "-0.3px" }}>
             {title}

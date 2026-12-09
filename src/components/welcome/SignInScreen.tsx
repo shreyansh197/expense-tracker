@@ -9,7 +9,7 @@ import { Btn, Field, Said, Segmented } from "@/components/you/parts";
 import { Stamp } from "@/components/paper/Stamp";
 import { Odometer } from "./Odometer";
 import { Folder, Envelope } from "./graphics";
-import { DEMO, ON_TINT } from "./demo";
+import { DEMO, BUDGET_PRESETS } from "./demo";
 import { addMoney } from "@/lib/money";
 import "@/components/paper/paper.css";
 
@@ -80,6 +80,12 @@ export function SignInScreen() {
   const [sent, setSent] = useState(false);
 
   const daily = useMemo(() => dailyFromBudget(budget, spent), [budget, spent]);
+  // Starting points sized for the currency; the middle one doubles as the
+  // placeholder, so a dollar user isn't shown "40000".
+  const presets = BUDGET_PRESETS[currency] ?? [];
+  const example = presets[1] ?? 40000;
+  const exampleDaily = dailyFromBudget(String(example), 0);
+  const locale = currency === "INR" ? "en-IN" : "en-US";
   const month = useMemo(() => monthLabels(), []);
 
   // The wordmark stamps on once per browser, then gets out of the way.
@@ -252,16 +258,14 @@ export function SignInScreen() {
               className="es-receipt"
               style={{ position: "relative", marginTop: 18, padding: "22px 20px 18px", borderRadius: 16, background: "var(--card)", overflow: "hidden" }}
             >
-              <Stamp
-                kind="round"
-                tilt={-9}
-                delay={0.95}
-                lead={month.short}
-                size={13}
-                style={{ position: "absolute", right: 14, top: 30, color: "var(--ink-3)" }}
-              >
-                {month.year}
-              </Stamp>
+              {/* Floated with a circular shape-outside, so the headline wraps around
+                  the postmark at any width instead of running under it (it did on
+                  ~390px phones). Decorative: the month is in the line above. */}
+              <div aria-hidden="true" style={{ float: "right", margin: "6px -4px 0 0", shapeOutside: "circle(50%)", shapeMargin: 10 }}>
+                <Stamp kind="round" tilt={-9} delay={0.95} lead={month.short} size={13} style={{ color: "var(--ink-3)" }}>
+                  {month.year}
+                </Stamp>
+              </div>
               <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
                 NEW MONTH · {month.long}
               </p>
@@ -271,18 +275,60 @@ export function SignInScreen() {
               >
                 What can you spend this month?
               </h1>
-              <AmountFieldLite symbol={symbol} value={budget} onChange={setBudget} onEnter={showNumber} />
+              <AmountFieldLite symbol={symbol} value={budget} onChange={setBudget} onEnter={showNumber} placeholder={String(example)} />
               <div
                 className="es-mono"
                 style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 16, paddingTop: 12, borderTop: "1px dashed var(--rule)", fontSize: 13 }}
               >
                 <span style={{ color: "var(--ink-3)" }}>÷ {daily.left} DAYS LEFT</span>
-                <span>= {symbol}{daily.perDay.toLocaleString("en-IN")} A DAY</span>
+                {/* Until a figure is typed, work the example through in the same
+                    muted ink as the placeholder — never "₹0 a day" beside it. */}
+                <span style={{ color: budget ? "var(--ink)" : "var(--ink-3)" }}>
+                  = {symbol}
+                  {(budget ? daily.perDay : exampleDaily.perDay).toLocaleString(locale)} A DAY
+                </span>
               </div>
             </div>
             <p style={{ margin: "14px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "var(--ink-3)" }}>
               Rent and bills included. No account needed to start.
             </p>
+
+            {presets.length > 0 && (
+              <div style={{ marginTop: 22 }}>
+                <p className="es-mono" style={{ margin: "0 0 10px", fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
+                  OR START FROM
+                </p>
+                <div role="group" aria-label="Suggested monthly budgets" style={{ display: "flex", gap: 8 }}>
+                  {presets.map((p) => {
+                    const on = budget === String(p);
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        className="es-press"
+                        aria-pressed={on}
+                        onClick={() => setBudget(String(p))}
+                        style={{
+                          flex: 1,
+                          height: 44,
+                          borderRadius: 12,
+                          border: `1.5px solid ${on ? "var(--ink)" : "var(--edge)"}`,
+                          background: on ? "var(--ink)" : "transparent",
+                          color: on ? "var(--paper)" : "var(--ink)",
+                          fontSize: 14.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          transition: "background .2s, color .2s, border-color .2s",
+                        }}
+                      >
+                        {symbol}
+                        {p.toLocaleString(locale)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div style={{ flex: 1, minHeight: 24 }} />
             {error && <Said tone="err">{error}</Said>}
@@ -331,8 +377,25 @@ export function SignInScreen() {
                   type="button"
                   className="es-press"
                   onClick={() => setSpent((s) => addMoney(s, d.amount))}
-                  style={{ flex: 1, height: 52, border: "none", borderRadius: 14, background: d.tint, color: ON_TINT, fontSize: 14, fontWeight: 600, cursor: "pointer" }}
+                  style={{
+                    flex: 1,
+                    height: 52,
+                    borderRadius: 14,
+                    // Category colour as a tint and a dot, the way it appears in the
+                    // app — a solid slab out-shouted the number above it.
+                    border: `1.5px solid color-mix(in srgb, ${d.tint} 55%, transparent)`,
+                    background: `color-mix(in srgb, ${d.tint} 16%, var(--card))`,
+                    color: "var(--ink)",
+                    fontSize: 14,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 7,
+                  }}
                 >
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: d.tint, flex: "none" }} />
                   {d.label} {symbol}
                   {d.amount}
                 </button>
@@ -376,9 +439,10 @@ export function SignInScreen() {
                 setError(null);
               }}
             />
-            {tab === "up" && <Field label="Your name (optional)" value={name} onChange={setName} autoComplete="name" maxLength={60} />}
             <Field label="Email" type="email" inputMode="email" value={email} onChange={setEmail} autoComplete="email" autoFocus />
             <PasswordField value={password} onChange={setPassword} isNew={tab === "up"} />
+            {/* Optional, so it comes last: nothing optional stands between someone and the account. */}
+            {tab === "up" && <Field label="Your name (optional)" value={name} onChange={setName} autoComplete="name" maxLength={60} />}
             {error && <Said tone="err">{error}</Said>}
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
               <Btn kind="ink" type="submit" disabled={busy}>
@@ -520,10 +584,22 @@ function monthLabels() {
 /** The budget input, large on an ink rule — the figure is the point of the
  *  screen. Kept local so it can sit inside the receipt without the label row
  *  the shared AmountField draws. */
-function AmountFieldLite({ symbol, value, onChange, onEnter }: { symbol: string; value: string; onChange: (v: string) => void; onEnter: () => void }) {
+function AmountFieldLite({
+  symbol,
+  value,
+  onChange,
+  onEnter,
+  placeholder,
+}: {
+  symbol: string;
+  value: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+  placeholder: string;
+}) {
   const id = useId();
   return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 6, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 18 }}>
+    <div style={{ clear: "both", display: "flex", alignItems: "baseline", gap: 6, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 18 }}>
       <label htmlFor={id} className="es-display" style={{ fontSize: 34 }}>
         {symbol}
       </label>
@@ -533,7 +609,7 @@ function AmountFieldLite({ symbol, value, onChange, onEnter }: { symbol: string;
         value={value}
         autoFocus
         aria-label="Monthly budget"
-        placeholder="40000"
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, "").slice(0, 8))}
         onKeyDown={(e) => {
           if (e.key === "Enter") onEnter();
@@ -602,31 +678,65 @@ function strength(pw: string): number {
   return Math.min(4, 2 + (/[^a-zA-Z]/.test(pw) ? 1 : 0) + (pw.length >= 12 ? 1 : 0));
 }
 
+/** One mark per day of the month. Gone days are small filled dots, today is a
+ *  bold ring, days still to come are open rings: told apart by shape, drawn in
+ *  --edge so each clears 3:1 against the page in both themes (the old --rule
+ *  was ~1.4:1 and all but vanished in dark). The key says what they mean. */
 function MonthRings({ dim, today }: { dim: number; today: number }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="es-stagger"
-      style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "8px 0", justifyItems: "center", margin: "20px 0 0" }}
+  const gone = today - 1;
+  const toGo = dim - today;
+  const mark = (kind: "gone" | "today" | "togo", size = 16) => (
+    <span
+      style={{
+        width: size,
+        height: size,
+        boxSizing: "border-box",
+        borderRadius: size / 2,
+        display: "grid",
+        placeItems: "center",
+        border: kind === "today" ? "3px solid var(--ink)" : kind === "togo" ? "2px solid var(--edge)" : "none",
+        flex: "none",
+      }}
     >
-      {Array.from({ length: dim }, (_, i) => {
-        const d = i + 1;
-        const past = d < today;
-        const is = d === today;
-        return (
-          <span
-            key={d}
-            style={{
-              width: 16,
-              height: 16,
-              boxSizing: "border-box",
-              borderRadius: 8,
-              background: past ? "var(--rule)" : "transparent",
-              border: is ? "3px solid var(--ink)" : past ? "none" : "2px solid var(--rule)",
-            }}
-          />
-        );
-      })}
+      {kind === "gone" && <span style={{ width: size / 2, height: size / 2, borderRadius: size / 4, background: "var(--edge)" }} />}
+    </span>
+  );
+  return (
+    <div style={{ margin: "20px 0 0" }}>
+      <div
+        aria-hidden="true"
+        className="es-stagger"
+        style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "8px 0", justifyItems: "center" }}
+      >
+        {Array.from({ length: dim }, (_, i) => {
+          const d = i + 1;
+          return <span key={d}>{mark(d < today ? "gone" : d === today ? "today" : "togo")}</span>;
+        })}
+      </div>
+      <p
+        className="es-mono"
+        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 14px", margin: "14px 0 0", fontSize: 11, letterSpacing: "0.6px", color: "var(--ink-3)" }}
+      >
+        {gone > 0 && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {mark("gone", 12)}
+            {gone} {gone === 1 ? "DAY" : "DAYS"} GONE
+            {/* The gap is visual only; without this a screen reader runs the parts together. */}
+            <span className="es-sr-only">, </span>
+          </span>
+        )}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {mark("today", 12)}
+          TODAY
+          {toGo > 0 && <span className="es-sr-only">, </span>}
+        </span>
+        {toGo > 0 && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {mark("togo", 12)}
+            {toGo} TO GO
+          </span>
+        )}
+      </p>
     </div>
   );
 }
@@ -649,11 +759,11 @@ function Legal() {
   return (
     <p style={{ margin: "16px 0 0", textAlign: "center", fontSize: 12, color: "var(--ink-3)" }}>
       By continuing you agree to the{" "}
-      <Link href="/terms" style={{ color: "inherit" }}>
+      <Link href="/terms" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}>
         Terms
       </Link>{" "}
       and{" "}
-      <Link href="/privacy" style={{ color: "inherit" }}>
+      <Link href="/privacy" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}>
         Privacy policy
       </Link>
       .

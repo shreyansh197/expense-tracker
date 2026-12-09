@@ -30,3 +30,64 @@ describe("welcome — ink graphics", () => {
     for (const svg of svgs) expect(svg).toContain('aria-hidden="true"');
   });
 });
+
+/**
+ * The sign-in flow, readable in both themes. Every figure below was measured:
+ * the old --rule edges were 1.39:1 against the page in light and dark alike,
+ * so empty inputs read as floating labels and the day marks all but vanished.
+ */
+describe("welcome — sign-in screen, legible in light and dark", () => {
+  const src = readSource("components/welcome/SignInScreen.tsx");
+  const demo = readSource("components/welcome/demo.ts");
+  const css = readSource("components/paper/paper.css");
+
+  test("control edges use --edge, defined per theme (3:1 or better on page and card)", () => {
+    expect(css).toMatch(/\.es-home \{[\s\S]*?--edge: #857e70;/);
+    expect(css).toMatch(/:root\.dark \.es-home \{[\s\S]*?--edge: #7a7466;/);
+    expect(css).toMatch(/\.es-field-line \{\s*border-bottom: 1\.5px solid var\(--edge\);/);
+  });
+
+  test("the day marks are drawn in --edge and explained by a key", () => {
+    const rings = src.slice(src.indexOf("function MonthRings"));
+    expect(rings).not.toContain("var(--rule)");
+    expect(rings).toContain('"2px solid var(--edge)"');
+    expect(rings).toContain("GONE");
+    expect(rings).toContain("TO GO");
+    // the visual gaps are not text; separators keep the key readable aloud
+    expect(rings).toContain('<span className="es-sr-only">, </span>');
+  });
+
+  test("an empty budget shows the example worked through, never ₹0 a day", () => {
+    expect(src).toContain("(budget ? daily.perDay : exampleDaily.perDay)");
+    expect(src).toContain("placeholder={String(example)}");
+    expect(demo).toMatch(/INR: \[25000, 40000, 60000\]/);
+  });
+
+  test("quick-pick budgets are real toggles", () => {
+    expect(src).toContain('aria-label="Suggested monthly budgets"');
+    expect(src).toContain("aria-pressed={on}");
+  });
+
+  test("the postmark can't run under the headline at any width", () => {
+    expect(src).toContain('shapeOutside: "circle(50%)"');
+    expect(src).not.toMatch(/position: "absolute", right: 14, top: 30/);
+  });
+
+  test("try-it chips are tinted, not solid slabs", () => {
+    expect(src).toContain("color-mix(in srgb, ${d.tint} 16%, var(--card))");
+    expect(demo).not.toContain("ON_TINT");
+  });
+
+  test("email comes first; the optional name comes last", () => {
+    const form = src.slice(src.indexOf('<Field label="Email" type="email"'));
+    expect(form.indexOf("<PasswordField")).toBeLessThan(form.indexOf('label="Your name (optional)"'));
+  });
+
+  test("Terms and Privacy look like links", () => {
+    expect((src.match(/textDecoration: "underline", textUnderlineOffset: 2/g) ?? []).length).toBe(2);
+  });
+
+  test("in dark, the sheet's torn edge is traced so it lifts off the page", () => {
+    expect(css).toMatch(/:root\.dark \.es-sheet-panel \{\s*filter: drop-shadow\(0 -1px 0 var\(--edge\)\);/);
+  });
+});
