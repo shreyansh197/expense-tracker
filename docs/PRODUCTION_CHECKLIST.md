@@ -44,7 +44,7 @@ Verified against [ARCHITECTURE.md — Appendix A](ARCHITECTURE.md) and [`.env.ex
 - [ ] `[P0]` `prisma migrate status` clean against production DB — no drift, no unapplied migrations.
 - [ ] `[P0]` Latest migration in [`prisma/migrations/`](../prisma/migrations) applied (through `015_push_deliveries.sql` at time of writing; check for higher-numbered files).
 - [ ] `[P0]` Row-Level Security (RLS) enabled on every table — verify with the SQL smoke query documented in [ARCHITECTURE.md §8.2](ARCHITECTURE.md) (`SELECT tablename FROM pg_tables WHERE schemaname='public' AND rowsecurity = false;` returns zero rows).
-- [ ] `[P0]` Rate-limit table `rate_limit_hits` exists (migration `013_rate_limit_table.sql`) and is indexed on `(key, window_start)`.
+- [ ] `[P0]` Rate-limit table `rate_limits` exists (migration `013_rate_limit_table.sql`): primary key on `key`, cleanup index `rate_limits_reset_at_idx` on `reset_at`, RLS enabled.
 - [ ] `[P1]` `prisma/legacy/*.sql` present but **not** in the migration path — see [ADR-0001](adr/0001-postgres-over-firestore.md) for context.
 - [ ] `[P0]` Backups: automated Supabase point-in-time restore enabled with ≥ 7-day retention.
 - [ ] `[P0]` Restore drill run in the last 90 days — restore a snapshot to a staging DB and verify workspace queries succeed.

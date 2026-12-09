@@ -1,14 +1,16 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import bundleAnalyzer from "@next/bundle-analyzer";
-import { contentSecurityPolicy } from "./src/lib/server/csp";
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
+// Content-Security-Policy is deliberately NOT here. It is set per request in
+// src/proxy.ts, where there is a nonce to put in it; `contentSecurityPolicy()`
+// with no argument emits a policy with neither the nonce nor 'strict-dynamic',
+// and a second, nonce-less copy of the header defeats the one that has it.
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy() },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -39,6 +41,18 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
     ],
+  },
+  // Screens retired in the redesign. Old bookmarks, home-screen shortcuts and
+  // links in emails still point at them, so send each to where its job lives
+  // now instead of a 404.
+  async redirects() {
+    return [
+      { source: "/expenses", destination: "/analytics", permanent: false },
+      { source: "/category/:slug", destination: "/analytics", permanent: false },
+      { source: "/settings/advanced", destination: "/settings", permanent: false },
+      { source: "/landing", destination: "/", permanent: false },
+      { source: "/login", destination: "/", permanent: false },
+    ];
   },
   async headers() {
     return [

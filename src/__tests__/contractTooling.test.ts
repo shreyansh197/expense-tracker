@@ -12,7 +12,9 @@ const gate = require("../../scripts/check-contract-tests.js");
 const generator = require("../../scripts/gen-contract-test.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const SAMPLE = "src/components/ui/DataTableView.tsx";
+// A fixture, not a product component: the generator tests shouldn't break
+// when app components change or are deleted.
+const SAMPLE = "src/__tests__/fixtures/SampleToggle.tsx";
 
 const allowlist = { threshold: 0.9, entries: [{ path: "src/components/demo/illustrations/", reason: "decorative" }] };
 const exists = () => true;
@@ -97,13 +99,13 @@ describe("contract-test generator (scripts/gen-contract-test.js)", () => {
   const spec: string = generator.buildSpec(path.join(ROOT, SAMPLE), source);
 
   test("targets the spec file name the CI gate expects", () => {
-    expect(path.basename(generator.specPathFor(path.join(ROOT, SAMPLE)))).toBe("dataTableView.contract.test.ts");
+    expect(path.basename(generator.specPathFor(path.join(ROOT, SAMPLE)))).toBe("sampleToggle.contract.test.ts");
   });
 
   test("scaffolds the baseline contract and reads the component via readSource", () => {
-    expect(spec).toContain('readSource("components/ui/DataTableView.tsx")');
+    expect(spec).toContain('readSource("__tests__/fixtures/SampleToggle.tsx")');
     expect(spec).toContain("expectBaselineContract(src)");
-    expect(spec).toContain('describe("DataTableView contract"');
+    expect(spec).toContain('describe("SampleToggle contract"');
     expect(spec).not.toMatch(/TODO|FIXME/);
   });
 

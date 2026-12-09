@@ -54,27 +54,10 @@ const FORBIDDEN_HEX_INLINE = [
 // ---- Component inventory ----
 
 const MIGRATED_COMPONENTS = [
-  "components/settings/CategoryManager.tsx",
-  "components/settings/SecurityCard.tsx",
-  "components/settings/AccountCard.tsx",
-  "components/settings/WorkspaceMembersCard.tsx",
-  "components/settings/ExportImportWizard.tsx",
-  "components/sync/SyncIndicator.tsx",
-  "components/settings/RecurringManager.tsx",
-  "components/settings/DataAccountManagement.tsx",
-  "components/expenses/ReceiptCapture.tsx",
-  "components/settings/AutoRulesManager.tsx",
-  "components/settings/SettingsAccordion.tsx",
   "app/settings/page.tsx",
   "app/business/page.tsx",
   "app/business/[ledgerId]/page.tsx",
-  "components/business/PaymentForm.tsx",
-  "components/business/BusinessKpiCards.tsx",
-  "components/dashboard/RecurringSuggestions.tsx",
-  "components/pwa/InstallButton.tsx",
   "app/auth/complete/page.tsx",
-  "components/settings/SettingsFooterLogout.tsx",
-  "components/settings/GoalsManager.tsx",
   // SpendingHeatmap removed (dead code cleanup — file deleted)
 ];
 
@@ -127,33 +110,6 @@ describe("token migration: no hardcoded Tailwind color classes", () => {
 // =========== Positive: files use CSS variable tokens ===========
 
 describe("token migration: CSS variable tokens are used", () => {
-  test("CategoryManager uses var(--secondary) tokens", () => {
-    const src = readSrc("components/settings/CategoryManager.tsx");
-    expect(src).toMatch(/var\(--secondary/);
-  });
-
-  test("SecurityCard uses semantic tokens (success/warning/danger)", () => {
-    const src = readSrc("components/settings/SecurityCard.tsx");
-    expect(src).toMatch(/var\(--success/);
-    expect(src).toMatch(/var\(--warning/);
-    expect(src).toMatch(/var\(--danger/);
-  });
-
-  test("AccountCard uses var(--secondary) and var(--danger)", () => {
-    const src = readSrc("components/settings/AccountCard.tsx");
-    expect(src).toMatch(/var\(--secondary/);
-    expect(src).toMatch(/var\(--danger/);
-  });
-
-  test("SyncIndicator uses semantic status tokens", () => {
-    const src = readSrc("components/sync/SyncIndicator.tsx");
-    expect(src).toMatch(/var\(--success/);
-  });
-
-  test("ExportImportWizard uses token variables", () => {
-    const src = readSrc("components/settings/ExportImportWizard.tsx");
-    expect(src).toMatch(/var\(--/);
-  });
 
   test("SpendingHeatmap (deleted — dead code cleanup)", () => {
     // SpendingHeatmap was removed. Assert file is gone.
@@ -196,15 +152,6 @@ describe("security: component files", () => {
   }
 });
 
-// =========== Performance: no animate-pulse in migrated components ===========
-
-describe("performance: no animate-pulse in premium components", () => {
-  test("BusinessKpiCards does not use animate-pulse", () => {
-    const src = readSrc("components/business/BusinessKpiCards.tsx");
-    expect(src).not.toContain("animate-pulse");
-  });
-});
-
 // =========== Accessibility: auth complete page ===========
 
 describe("auth complete page", () => {
@@ -214,12 +161,3 @@ describe("auth complete page", () => {
   });
 });
 
-// =========== GoalsManager uses goal tokens ===========
-
-describe("GoalsManager", () => {
-  test("references goal or success/warning tokens", () => {
-    const src = readSrc("components/settings/GoalsManager.tsx");
-    const hasGoalTokens = src.includes("var(--goal-") || src.includes("var(--success") || src.includes("var(--warning");
-    expect(hasGoalTokens).toBe(true);
-  });
-});

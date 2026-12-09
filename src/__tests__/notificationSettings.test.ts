@@ -22,142 +22,27 @@ function readComponent(relativePath: string): string {
 }
 
 // =========================================================================
-// TC-SETTINGS-001: NotificationSettings component contract
-// Priority: HIGH | US-SETTINGS-002
-// =========================================================================
-
-describe("NotificationSettings component contract", () => {
-  const src = readComponent("components/settings/NotificationSettings.tsx");
-
-  test("TC-SETTINGS-001-01: exports NotificationSettings", () => {
-    expect(src).toMatch(/export\s+(default\s+)?function\s+NotificationSettings/);
-  });
-
-  test("TC-SETTINGS-001-02: has evening reminder toggle", () => {
-    expect(src).toContain("eveningReminder");
-  });
-
-  test("TC-SETTINGS-001-03: has weekly digest toggle", () => {
-    expect(src).toContain("weeklyDigest");
-  });
-
-  test("TC-SETTINGS-001-04: has budget alerts toggle", () => {
-    expect(src).toContain("budgetAlerts");
-  });
-
-  test("TC-SETTINGS-001-05: has time picker for evening reminder", () => {
-    expect(src).toContain("eveningReminderTime");
-    expect(src).toContain('type="time"');
-  });
-
-  test("TC-SETTINGS-001-06: handles notification permission denied state", () => {
-    expect(src).toContain("denied");
-  });
-
-  test("TC-SETTINGS-001-07: checks for notification API support", () => {
-    expect(src).toMatch(/Notification.*undefined|notification.*supported/i);
-  });
-
-  test("TC-SETTINGS-001-08: uses DEFAULT_PREFS fallback", () => {
-    expect(src).toContain("DEFAULT_PREFS");
-  });
-
-  test("TC-SETTINGS-001-09: calls updateSettings on toggle change", () => {
-    expect(src).toContain("updateSettings");
-  });
-
-  test("TC-SETTINGS-001-10: leaves the master subscribe/unsubscribe to the settings page header", () => {
-    // The permission prompt + push (un)subscription live in app/settings/page.tsx
-    // (TC-SETTINGS-002-05); this component only edits preferences.
-    expect(src).not.toContain("subscribeToPush");
-    expect(src).not.toContain("Notification.requestPermission");
-  });
-});
-
-// =========================================================================
-// TC-SETTINGS-009: Quiet hours contract (T-3.2.2)
-// Priority: HIGH | US-SETTINGS-005 — Quiet-hours toggle + paired time pickers
-// =========================================================================
-
-describe("NotificationSettings quiet hours contract", () => {
-  const src = readComponent("components/settings/NotificationSettings.tsx");
-
-  test("TC-SETTINGS-009-01: has a Quiet hours toggle", () => {
-    expect(src).toContain("quietHoursEnabled");
-    expect(src).toMatch(/Quiet hours/i);
-  });
-
-  test("TC-SETTINGS-009-02: toggle is a labelled, keyboard-operable switch", () => {
-    // Same role="switch" + aria-checked pattern as every other toggle in this
-    // component, plus an explicit accessible name for this one.
-    expect(src).toMatch(/role="switch"[\s\S]{0,200}quietHoursEnabled/);
-    expect(src).toContain('aria-label="Quiet hours"');
-  });
-
-  test("TC-SETTINGS-009-03: renders paired start/end time pickers", () => {
-    expect(src).toContain("quietHoursStart");
-    expect(src).toContain("quietHoursEnd");
-    // Both pickers must be native <input type="time"> — same as the evening
-    // reminder — for full keyboard + screen-reader support out of the box.
-    const timeInputs = src.match(/type="time"/g) ?? [];
-    expect(timeInputs.length).toBeGreaterThanOrEqual(3); // evening reminder + start + end
-  });
-
-  test("TC-SETTINGS-009-04: time pickers have accessible labels", () => {
-    expect(src).toContain('aria-label="Quiet hours start time"');
-    expect(src).toContain('aria-label="Quiet hours end time"');
-    expect(src).toContain('htmlFor="quiet-hours-start"');
-    expect(src).toContain('htmlFor="quiet-hours-end"');
-  });
-
-  test("TC-SETTINGS-009-05: pickers are disabled until quiet hours is enabled", () => {
-    // Rendered conditionally on prefs.quietHoursEnabled so a disabled window
-    // never confuses the user with editable-but-inert inputs.
-    expect(src).toMatch(/prefs\.enabled && prefs\.quietHoursEnabled[\s\S]{0,250}quiet-hours-start/);
-  });
-
-  test("TC-SETTINGS-009-06: defaults quiet hours timezone from the browser on enable", () => {
-    expect(src).toMatch(/Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);
-  });
-
-  test("TC-SETTINGS-009-07: master toggle disables the quiet-hours switch", () => {
-    // Matches the existing convention: every sub-toggle is `disabled={!prefs.enabled}`.
-    expect(src).toMatch(/disabled=\{!prefs\.enabled\}[\s\S]{0,80}onClick=\{handleToggleQuietHours\}/);
-  });
-});
-
-// =========================================================================
-// TC-SETTINGS-002: Settings page integration contract
+// TC-SETTINGS-002: Notification toggle contract
 // Priority: HIGH | US-SETTINGS-001
+//
+// The redesign retired the settings-page accordion and its NotificationSettings
+// component; the one notification switch is now the evening nudge on the You
+// screen. The page-layout checks (component import, Bell icon, accordion, search
+// entry) went with it. What still holds is the behaviour: the switch drives the
+// push subscription, and saved prefs layer over defaults.
 // =========================================================================
 
-describe("Settings page notification integration", () => {
-  const src = readComponent("app/settings/page.tsx");
+describe("Notification toggle (evening nudge)", () => {
+  const src = readComponent("components/you/useEveningNudge.ts");
 
-  test("TC-SETTINGS-002-01: imports NotificationSettings", () => {
-    expect(src).toContain("NotificationSettings");
-  });
-
-  test("TC-SETTINGS-002-02: has Bell icon import for header", () => {
-    expect(src).toContain("Bell");
-  });
-
-  test("TC-SETTINGS-002-03: has Notifications accordion section", () => {
-    expect(src).toContain("Notifications");
-  });
-
-  test("TC-SETTINGS-002-04: search index includes notifications entry", () => {
-    expect(src).toMatch(/notification/i);
-  });
-
-  test("TC-SETTINGS-002-05: header toggle handles subscribeToPush", () => {
+  test("TC-SETTINGS-002-05: toggle subscribes and unsubscribes push", () => {
     expect(src).toContain("subscribeToPush");
     expect(src).toContain("unsubscribeFromPush");
   });
 
   test("TC-SETTINGS-002-06: uses spread defaults for notification prefs", () => {
     // const base = { ...defaults, ...settings.notificationPrefs }
-    expect(src).toContain("settings.notificationPrefs");
+    expect(src).toContain("...settings.notificationPrefs");
   });
 });
 

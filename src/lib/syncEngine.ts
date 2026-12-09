@@ -23,6 +23,74 @@ function syncErr(tag: string, ...args: unknown[]) {
   Sentry.captureException(error ?? new Error(`[sync:${tag}] ${message}`));
 }
 
+// ── Network budgets ──
+
+/**
+ * `next dev` compiles an API route the first time it is requested, and that
+ * compile is billed to the request: the first `/api/sync/changes` after a cold
+ * start has been measured at 20–35s. No budget worth shipping survives that, so
+ * development gets a much larger one and production keeps the real number.
+ */
+const TIMEOUT_SCALE = process.env.NODE_ENV === "development" ? 4 : 1;
+
+const PUSH_MS = 30_000;
+const PULL_MS = 15_000;
+/** A full sync downloads the whole history, so it gets the longer budget. */
+const PULL_FULL_MS = 45_000;
+const AUDIT_MS = 10_000;
+
+/**
+ * How many polls in a row have come back with nothing.
+ *
+ * A fixed 10s idle poll is six requests a minute from every open tab for as
+ * long as the app is open, and almost all of them are answered "nothing".
+ * Changes made on another device do not wait for it — they arrive over the
+ * Supabase broadcast channel, and a broadcast, a mutation, coming back
+ * online or the tab being looked at again all reset this. The poll is the
+ * net under a missed broadcast, and a net does not need checking every ten
+ * seconds.
+ */
+let _quietPulls = 0;
+
+/** Whatever woke the app up gets the fast poll back. */
+function _wakePoll() {
+  _quietPulls = 0;
+}
+
+/**
+ * The backstop around a whole cycle, for a hang the per-fetch budgets cannot
+ * see — a wedged Dexie transaction, say.
+ *
+ * It has to outlast the work it wraps or it fires first, and then every slow
+ * sync is reported as a master timeout rather than as the one request that
+ * was slow. A push and a full pull run back to back, so the floor is their
+ * sum; the slack on top is for the migration and the IndexedDB writes
+ * between them.
+ */
+const MASTER_MS = PUSH_MS + PULL_FULL_MS + 30_000;
+
+function scaled(ms: number): number {
+  return ms * TIMEOUT_SCALE;
+}
+
+function netTimeout(ms: number): AbortSignal {
+  return AbortSignal.timeout(scaled(ms));
+}
+
+/**
+ * A timed-out or aborted fetch is a network condition, not a fault — it is what
+ * a tunnel, hotel wifi or a cold server looks like from here. Routing it through
+ * `syncErr` files it in Sentry, where a few thousand of them bury the errors
+ * that mean something. The failure is still recorded and still retried; only the
+ * severity changes.
+ *
+ * Deliberately narrow: `TypeError` (a failed fetch) is left out because these
+ * catch blocks also wrap the merge logic, where a TypeError is a real bug.
+ */
+function isNetworkBlip(err: unknown): boolean {
+  return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+}
+
 // ── Notification system for hooks to react to IDB changes ──
 
 type SyncListener = () => void;
@@ -597,7 +665,10 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
         params.set("since", syncMeta.cursor);
       }
       syncLog("pull", `Fetching changes for workspace=${wid.slice(0,8)}… since=${useFullSync ? "NONE (forced full sync)" : (syncMeta?.cursor ?? "NONE (no cursor)")}`);
-      const res = await authFetch(`/api/sync/changes?${params}`, { signal: AbortSignal.timeout(15_000) });
+      const res = await authFetch(`/api/sync/changes?${params}`, {
+        // A full sync downloads the whole history, so it gets the longer budget.
+        signal: netTimeout(useFullSync ? PULL_FULL_MS : PULL_MS),
+      });
       if (!res.ok) {
         if (res.status === 403) {
           _notifyAccessDenied(wid);
@@ -625,12 +696,15 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
 
       // Skip if nothing changed
       if (expCount === 0 && settCount === 0 && ledCount === 0 && payCount === 0) {
+        // A run of these is what the idle poll backs off on.
+        _quietPulls += 1;
         // Still update cursor if server sent one
         if (cursor && cursor !== syncMeta?.cursor) {
           await db.syncMeta.put({ workspaceId: wid, cursor, lastSyncAt: Date.now() });
         }
         return true;
       }
+      _quietPulls = 0;
 
       // Get pending mutation IDs to avoid overwriting optimistic changes
       const pendingMutations = await db.mutations
@@ -910,7 +984,8 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
 
       return true;
     } catch (err) {
-      syncErr("pull", "Exception in pullChanges:", err);
+      const log = isNetworkBlip(err) ? syncWarn : syncErr;
+      log("pull", "Exception in pullChanges:", err);
       _recordFailure("pull", err instanceof Error ? err.name : "exception");
       return false;
     }
@@ -1024,7 +1099,7 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(30_000),
+          signal: netTimeout(PUSH_MS),
         });
         // Update rolling RTT average for adaptive echo suppression
         const rtt = Date.now() - pushStart;
@@ -1078,7 +1153,8 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
           break;
         }
       } catch (err) {
-        syncErr("push", "Network error during push:", err);
+        const log = isNetworkBlip(err) ? syncWarn : syncErr;
+        log("push", "Network error during push:", err);
         _recordFailure("push", err instanceof Error ? err.name : "network");
         await _recordBatchFailure(batch, undefined, err);
         break; // Network error — stop, retry later (mutations stay in queue)
@@ -1215,7 +1291,7 @@ async function _auditDeadLetterAction(
           lastError: mutation.lastError ?? null,
         },
       }),
-      signal: AbortSignal.timeout(10_000),
+      signal: netTimeout(AUDIT_MS),
     });
   } catch {
     // Non-fatal — audit endpoint is best-effort.
@@ -1289,9 +1365,11 @@ let _currentWid: string | null = null;
 let _lastMutationAt = 0;
 
 const FAST_POLL_MS = 3_000;    // 3s after recent mutations
-const SLOW_POLL_MS = 10_000;   // 10s when idle
+const SLOW_POLL_MS = 10_000;   // 10s for the first quiet poll
+const IDLE_MAX_MS = 120_000;   // and no slower than this once nothing is happening
 const MAX_BACKOFF_MS = 60_000; // max 60s between retries on error
 const FAST_POLL_WINDOW = 120_000; // fast-poll for 2 minutes after last mutation
+
 let _measuredRtt = 0; // Rolling average of push RTT in ms (used for adaptive polling)
 let _consecutiveErrors = 0;
 
@@ -1312,6 +1390,7 @@ function _setupRealtimeChannel(wid: string | null) {
     .channel(`sync-${wid}`)
     .on("broadcast", { event: "sync" }, () => {
       syncLog("realtime", "Received broadcast sync event → pulling");
+      _wakePoll();
       pullChanges(wid);
     })
     .subscribe((status) => {
@@ -1340,14 +1419,37 @@ function _broadcastSyncEvent(wid: string) {
 
 // ── Adaptive polling (fast after mutations, slow when idle) ──
 
+/**
+ * How long to wait before the next poll.
+ *
+ * Three inputs, in order of precedence: a recent mutation holds the fast
+ * poll; a run of polls that came back with nothing stretches it; errors
+ * stretch it further. Pure, so the schedule can be read without waiting
+ * out two minutes of real time.
+ */
+export function nextPollDelay(
+  sinceLastMutation: number,
+  quietPulls: number,
+  consecutiveErrors: number,
+): number {
+  let delay = FAST_POLL_MS;
+  if (sinceLastMutation >= FAST_POLL_WINDOW) {
+    // 10s, 20s, 40s, 80s, then 120s for as long as nothing comes back.
+    delay = Math.min(SLOW_POLL_MS * 2 ** Math.min(quietPulls, 4), IDLE_MAX_MS);
+  }
+  if (consecutiveErrors > 0) {
+    // Never shorter than the delay we already settled on: an error is not a
+    // reason to ask more often, and the idle poll can now stretch past the
+    // error cap on its own.
+    const backoff = Math.min(delay * 2 ** consecutiveErrors, MAX_BACKOFF_MS);
+    delay = Math.max(delay, backoff);
+  }
+  return delay;
+}
+
 function _schedulePoll() {
   if (_syncTimeout) { clearTimeout(_syncTimeout); _syncTimeout = null; }
-  const elapsed = Date.now() - _lastMutationAt;
-  let delay = elapsed < FAST_POLL_WINDOW ? FAST_POLL_MS : SLOW_POLL_MS;
-  // Exponential backoff on consecutive errors
-  if (_consecutiveErrors > 0) {
-    delay = Math.min(delay * Math.pow(2, _consecutiveErrors), MAX_BACKOFF_MS);
-  }
+  const delay = nextPollDelay(Date.now() - _lastMutationAt, _quietPulls, _consecutiveErrors);
   _syncTimeout = setTimeout(async () => {
     try {
       if (document.visibilityState === "visible" && navigator.onLine) {
@@ -1373,10 +1475,18 @@ async function _doSync() {
     return;
   }
 
-  // Master timeout: abort entire sync cycle after 60s to prevent hangs
-  const masterTimeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error("Sync master timeout (60s)")), 60_000)
-  );
+  // The backstop around the whole cycle. The timer is cleared in `finally`:
+  // a poll runs every few seconds, and a timer left pending for each one
+  // means dozens of live 60s timers at a time, every one of them still due
+  // to reject a race that settled long ago.
+  const ms = scaled(MASTER_MS);
+  let masterTimer: ReturnType<typeof setTimeout> | undefined;
+  const masterTimeout = new Promise<never>((_, reject) => {
+    masterTimer = setTimeout(
+      () => reject(new Error(`Sync master timeout (${Math.round(ms / 1000)}s)`)),
+      ms,
+    );
+  });
 
   try {
     await Promise.race([
@@ -1396,6 +1506,8 @@ async function _doSync() {
   } catch (err) {
     syncErr("doSync", "Exception:", err);
     _setSyncPhase("error");
+  } finally {
+    if (masterTimer) clearTimeout(masterTimer);
   }
 }
 
@@ -1546,7 +1658,7 @@ export function startSyncEngine() {
 
   // Set up event handlers — they can fire at any time, but _doSync / pullChanges
   // will await _initReady before doing real work, so the cursor is always clear.
-  _onlineHandler = () => { _doSync(); };
+  _onlineHandler = () => { _wakePoll(); _doSync(); };
   window.addEventListener("online", _onlineHandler);
 
   // Listen for Background Sync push requests from the SW
@@ -1560,14 +1672,14 @@ export function startSyncEngine() {
   }
 
   _visibilityHandler = () => {
-    if (document.visibilityState === "visible") _doSync();
+    if (document.visibilityState === "visible") { _wakePoll(); _doSync(); }
   };
   document.addEventListener("visibilitychange", _visibilityHandler);
 
   if (typeof BroadcastChannel !== "undefined") {
     _broadcastChannel = new BroadcastChannel("expenstream-sync");
     _broadcastChannel.onmessage = (event) => {
-      if (event.data?.type === "sync") pullChanges(event.data.workspaceId);
+      if (event.data?.type === "sync") { _wakePoll(); pullChanges(event.data.workspaceId); }
     };
   }
 
@@ -1576,6 +1688,7 @@ export function startSyncEngine() {
     const newWid = getActiveWorkspaceId();
     if (newWid !== _currentWid) {
       _currentWid = newWid;
+      _wakePoll();
       _setupRealtimeChannel(newWid);
       if (newWid) _doSync();
     }
@@ -1598,6 +1711,7 @@ export function stopSyncEngine() {
   _started = false;
   _currentWid = null;
   _migrated = false;
+  _quietPulls = 0;
   _pushInFlight = false;
   _firstPullDone = false;
   _firstPullResolve = null;

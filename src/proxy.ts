@@ -22,6 +22,7 @@ const PUBLIC_PATHS = new Set([
   "/api/push/vapid-key",    // GET — public VAPID key for push subscribe
   "/api/push/send",         // POST — cron-triggered, secured by CRON_SECRET
   "/api/admin/push/health", // GET — cron/monitor, secured in-route by CRON_SECRET
+  "/api/admin/maintenance",  // POST — daily cron, secured in-route by CRON_SECRET
 ]);
 
 // Path prefixes that don't require auth

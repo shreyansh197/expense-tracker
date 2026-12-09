@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateAuthenticationOptions } from "@simplewebauthn/server";
-import { prisma } from "@/lib/server/prisma";
 import { passkeyLoginOptionsSchema } from "@/lib/validators";
 import { getWebAuthnConfig } from "@/lib/server/webauthn";
 
+/**
+ * POST /api/auth/passkey/login-options
+ *
+ * Always the usernameless (discoverable-credential) flow: the response never
+ * depends on who is asking. It used to look up an optional `email` and return
+ * that account's credential ids — which told anyone, without signing in,
+ * whether an email had an account and passkeys (account enumeration), on a
+ * public, un-rate-limited route. `email` is still accepted, so older clients
+ * don't break, and ignored. With no lookup there is no database access here at
+ * all. Registration requires discoverable passkeys (register-options) so every
+ * passkey can sign in this way.
+ */
 export async function POST(req: NextRequest) {
   let body: unknown;
   try {
@@ -17,34 +28,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const { email } = parsed.data;
-
   const { rpID } = getWebAuthnConfig(req);
-
-  // If email is provided, scope to that user's passkeys
-  let allowCredentials: { id: string; transports?: AuthenticatorTransport[] }[] | undefined;
-
-  if (email) {
-    const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
-      select: { id: true },
-    });
-    if (user) {
-      const passkeys = await prisma.passkey.findMany({
-        where: { userId: user.id },
-        select: { credentialId: true, transports: true },
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      allowCredentials = passkeys.map((p: any) => ({
-        id: p.credentialId,
-        transports: p.transports as AuthenticatorTransport[],
-      }));
-    }
-  }
 
   const options = await generateAuthenticationOptions({
     rpID,
-    allowCredentials,
     userVerification: "preferred",
   });
 

@@ -1,14 +1,6 @@
-import { Skeleton } from "@/components/ui/Skeleton";
+import "@/components/paper/paper.css";
 
-export default function BusinessLoading() {
-  return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4">
-      <Skeleton className="h-8 w-40 rounded-lg" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-36 rounded-xl" />
-        ))}
-      </div>
-    </div>
-  );
+/** Blank paper while the route loads, so the old grey skeleton never flashes up. */
+export default function WorkLoading() {
+  return <div className="es-home" aria-busy="true" style={{ minHeight: "100dvh", background: "var(--paper)" }} />;
 }

@@ -38,7 +38,9 @@ export async function POST(req: NextRequest) {
       transports: p.transports as AuthenticatorTransport[],
     })),
     authenticatorSelection: {
-      residentKey: "preferred",
+      // Required, not preferred: sign-in is usernameless (login-options sends
+      // no credential list), so a non-discoverable passkey could never be used.
+      residentKey: "required",
       userVerification: "preferred",
     },
   });

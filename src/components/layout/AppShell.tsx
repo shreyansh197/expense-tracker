@@ -1,238 +1,202 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import { Sidebar } from "@/components/layout/Sidebar";
-import { BottomNav } from "@/components/layout/BottomNav";
-import { ExpenseFormModal } from "@/components/expenses/ExpenseFormModal";
-import { AuthModal } from "@/components/onboarding/AuthModal";
-import { WelcomeTutorial } from "@/components/onboarding/WelcomeTutorial";
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { KeyboardShortcutsHelp } from "@/components/ui/KeyboardShortcutsHelp";
-import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { useSettings } from "@/hooks/useSettings";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { useUIStore } from "@/stores/uiStore";
-import { CalculationsProvider } from "@/contexts/CalculationsContext";
-import { RouteTransition } from "@/components/motion/RouteTransition";
-import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
-import { useToast } from "@/components/ui/Toast";
-import { PinLock } from "@/components/app/PinLock";
-import { usePinLock } from "@/hooks/usePinLock";
-import { usePullToRefresh } from "@/hooks/usePullToRefresh";
-import { PullToRefreshIndicator } from "@/components/ui/PullToRefreshIndicator";
-import { pullChanges } from "@/lib/syncEngine";
-import { OfflineBanner } from "@/components/sync/SyncIndicator";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { SyncDeadLetterBanner } from "@/components/sync/SyncDeadLetterBanner";
-import { useBudgetHealthBg } from "@/hooks/useBudgetHealthBg";
-import { useSunsetTheme } from "@/hooks/useSunsetTheme";
-import { WatcherConstellation } from "@/components/ui/WatcherConstellation";
-import { useWatcher } from "@/hooks/useWatcher";
+import { CalculationsProvider } from "@/contexts/CalculationsContext";
+import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
+import { takeReturn } from "@/lib/returnTo";
+import { usePinLock } from "@/hooks/usePinLock";
+import { useSettings } from "@/hooks/useSettings";
+import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
+import { FirstBudget } from "@/components/welcome/FirstBudget";
+import { PinUnlock } from "@/components/welcome/PinUnlock";
+import "@/components/paper/paper.css";
 
-function AppShellInner({ children }: { children: React.ReactNode }) {
-  const [showShortcuts, setShowShortcuts] = useState(false);
+/** Set once the first-run budget question has been answered or skipped.
+ *  The old tutorial's key, so nobody who saw that is asked again. */
+const SETUP_KEY = "expenstream-tutorial-seen";
+
+interface AppShellProps {
+  children: React.ReactNode;
+}
+
+/**
+ * What every screen sits inside: who you are, whether you are let in, and
+ * the money context the screens read from.
+ *
+ * Every screen is paper now and brings its own navigation (the dock), so
+ * the shell no longer draws a sidebar, a bottom bar, a route transition or
+ * its own add form. On a wide screen the paper column simply sits centred
+ * on the desk.
+ */
+export function AppShell({ children }: AppShellProps) {
+  const { isAuthenticated, logout } = useAuth();
+  const { settings, updateSettings } = useSettings();
+  const pinLock = usePinLock();
+  const [hydrated, setHydrated] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
-  useKeyboardShortcuts(() => setShowShortcuts(true));
-  const { nextMonth, prevMonth } = useUIStore();
-  const { toast } = useToast();
 
-  // Ambient background health drift
-  useBudgetHealthBg();
-
-  // Sunset auto-theme (switch dark/light based on time of day)
-  useSunsetTheme();
-
-  // Watcher ambient AI
-  const { insight, dismiss } = useWatcher();
-
-  // Pull-to-refresh: sync data from server + reload local state
-  const handleRefresh = useCallback(async () => {
-    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
-    // Pull latest from server (sync engine)
-    await pullChanges().catch(() => {});
-    // Notify any listening components to re-read local DB
-    window.dispatchEvent(new CustomEvent("pull-to-refresh"));
-  }, []);
-  const formOpen = useUIStore((s) => s.showExpenseForm);
-  const { pulling, pullDistance, refreshing, ready } = usePullToRefresh({ onRefresh: handleRefresh, enabled: !formOpen });
-
-  // Listen for 403 workspace access denied from sync engine
   useEffect(() => {
-    return onWorkspaceAccessDenied(() => {
-      setAccessDenied(true);
-      toast("You no longer have access to this workspace. Contact the workspace owner.");
-    });
-  }, [toast]);
-
-  // Swipe to navigate months (mobile)
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const onTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    setHydrated(true);
+    migrateOldKeys();
   }, []);
-  const onTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (!touchStart.current) return;
-    const dx = e.changedTouches[0].clientX - touchStart.current.x;
-    const dy = e.changedTouches[0].clientY - touchStart.current.y;
-    touchStart.current = null;
-    // Only trigger if horizontal swipe is dominant and >80px
-    if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
-      const change = dx > 0 ? prevMonth : nextMonth;
-      if (typeof document !== "undefined" && "startViewTransition" in document) {
-        (document as unknown as { startViewTransition: (cb: () => void) => void }).startViewTransition(change);
-      } else {
-        change();
-      }
+
+  // First run: one question, once. A budget entered on the sign-in screen,
+  // before the account existed, is applied here so the question isn't asked
+  // again; someone who already has a budget (a returning user on a new
+  // device) is never asked either.
+  useEffect(() => {
+    if (!hydrated || !isAuthenticated) return;
+
+    let pending: string | null = null;
+    try {
+      pending = localStorage.getItem(PENDING_BUDGET_KEY);
+    } catch {
+      /* no storage */
     }
-  }, [nextMonth, prevMonth]);
+    if (pending) {
+      try {
+        const p = JSON.parse(pending) as { salary?: number; currency?: string };
+        const updates: { salary?: number; currency?: string } = {};
+        if (typeof p.salary === "number" && p.salary > 0) updates.salary = p.salary;
+        if (p.currency) updates.currency = p.currency;
+        if (Object.keys(updates).length) void updateSettings(updates);
+      } catch {
+        /* malformed: fall through to the question */
+      }
+      try {
+        localStorage.setItem(SETUP_KEY, "1");
+        localStorage.removeItem(PENDING_BUDGET_KEY);
+      } catch {
+        /* ignore */
+      }
+      setNeedsSetup(false);
+      return;
+    }
+
+    let seen: string | null = "1";
+    try {
+      seen = localStorage.getItem(SETUP_KEY);
+    } catch {
+      /* no storage: don't ask */
+    }
+    setNeedsSetup(!seen && !(settings.salary && settings.salary > 0));
+  }, [hydrated, isAuthenticated, settings.salary, updateSettings]);
+
+  useEffect(() => onWorkspaceAccessDenied(() => setAccessDenied(true)), []);
+
+  // Back to the invite or device link that sent them to sign in.
+  const router = useRouter();
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const to = takeReturn();
+    if (to) router.replace(to);
+  }, [isAuthenticated, router]);
+
+  // Paper underneath while the client takes over, so there is no flash of
+  // a different background before the first screen paints.
+  if (!hydrated) {
+    return (
+      <div className="es-home" style={{ minHeight: "100dvh" }} role="status" aria-label="Loading ExpenStream" />
+    );
+  }
+
+  if (!isAuthenticated) return <SignInScreen />;
 
   return (
-    <>
-      <PullToRefreshIndicator pulling={pulling} pullDistance={pullDistance} refreshing={refreshing} ready={ready} />
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[999] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-on-accent focus:shadow-lg"
-      >
+    <div className="app-shell">
+      <a href="#main-content" className="es-skip">
         Skip to main content
       </a>
       <ErrorBoundary>
         <CalculationsProvider>
-          <OfflineBanner />
-          <SyncDeadLetterBanner />
           {accessDenied && (
-            <div className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium" style={{ background: 'var(--danger-soft)', color: 'var(--danger-text)' }} role="alert">
-              <span className="flex-1">You no longer have access to this workspace. Sync has been paused.</span>
-              <button
-                onClick={() => setAccessDenied(false)}
-                className="rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors hover:bg-err-soft"
+            <div className="es-home" role="alert" style={{ minHeight: 0, position: "sticky", top: 0, zIndex: 50 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: "calc(10px + env(safe-area-inset-top, 0px)) 16px 10px",
+                  background: "var(--card)",
+                  borderBottom: "1px solid var(--rule)",
+                  fontSize: 13.5,
+                }}
               >
-                Dismiss
-              </button>
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: "var(--over)", flex: "none" }} />
+                <span style={{ flex: 1 }}>You no longer have access to this workspace, so syncing has stopped.</span>
+                <button type="button" className="es-btn" onClick={() => setAccessDenied(false)} style={{ fontWeight: 650, padding: 8 }}>
+                  OK
+                </button>
+              </div>
             </div>
           )}
-          <div className="flex flex-1 overflow-hidden">
-            <Sidebar />
-            <main
-              id="main-content"
-              className="app-shell-content flex-1 overflow-y-auto pb-[calc(var(--nav-height)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-0"
-              onTouchStart={onTouchStart}
-              onTouchEnd={onTouchEnd}
-            >
-              <RouteTransition>
-                {children}
-              </RouteTransition>
-            </main>
-          </div>
-          <BottomNav />
-          <WatcherConstellation insight={insight} onDismiss={dismiss} />
+          <SyncDeadLetterBanner />
+          <main id="main-content" className="es-desk-main">
+            {children}
+          </main>
         </CalculationsProvider>
       </ErrorBoundary>
-      <ExpenseFormModal />
-      <KeyboardShortcutsHelp
-        open={showShortcuts}
-        onClose={() => setShowShortcuts(false)}
-      />
-    </>
-  );
-}
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const { updateSettings, markOnboarded } = useSettings();
-  const { isAuthenticated } = useAuth();
-  const [hydrated, setHydrated] = useState(false);
-  const [showTutorial, setShowTutorial] = useState(false);
-  const pinLock = usePinLock();
-
-  useEffect(() => {
-    setHydrated(true);
-    // One-time migration: copy old spendly-* and expense-tracker-* localStorage keys to expenstream-*
-    if (!localStorage.getItem("expenstream-migrated")) {
-      const keyMap: Record<string, string> = {
-        "spendly-kpi-expanded": "expenstream-kpi-expanded",
-        "spendly-last-category": "expenstream-last-category",
-        "spendly-expenses-sort": "expenstream-expenses-sort",
-        "spendly-tutorial-seen": "expenstream-tutorial-seen",
-        "expense-tracker-auth": "expenstream-auth",
-        "expense-tracker-sync-cursor": "expenstream-sync-cursor",
-        "expense-tracker-offline-mutations": "expenstream-offline-mutations",
-        "expense-tracker-offline-queue": "expenstream-offline-queue",
-        "expense-tracker-recurring-applied": "expenstream-recurring-applied",
-        "expense-tracker-app-mode": "expenstream-app-mode",
-        "expense-tracker-auto-rules": "expenstream-auto-rules",
-      };
-      // Migrate expense-tracker-settings and per-user variants
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key?.startsWith("expense-tracker-settings")) {
-          const newKey = key.replace("expense-tracker-settings", "expenstream-settings");
-          keyMap[key] = newKey;
-        }
-      }
-      for (const [oldKey, newKey] of Object.entries(keyMap)) {
-        const val = localStorage.getItem(oldKey);
-        if (val !== null && localStorage.getItem(newKey) === null) {
-          localStorage.setItem(newKey, val);
-        }
-      }
-      localStorage.setItem("expenstream-migrated", "1");
-    }
-  }, []);
-
-  // Show tutorial for first-time authenticated users
-  useEffect(() => {
-    if (hydrated && isAuthenticated) {
-      const seen = localStorage.getItem("expenstream-tutorial-seen");
-      if (!seen) setShowTutorial(true);
-    }
-  }, [hydrated, isAuthenticated]);
-
-  // Don't render any app content until hydrated
-  if (!hydrated) {
-    return (
-      <div className="flex h-screen items-center justify-center" style={{ background: 'var(--background)' }}>
-        <div role="status" aria-label="Loading ExpenStream">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" aria-hidden="true" />
-          <span className="sr-only">Loading…</span>
-        </div>
-      </div>
-    );
-  }
-
-  // Show auth landing page for unauthenticated users
-  if (!isAuthenticated) {
-    return (
-      <AuthModal
-        onComplete={(salary) => {
-          if (salary) updateSettings({ salary });
-          markOnboarded();
-        }}
-      />
-    );
-  }
-
-  return (
-    <div className="app-shell fixed inset-0 flex flex-col">
-      <AppShellInner>{children}</AppShellInner>
-      {pinLock.isLocked && (
-        <PinLock
-          onVerify={pinLock.verifyPin}
+      {needsSetup && (
+        <FirstBudget
+          onDone={() => {
+            try {
+              localStorage.setItem(SETUP_KEY, "1");
+            } catch {
+              /* ignore */
+            }
+            setNeedsSetup(false);
+          }}
         />
       )}
-      {showTutorial && (
-        <WelcomeTutorial
-          onComplete={() => {
-            setShowTutorial(false);
-            localStorage.setItem("expenstream-tutorial-seen", "1");
-          }}
-          onSetup={(currency, budget) => {
-            const updates: Record<string, unknown> = {};
-            if (currency) updates.currency = currency;
-            if (budget > 0) updates.salary = budget;
-            if (Object.keys(updates).length > 0) {
-              updateSettings(updates as Parameters<typeof updateSettings>[0]);
-            }
+
+      {pinLock.isLocked && (
+        <PinUnlock
+          onVerify={pinLock.verifyPin}
+          onSignOut={() => {
+            pinLock.disablePin();
+            void logout();
           }}
         />
       )}
     </div>
   );
+}
+
+/** One-time copy of the app's old storage keys (spendly-*, expense-tracker-*). */
+function migrateOldKeys() {
+  try {
+    if (localStorage.getItem("expenstream-migrated")) return;
+    const keyMap: Record<string, string> = {
+      "spendly-kpi-expanded": "expenstream-kpi-expanded",
+      "spendly-last-category": "expenstream-last-category",
+      "spendly-expenses-sort": "expenstream-expenses-sort",
+      "spendly-tutorial-seen": "expenstream-tutorial-seen",
+      "expense-tracker-auth": "expenstream-auth",
+      "expense-tracker-sync-cursor": "expenstream-sync-cursor",
+      "expense-tracker-offline-mutations": "expenstream-offline-mutations",
+      "expense-tracker-offline-queue": "expenstream-offline-queue",
+      "expense-tracker-recurring-applied": "expenstream-recurring-applied",
+      "expense-tracker-app-mode": "expenstream-app-mode",
+      "expense-tracker-auto-rules": "expenstream-auto-rules",
+    };
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith("expense-tracker-settings")) {
+        keyMap[key] = key.replace("expense-tracker-settings", "expenstream-settings");
+      }
+    }
+    for (const [oldKey, newKey] of Object.entries(keyMap)) {
+      const val = localStorage.getItem(oldKey);
+      if (val !== null && localStorage.getItem(newKey) === null) localStorage.setItem(newKey, val);
+    }
+    localStorage.setItem("expenstream-migrated", "1");
+  } catch {
+    /* storage unavailable: nothing to migrate */
+  }
 }

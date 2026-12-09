@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { convertRow, parseCSV, type MappedField } from "@/components/expenses/CSVImportWizard";
+import { convertRow, parseCSV, type MappedField } from "@/lib/csvImport";
 
 const catMap = { groceries: "Groceries", miscellaneous: "Miscellaneous" };
 const mapping: Record<string, MappedField> = {

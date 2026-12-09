@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useSettings } from "@/hooks/useSettings";
+import { useCurrency } from "@/hooks/useCurrency";
+import { useDexieQuery } from "@/hooks/useDexieQuery";
+import { getActiveWorkspaceId } from "@/lib/authClient";
+import { db } from "@/lib/db";
+import { addMoney } from "@/lib/money";
+import { SubScreen } from "./SubScreen";
+import { AmountField, Btn, ControlRow, Group, Note, Sheet, SheetActions, Slip, Switch } from "./parts";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const SHOWN = 7;
+
+/**
+ * The budget.
+ *
+ * The old screen had two arrows and one month at a time, so you could not
+ * see what you had been setting or whether it ever held. This is a list:
+ * what each month was given, what it actually took, grey where the
+ * default was showing through and red where the month went over.
+ */
+export function BudgetScreen() {
+  const { settings, updateSettings } = useSettings();
+  const { formatCurrency, symbol } = useCurrency();
+  const [draft, setDraft] = useState(String(settings.salary ?? 0));
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const [monthDraft, setMonthDraft] = useState("");
+
+  useEffect(() => setDraft(String(settings.salary ?? 0)), [settings.salary]);
+
+  const wid = getActiveWorkspaceId();
+  const totals = useDexieQuery(
+    async () => {
+      if (!wid) return {} as Record<string, number>;
+      const rows = await db.expenses.where("workspaceId").equals(wid).toArray();
+      const by: Record<string, number> = {};
+      for (const r of rows) {
+        if (r.deletedAt) continue;
+        const key = `${r.year}-${String(r.month).padStart(2, "0")}`;
+        by[key] = addMoney(by[key] ?? 0, r.amount);
+      }
+      return by;
+    },
+    [wid],
+    {} as Record<string, number>,
+  );
+
+  const budgets = settings.monthlyBudgets ?? {};
+  const rollover = settings.rolloverEnabled ?? false;
+  const now = new Date();
+  const rows = Array.from({ length: SHOWN }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const set = budgets[key];
+    const spent = totals[key] ?? 0;
+    const against = set ?? settings.salary;
+    return {
+      key,
+      label: MONTHS[d.getMonth()],
+      full: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`,
+      current: i === 0,
+      set,
+      spent,
+      over: against > 0 && spent > against,
+      against,
+    };
+  });
+
+  const saveDefault = () => {
+    const v = Number(draft);
+    if (!Number.isFinite(v) || v <= 0) return;
+    void updateSettings({ salary: v });
+  };
+
+  const setMonth = (key: string, value: number | null) => {
+    const next = { ...budgets };
+    if (value === null || !Number.isFinite(value) || value <= 0) delete next[key];
+    else next[key] = value;
+    void updateSettings({ monthlyBudgets: next });
+  };
+
+  const editingRow = rows.find((r) => r.key === editKey) ?? null;
+
+  return (
+    <SubScreen title="The budget">
+      <Slip label="Every month">
+        <div style={{ display: "flex", alignItems: "baseline", gap: 4, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 4 }}>
+          <span className="es-display" style={{ fontSize: 38 }}>
+            {symbol}
+          </span>
+          <input
+            inputMode="numeric"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
+            onBlur={saveDefault}
+            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+            aria-label="Default monthly budget"
+            className="es-display"
+            style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: 38, color: "var(--ink)", padding: 0 }}
+          />
+        </div>
+        <Note>Unless a month has a figure of its own.</Note>
+      </Slip>
+
+      <Group label="Month by month" aside="Given · Spent">
+        {rows.map((r) => {
+          const pct = r.against > 0 ? Math.min(100, (100 * r.spent) / r.against) : 0;
+          return (
+            <button
+              key={r.key}
+              type="button"
+              className="es-srow"
+              onClick={() => {
+                setMonthDraft(r.set !== undefined ? String(r.set) : "");
+                setEditKey(r.key);
+              }}
+              style={{ flexDirection: "column", alignItems: "stretch", gap: 7, padding: "11px 0" }}
+            >
+              <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                <span style={{ flex: 1, fontSize: 14.5 }}>
+                  {r.label}
+                  {r.current && (
+                    <span className="es-mono" style={{ marginLeft: 7, fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-4)" }}>
+                      NOW
+                    </span>
+                  )}
+                </span>
+                {/* Grey is the default showing through; ink is a figure somebody chose. */}
+                <span className="es-mono" style={{ width: 84, textAlign: "right", fontSize: 13.5, color: r.set === undefined ? "var(--ink-4)" : "var(--ink)", fontWeight: r.set === undefined ? 400 : 600 }}>
+                  {formatCurrency(r.against)}
+                </span>
+                <span className="es-mono" style={{ width: 84, textAlign: "right", fontSize: 13.5, color: r.over ? "var(--over)" : "var(--ink)" }}>
+                  {formatCurrency(r.spent)}
+                </span>
+              </span>
+              <span aria-hidden="true" style={{ display: "block", height: 2, background: "var(--rule-2)", borderRadius: 1 }}>
+                <span style={{ display: "block", height: 2, width: `${pct}%`, borderRadius: 1, background: r.over ? "var(--over)" : "var(--ink-3)", transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
+              </span>
+            </button>
+          );
+        })}
+      </Group>
+      <Note style={{ padding: "0 4px", margin: "-6px 0 0" }}>Tap a month to give it its own figure. Grey is the default; red went over.</Note>
+
+      <Group>
+        {/* Rollover was a section of the old screen. It is still live in the
+            budget every other screen reads, so it has to stay reachable. */}
+        <ControlRow label="Carry over what is left" sub={rollover ? "Home adds last month's leftover" : "Each month starts at its own figure"}>
+          <Switch on={rollover} label="Carry over unspent budget" onToggle={() => void updateSettings({ rolloverEnabled: !rollover })} />
+        </ControlRow>
+      </Group>
+
+      <Sheet open={editingRow !== null} onClose={() => setEditKey(null)} title={editingRow ? editingRow.full : ""}>
+        {editingRow && (
+          <>
+            <AmountField
+              label="Budget for this month"
+              symbol={symbol}
+              value={monthDraft}
+              onChange={setMonthDraft}
+              placeholder={String(settings.salary ?? 0)}
+              autoFocus
+              onEnter={() => {
+                setMonth(editingRow.key, monthDraft ? Number(monthDraft) : null);
+                setEditKey(null);
+              }}
+            />
+            <Note>
+              Spent {formatCurrency(editingRow.spent)} so far. Empty uses the default, {formatCurrency(settings.salary ?? 0)}.
+            </Note>
+            <SheetActions>
+              <Btn
+                kind="ink"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  setMonth(editingRow.key, monthDraft ? Number(monthDraft) : null);
+                  setEditKey(null);
+                }}
+              >
+                Save
+              </Btn>
+              {editingRow.set !== undefined && (
+                <Btn
+                  onClick={() => {
+                    setMonth(editingRow.key, null);
+                    setEditKey(null);
+                  }}
+                >
+                  Use default
+                </Btn>
+              )}
+            </SheetActions>
+          </>
+        )}
+      </Sheet>
+    </SubScreen>
+  );
+}

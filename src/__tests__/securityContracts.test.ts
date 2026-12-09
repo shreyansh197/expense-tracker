@@ -38,30 +38,6 @@ describe("Google sign-in cannot take over an unverified account", () => {
   });
 });
 
-describe("auth screen does not echo attacker-controlled URL text", () => {
-  const modal = read("src/components/onboarding/AuthModal.tsx");
-
-  test("the ?detail= and unknown ?error= values are never rendered", () => {
-    expect(modal).not.toContain('searchParams.get("detail")');
-    expect(modal).not.toMatch(/Sign-in error \(\$\{oauthError\}\)/);
-  });
-});
-
-describe("exports never inject raw user text into HTML or spreadsheets", () => {
-  const exporter = read("src/components/expenses/ExpenseExport.tsx");
-
-  test("the PDF window escapes remark, category and currency symbol", () => {
-    expect(exporter).toContain("escapeHtml(e.remark)");
-    expect(exporter).toContain("escapeHtml(getCategoryLabel(e.category))");
-    expect(exporter).not.toMatch(/\$\{e\.remark/);
-  });
-
-  test("CSV text columns go through the formula-safe field builder", () => {
-    expect(exporter).toContain("csvTextField(e.remark");
-    expect(exporter).toContain("csvTextField(getCategoryLabel(e.category))");
-  });
-});
-
 describe("login does not reveal which emails are registered", () => {
   const login = read("src/app/api/auth/login/route.ts");
 

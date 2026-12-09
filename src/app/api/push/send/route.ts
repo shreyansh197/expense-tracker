@@ -3,6 +3,7 @@ import webpush from "web-push";
 import { prisma } from "@/lib/server/prisma";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { hasValidCronSecret } from "@/lib/server/secrets";
+import { resolveVapidSubject } from "@/lib/server/vapid";
 import { dispatchDueDeliveries, enqueueDeliveries, type EnqueueItem } from "@/lib/server/pushDispatcher";
 
 /**
@@ -93,17 +94,11 @@ export async function POST(req: NextRequest) {
   // ── VAPID setup ───────────────────────────────────────────────
   const vapidPublic = process.env.VAPID_PUBLIC_KEY;
   const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
-  const vapidEmail = process.env.VAPID_EMAIL || process.env.EMAIL_FROM || "mailto:noreply@expenstream.app";
-
   if (!vapidPublic || !vapidPrivate) {
     return NextResponse.json({ error: "VAPID keys not configured" }, { status: 503 });
   }
 
-  webpush.setVapidDetails(
-    vapidEmail.startsWith("mailto:") ? vapidEmail : `mailto:${vapidEmail}`,
-    vapidPublic,
-    vapidPrivate,
-  );
+  webpush.setVapidDetails(resolveVapidSubject(), vapidPublic, vapidPrivate);
 
   // ── Time helpers ──────────────────────────────────────────────
   const now = new Date();

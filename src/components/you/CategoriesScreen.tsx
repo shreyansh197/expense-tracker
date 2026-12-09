@@ -1,0 +1,342 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useSettings } from "@/hooks/useSettings";
+import { useCurrency } from "@/hooks/useCurrency";
+import { useHistoricalData } from "@/hooks/useHistoricalData";
+import { useDexieQuery } from "@/hooks/useDexieQuery";
+import { useUIStore } from "@/stores/uiStore";
+import { getActiveWorkspaceId } from "@/lib/authClient";
+import { db } from "@/lib/db";
+import { getAllCategories, DEFAULT_CATEGORIES_META } from "@/lib/categories";
+import { CATEGORY_SWATCHES, categoryId, nextSwatch } from "@/lib/categorySwatches";
+import { homeColor } from "@/components/home/palette";
+import { addMoney } from "@/lib/money";
+import type { CategoryMeta } from "@/types";
+import { SubScreen } from "./SubScreen";
+import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
+
+/** Where the cap's tick sits on the track, so going over has somewhere to go. */
+const TICK = 70;
+const LOOKBACK = 6;
+const MAX_NAME = 32;
+
+type Editing = { kind: "new" } | { kind: "edit"; meta: CategoryMeta; custom: boolean };
+
+/**
+ * Categories, and what each one usually costs.
+ *
+ * Each row is the category, its six-month average, and its cap — with the
+ * same hairline and tick the Month screen measures with underneath, so a
+ * cap that has never been kept to shows as a line running past its tick.
+ * Tap one to rename, recolour, cap or hide it; add one from the foot.
+ */
+export function CategoriesScreen() {
+  const { settings, updateSettings } = useSettings();
+  const { formatCurrency } = useCurrency();
+  const { currentMonth, currentYear } = useUIStore();
+  const hist = useHistoricalData(currentMonth, currentYear, LOOKBACK);
+  const wid = getActiveWorkspaceId();
+
+  const caps = useMemo(() => settings.categoryBudgets ?? {}, [settings.categoryBudgets]);
+  const hidden = useMemo(() => settings.hiddenDefaults ?? [], [settings.hiddenDefaults]);
+  const custom = useMemo(() => settings.customCategories ?? [], [settings.customCategories]);
+  const shown = useMemo(() => getAllCategories(custom, hidden), [custom, hidden]);
+  const hiddenMeta = DEFAULT_CATEGORIES_META.filter((c) => hidden.includes(c.id));
+
+  const average = useMemo(() => {
+    const out: Record<string, number> = {};
+    const months = hist.months.length || 1;
+    for (const m of hist.months) {
+      for (const [id, total] of Object.entries(m.categoryBreakdown ?? {})) out[id] = addMoney(out[id] ?? 0, total);
+    }
+    for (const id of Object.keys(out)) out[id] = out[id] / months;
+    return out;
+  }, [hist.months]);
+
+  /** How many live entries are filed under each category, ever. */
+  const counts = useDexieQuery(
+    async () => {
+      if (!wid) return {} as Record<string, number>;
+      const out: Record<string, number> = {};
+      await db.expenses
+        .where("workspaceId")
+        .equals(wid)
+        .each((e) => {
+          if (!e.deletedAt) out[e.category] = (out[e.category] ?? 0) + 1;
+        });
+      return out;
+    },
+    [wid],
+    {} as Record<string, number>,
+  );
+
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const capped = shown.filter((c) => (caps[c.id] ?? 0) > 0).length;
+
+  return (
+    <SubScreen title="Categories">
+      <Group label="In the form" aside={`${shown.length} · ${capped} capped`}>
+        {shown.map((c) => {
+          const cap = caps[c.id] ?? 0;
+          const avg = average[c.id] ?? 0;
+          const fill = cap > 0 ? Math.min(100, (TICK * avg) / cap) : 0;
+          const over = cap > 0 && avg > cap;
+          const color = homeColor(c.id, c);
+          return (
+            <button
+              key={c.id}
+              type="button"
+              className="es-srow"
+              onClick={() => {
+                setSaid(null);
+                setEditing({ kind: "edit", meta: c, custom: custom.some((x) => x.id === c.id) });
+              }}
+              style={{ flexDirection: "column", alignItems: "stretch", gap: 8, padding: "12px 0" }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flex: "none", background: color }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 14.5 }}>{c.label}</span>
+                  <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-3)", marginTop: 1 }}>
+                    {avg > 0 ? `${formatCurrency(Math.round(avg))} a month` : "Not used lately"}
+                  </span>
+                </span>
+                <span className={cap > 0 ? "es-mono" : undefined} style={{ fontSize: 13, color: cap > 0 ? (over ? "var(--over)" : "var(--ink)") : "var(--ink-4)" }}>
+                  {cap > 0 ? formatCurrency(cap) : "No cap"}
+                </span>
+                <span className="es-arr" aria-hidden="true">
+                  →
+                </span>
+              </span>
+              {cap > 0 && (
+                <span aria-hidden="true" style={{ position: "relative", height: 2, background: "var(--rule-2)", marginLeft: 21, display: "block" }}>
+                  <span style={{ position: "absolute", left: 0, top: 0, height: 2, width: `${fill}%`, background: over ? "var(--over)" : color, transition: "width .5s cubic-bezier(.22,1,.36,1)" }} />
+                  <span style={{ position: "absolute", top: -4, left: `${TICK}%`, width: 1, height: 10, background: "var(--ink)" }} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="es-srow"
+          onClick={() => {
+            setSaid(null);
+            setEditing({ kind: "new" });
+          }}
+          style={{ gap: 11, color: "var(--ink)" }}
+        >
+          <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 7, border: "1.5px dashed var(--ink-4)", display: "grid", placeItems: "center", marginLeft: -6, flex: "none" }}>
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 1.5v9M1.5 6h9" />
+            </svg>
+          </span>
+          <span style={{ flex: 1, fontSize: 14.5, fontWeight: 600 }}>New category</span>
+        </button>
+      </Group>
+
+      {said && <Said tone="ok">{said}</Said>}
+
+      {hiddenMeta.length > 0 && (
+        <Group label="Hidden" aside={`${hiddenMeta.length}`}>
+          {hiddenMeta.map((c) => (
+            <div key={c.id} className="es-srow">
+              <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flex: "none", boxShadow: "inset 0 0 0 1.5px var(--ink-4)" }} />
+              <span style={{ flex: 1, fontSize: 14.5, color: "var(--ink-3)" }}>{c.label}</span>
+              <Btn small onClick={() => void updateSettings({ hiddenDefaults: hidden.filter((h) => h !== c.id) })}>
+                Show
+              </Btn>
+            </div>
+          ))}
+        </Group>
+      )}
+
+      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing?.kind === "edit" ? editing.meta.label : "New category"}>
+        {editing && (
+          <CategoryForm
+            key={editing.kind === "edit" ? editing.meta.id : "new"}
+            editing={editing}
+            all={[...shown, ...hiddenMeta]}
+            custom={custom}
+            cap={editing.kind === "edit" ? caps[editing.meta.id] : undefined}
+            average={editing.kind === "edit" ? average[editing.meta.id] ?? 0 : 0}
+            entries={editing.kind === "edit" ? counts[editing.meta.id] ?? 0 : 0}
+            canHide={shown.length > 1}
+            onDone={(patch, message) => {
+              void updateSettings(patch);
+              setEditing(null);
+              setSaid(message);
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Sheet>
+    </SubScreen>
+  );
+}
+
+function CategoryForm({
+  editing,
+  all,
+  custom,
+  cap,
+  average,
+  entries,
+  canHide,
+  onDone,
+  onCancel,
+}: {
+  editing: Editing;
+  all: CategoryMeta[];
+  custom: CategoryMeta[];
+  cap?: number;
+  average: number;
+  entries: number;
+  canHide: boolean;
+  onDone: (patch: Parameters<ReturnType<typeof useSettings>["updateSettings"]>[0], message: string) => void;
+  onCancel: () => void;
+}) {
+  const { settings } = useSettings();
+  const { symbol, formatCurrency } = useCurrency();
+  const isNew = editing.kind === "new";
+  const ownName = isNew || editing.custom;
+  const meta = editing.kind === "edit" ? editing.meta : null;
+
+  const [name, setName] = useState(meta?.label ?? "");
+  const [color, setColor] = useState(meta?.color ?? nextSwatch(custom.map((c) => c.color)));
+  const [capText, setCapText] = useState(cap ? String(cap) : "");
+  const [armed, setArmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const caps = settings.categoryBudgets ?? {};
+  const hidden = settings.hiddenDefaults ?? [];
+
+  const save = () => {
+    const label = name.trim();
+    if (ownName) {
+      if (!label) return setError("Give it a name.");
+      const taken = all.find((c) => c.id !== meta?.id && c.label.toLowerCase() === label.toLowerCase());
+      if (taken) return setError(`${taken.label} already exists.`);
+    }
+    const v = Number(capText);
+    if (capText && (!Number.isFinite(v) || v < 0)) return setError("That cap is not a number.");
+    const id = meta?.id ?? categoryId(label);
+    const nextCaps = { ...caps };
+    if (v > 0) nextCaps[id] = v;
+    else delete nextCaps[id];
+
+    if (isNew) {
+      onDone(
+        { customCategories: [...custom, { id, label, color, bgColor: `${color}20`, icon: "Tag" }], categoryBudgets: nextCaps },
+        `Added ${label}.`,
+      );
+    } else if (editing.custom) {
+      onDone(
+        {
+          customCategories: custom.map((c) => (c.id === id ? { ...c, label, color, bgColor: `${color}20` } : c)),
+          categoryBudgets: nextCaps,
+        },
+        `Saved ${label}.`,
+      );
+    } else {
+      onDone({ categoryBudgets: nextCaps }, v > 0 ? `${meta?.label} is capped at ${formatCurrency(v)}.` : `${meta?.label} has no cap.`);
+    }
+  };
+
+  const remove = () => {
+    if (!meta) return;
+    if (!armed) return setArmed(true);
+    const nextCaps = { ...caps };
+    delete nextCaps[meta.id];
+    if (editing.kind === "edit" && editing.custom) {
+      onDone({ customCategories: custom.filter((c) => c.id !== meta.id), categoryBudgets: nextCaps }, `Removed ${meta.label}.`);
+    } else {
+      onDone({ hiddenDefaults: [...hidden, meta.id] }, `${meta.label} is hidden from the form.`);
+    }
+  };
+
+  const tooUsed = editing.kind === "edit" && editing.custom && entries > 0;
+
+  return (
+    <>
+      {ownName && <Field label="Name" value={name} onChange={setName} maxLength={MAX_NAME} autoFocus={isNew} placeholder="Pets, Gym, Gifts…" onEnter={save} />}
+
+      {ownName && (
+        <div style={{ marginTop: 16 }}>
+          <span className="es-grp" style={{ display: "block", margin: "0 0 8px" }}>
+            Colour
+          </span>
+          <div role="radiogroup" aria-label="Colour" style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            {CATEGORY_SWATCHES.map(({ hex: sw, name: swName }) => {
+              const on = sw.toLowerCase() === color.toLowerCase();
+              return (
+                <button
+                  key={sw}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={swName}
+                  onClick={() => setColor(sw)}
+                  className="es-press"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    border: "none",
+                    cursor: "pointer",
+                    background: sw,
+                    boxShadow: on ? "0 0 0 2px var(--card), 0 0 0 4px var(--ink)" : "none",
+                    display: "grid",
+                    placeItems: "center",
+                    transition: "box-shadow .2s",
+                  }}
+                >
+                  {on && (
+                    <svg className="es-tick" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--on-cat)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 8.5l3.2 3.2L13 4.8" />
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <AmountField label="Monthly cap" symbol={symbol} value={capText} onChange={setCapText} autoFocus={!ownName} onEnter={save} />
+      <Note>{average > 0 ? `Usually ${formatCurrency(Math.round(average))} a month. Empty means no cap.` : "Empty means no cap."}</Note>
+
+      {error && <Said tone="err">{error}</Said>}
+
+      <SheetActions>
+        <Btn kind="ink" onClick={save} style={{ flex: 1 }}>
+          {isNew ? "Add category" : "Save"}
+        </Btn>
+        <Btn onClick={onCancel}>Cancel</Btn>
+      </SheetActions>
+
+      {!isNew && (
+        <div style={{ marginTop: 18, borderTop: "1px dashed var(--rule-2)", paddingTop: 6 }}>
+          {tooUsed ? (
+            <Note>
+              {entries} {entries === 1 ? "entry is" : "entries are"} filed here, so it stays. Rename it instead.
+            </Note>
+          ) : editing.kind === "edit" && !editing.custom && !canHide ? (
+            <Note>The last category in the form cannot be hidden.</Note>
+          ) : (
+            <ActionRow
+              tone="danger"
+              arrow={false}
+              label={armed ? "Tap again to confirm" : editing.kind === "edit" && editing.custom ? "Remove category" : "Hide from the form"}
+              sub={editing.kind === "edit" && !editing.custom ? "Past entries keep it. Show it again any time." : undefined}
+              onClick={remove}
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+

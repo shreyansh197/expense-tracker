@@ -45,6 +45,12 @@ export default function PrivacyPage() {
             <li><strong>Settings &amp; preferences</strong> – currency, categories, budget limits, and notification preferences.</li>
             <li><strong>Device identifiers</strong> – a random client ID stored locally to support multi-device sync.</li>
             <li><strong>Push notification tokens</strong> – browser push subscription endpoint and keys (stored encrypted at rest).</li>
+            <li>
+              <strong>Error &amp; diagnostic data</strong> – when something goes wrong, a crash report is sent to our
+              error-monitoring provider (Sentry). For about 1 in 10 sessions, and for any session where an error occurs, it
+              also records a replay of how the app was used, with all text, amounts and form inputs masked so they are not
+              captured.
+            </li>
           </ul>
         </div>
 

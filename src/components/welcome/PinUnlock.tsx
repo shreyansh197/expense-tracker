@@ -1,0 +1,92 @@
+"use client";
+
+import { useState } from "react";
+import { Btn } from "@/components/you/parts";
+import { Padlock, PinPad } from "@/components/you/PinPad";
+import "@/components/paper/paper.css";
+
+/**
+ * The lock screen, in the same paper and with the same keypad you set the
+ * PIN on. Covers everything, so nothing behind it shows while it is up.
+ */
+export function PinUnlock({
+  onVerify,
+  onSignOut,
+}: {
+  onVerify: (pin: string) => Promise<boolean | "locked-out">;
+  /** Turns the PIN off and signs out: signing back in is the way past a
+   *  forgotten PIN, so the old one must not be waiting on the other side. */
+  onSignOut: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [lockedOut, setLockedOut] = useState(false);
+  const [opening, setOpening] = useState(false);
+
+  const check = async (pin: string) => {
+    const result = await onVerify(pin);
+    if (result === "locked-out") {
+      setLockedOut(true);
+      setError(null);
+    } else if (!result) {
+      setError("That's not it. Try again.");
+    } else {
+      // The shackle lifts before the screen goes; the parent unmounts us.
+      setOpening(true);
+    }
+  };
+
+  return (
+    <div
+      className="es-home"
+      role="dialog"
+      aria-modal="true"
+      aria-label="ExpenStream is locked"
+      style={{ position: "fixed", inset: 0, zIndex: 999, minHeight: 0, overflowY: "auto" }}
+    >
+      <div
+        className="es-page-in"
+        style={{
+          minHeight: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "calc(28px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
+        <Padlock closed={!opening} />
+        <h1 className="es-display" style={{ margin: "18px 0 4px", fontSize: 26, letterSpacing: "-0.6px", fontWeight: 600 }}>
+          {lockedOut ? "Locked for now" : "Enter your PIN"}
+        </h1>
+        {lockedOut ? (
+          <>
+            <p style={{ margin: "6px 0 22px", maxWidth: 300, textAlign: "center", fontSize: 14, lineHeight: 1.45, color: "var(--ink-3)" }}>
+              Too many wrong tries. Wait a little and try again, or sign out — signing back in resets the PIN.
+            </p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <Btn onClick={() => setLockedOut(false)}>Try again</Btn>
+              <Btn kind="ink" onClick={onSignOut}>
+                Sign out
+              </Btn>
+            </div>
+          </>
+        ) : (
+          <>
+            <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-3)" }}>Your entries stay on this device until you do.</p>
+            <div style={{ width: "100%", maxWidth: 320 }}>
+              <PinPad onDone={(p) => void check(p)} error={error} />
+            </div>
+            <button
+              type="button"
+              className="es-btn"
+              onClick={onSignOut}
+              style={{ marginTop: 18, fontSize: 13, color: "var(--ink-3)", textDecoration: "underline", textUnderlineOffset: 3 }}
+            >
+              Forgot it? Sign out
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
