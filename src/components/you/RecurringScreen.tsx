@@ -8,7 +8,7 @@ import { homeColor } from "@/components/home/palette";
 import { FREQUENCY_LABEL, committedPerMonth, isFloating, nextOccurrence, schedule } from "@/lib/recurring";
 import type { CategoryId, CategoryMeta, RecurringExpense, RecurringFrequency } from "@/types";
 import { SubScreen } from "./SubScreen";
-import { RecoveryOffer, forgetFromRecovery } from "./RecoveryOffer";
+import { withTombstone } from "@/lib/settingsRepair";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Segmented, Sheet, SheetActions, Stat } from "./parts";
 
 const FREQUENCIES: RecurringFrequency[] = ["monthly", "weekly", "bi-weekly", "quarterly", "annual"];
@@ -68,8 +68,12 @@ export function RecurringScreen() {
 
   const remove = (id: string) => {
     const gone = rules.find((r) => r.id === id);
-    forgetFromRecovery("recurring", id);
-    void updateSettings({ recurringExpenses: rules.filter((r) => r.id !== id) });
+    // Its past entries still point to it; the tombstone stops repair
+    // bringing it back, on this phone or any other.
+    void updateSettings({
+      recurringExpenses: rules.filter((r) => r.id !== id),
+      dismissedRecurringSuggestions: withTombstone(settings.dismissedRecurringSuggestions, "recurring", id),
+    });
     setEditing(null);
     setSaid(gone ? `Removed ${gone.remark}.` : null);
   };
@@ -82,7 +86,6 @@ export function RecurringScreen() {
         caption={active.length ? `${active.length} active · yearly ones count a twelfth` : "Nothing repeating yet"}
       />
 
-      <RecoveryOffer kind="recurring" />
 
       {floating.length > 0 && (
         <Group label="Needs a date">

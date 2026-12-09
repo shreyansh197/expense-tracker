@@ -131,9 +131,16 @@ describe("categories", () => {
     expect(cats).toContain('"Could not move its entries. Nothing was deleted."');
   });
 
-  test("a deleted category or recurring payment is not offered back by recovery", () => {
-    expect(cats).toContain('forgetFromRecovery("categories", meta.id);');
-    expect(readSource("components/you/RecurringScreen.tsx")).toContain('forgetFromRecovery("recurring", id);');
+  test("a deleted category or recurring payment is never brought back by repair", () => {
+    expect(cats).toContain('withTombstone(settings.dismissedRecurringSuggestions, "category", meta.id)');
+    expect(readSource("components/you/RecurringScreen.tsx")).toContain('withTombstone(settings.dismissedRecurringSuggestions, "recurring", id)');
+  });
+
+  test("lost or doubled settings are put right by the app, not offered to the person", () => {
+    const rec = readSource("components/you/RecurringScreen.tsx");
+    expect(rec).not.toContain("Offer");
+    expect(cats).not.toContain("Offer");
+    expect(readSource("app/providers.tsx")).toContain("useSettingsRepair();");
   });
 
   test("swatch colours live outside components, where hex is allowed", () => {
