@@ -19,6 +19,7 @@
 import type { CategoryMeta, Expense, RecurringExpense, RecurringFrequency } from "@/types";
 import { DEFAULT_CATEGORIES_META } from "@/lib/categories";
 import { CATEGORY_SWATCHES } from "@/lib/categorySwatches";
+import { subMoney } from "@/lib/money";
 
 const ord = (e: Pick<Expense, "year" | "month" | "day">) => e.year * 10_000 + e.month * 100 + e.day;
 const monthIndex = (e: Pick<Expense, "year" | "month">) => e.year * 12 + (e.month - 1);
@@ -72,7 +73,68 @@ export function lostRecurring(
       createdAt: Math.min(...entries.map((e) => e.createdAt || Date.now())),
     });
   }
-  return out.sort((a, b) => a.day - b.day);
+  // One already added again by hand (new id, same payment) is not lost:
+  // bringing it back would count and log the payment twice.
+  return out.filter((r) => !rules.some((k) => sameRule(k, r))).sort((a, b) => a.day - b.day);
+}
+
+/** Whether two rules describe the same payment, whatever their ids. */
+export function sameRule(a: RecurringExpense, b: RecurringExpense): boolean {
+  if (a.id === b.id) return true;
+  if ((a.frequency ?? "monthly") !== (b.frequency ?? "monthly") || subMoney(a.amount, b.amount) !== 0) return false;
+  const na = (a.remark ?? "").trim().toLowerCase();
+  const nb = (b.remark ?? "").trim().toLowerCase();
+  if (na && nb) return na === nb;
+  return a.category === b.category && a.day === b.day;
+}
+
+/** Rules with one id, each kept once — the first copy wins. */
+export function uniqueById<T extends { id: string }>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
+}
+
+export type DuplicateGroup = {
+  /** The copy to keep: the one past entries point to, else the oldest. */
+  keep: RecurringExpense;
+  extras: RecurringExpense[];
+  /** Entries this month that came from the extras — logged twice. */
+  extraEntriesThisMonth: number;
+};
+
+/**
+ * The same payment saved more than once (say, added again by hand and then
+ * brought back from entries). Each copy counts in the monthly total and logs
+ * its own entry, so one payment costs double. Paused copies are left alone.
+ */
+export function duplicateRules(
+  rules: readonly RecurringExpense[],
+  expenses: readonly Expense[],
+  now = new Date(),
+): DuplicateGroup[] {
+  const uses = new Map<string, number>();
+  const thisMonth = new Map<string, number>();
+  for (const e of expenses) {
+    if (e.deletedAt || !e.recurringId) continue;
+    uses.set(e.recurringId, (uses.get(e.recurringId) ?? 0) + 1);
+    if (e.year === now.getFullYear() && e.month === now.getMonth() + 1) thisMonth.set(e.recurringId, (thisMonth.get(e.recurringId) ?? 0) + 1);
+  }
+  const active = uniqueById(rules).filter((r) => r.active);
+  const placed = new Set<string>();
+  const out: DuplicateGroup[] = [];
+  for (const r of active) {
+    if (placed.has(r.id)) continue;
+    const group = active.filter((o) => !placed.has(o.id) && sameRule(r, o));
+    if (group.length < 2) continue;
+    for (const g of group) placed.add(g.id);
+    const [keep, ...extras] = [...group].sort(
+      (a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0) || (a.createdAt || Infinity) - (b.createdAt || Infinity),
+    );
+    // Only count a double log when the kept copy logged this month too.
+    const extraEntriesThisMonth = (thisMonth.get(keep.id) ?? 0) > 0 ? extras.reduce((n, x) => n + (thisMonth.get(x.id) ?? 0), 0) : 0;
+    out.push({ keep, extras, extraEntriesThisMonth });
+  }
+  return out;
 }
 
 /** "pet-care-k3f9" → "Pet care". Ids not made by categoryId() fall back to themselves, tidied. */

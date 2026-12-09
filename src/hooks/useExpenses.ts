@@ -21,6 +21,32 @@ async function invalidateCalcCache(wid: string, month: number, year: number) {
 
 const EMPTY: Expense[] = [];
 
+/** Delete one entry here and queue the delete for the server. */
+export async function deleteExpenseRecord(id: string): Promise<void> {
+  const workspace = getActiveWorkspaceId();
+  if (!workspace) throw new Error("Sign in before deleting an expense.");
+
+  await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
+    const existing = await db.expenses.get(id);
+    if (existing && existing.workspaceId !== workspace) throw new Error("Expense not found in the active workspace.");
+
+    // Optimistic IDB delete
+    await db.expenses.delete(id);
+
+    if (existing) await invalidateCalcCache(workspace, existing.month, existing.year);
+
+    await enqueueMutation({
+      table: "expenses",
+      operation: "delete",
+      id,
+      data: {},
+      idempotencyKey: makeIdempotencyKey(),
+    }, workspace);
+  });
+
+  trySyncPush(workspace, true);
+}
+
 export function useExpenses(month: number, year: number) {
   // Reactively subscribe to auth state so the hook re-runs when workspaceId
   // becomes available (e.g. after SSR hydration or delayed auth init).
@@ -123,30 +149,7 @@ export function useExpenses(month: number, year: number) {
     trySyncPush(workspace, true);
   }, []);
 
-  const deleteExpense = useCallback(async (id: string) => {
-    const workspace = getActiveWorkspaceId();
-    if (!workspace) throw new Error("Sign in before deleting an expense.");
-
-    await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
-      const existing = await db.expenses.get(id);
-      if (existing && existing.workspaceId !== workspace) throw new Error("Expense not found in the active workspace.");
-
-      // Optimistic IDB delete
-      await db.expenses.delete(id);
-
-      if (existing) await invalidateCalcCache(workspace, existing.month, existing.year);
-
-      await enqueueMutation({
-        table: "expenses",
-        operation: "delete",
-        id,
-        data: {},
-        idempotencyKey: makeIdempotencyKey(),
-      }, workspace);
-    });
-
-    trySyncPush(workspace, true);
-  }, []);
+  const deleteExpense = useCallback((id: string) => deleteExpenseRecord(id), []);
 
   const deleteExpenses = useCallback(async (ids: string[]) => {
     const workspace = getActiveWorkspaceId();

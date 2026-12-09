@@ -16,6 +16,7 @@ import { startSyncEngine, stopSyncEngine } from "@/lib/syncEngine";
 import { rehydrateAppMode } from "@/stores/uiStore";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
+import { useSettingsRepair } from "@/hooks/useSettingsRepair";
 import { useSyncConflictToast } from "@/hooks/useSyncConflictToast";
 import { ConflictReviewSheet } from "@/components/sync/ConflictReviewSheet";
 
@@ -46,6 +47,7 @@ function SessionExpiryWatcher() {
 /** Shows toast when sync engine detects LWW conflicts from another device */
 function SyncConflictWatcher() {
   useSyncConflictToast();
+  useSettingsRepair();
   return null;
 }
 

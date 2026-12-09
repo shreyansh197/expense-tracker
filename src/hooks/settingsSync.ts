@@ -11,6 +11,7 @@ import {
 } from "@/lib/syncEngine";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import type { UserSettings } from "@/types";
+import { uniqueById } from "@/lib/settingsRecovery";
 import {
   DEFAULT_SETTINGS,
   _settings,
@@ -105,6 +106,9 @@ export function adoptRemote(remote: UserSettings, userId: string | null = _curre
     sunsetTheme: remote.sunsetTheme || _settings.sunsetTheme || false,
     ...readUnseededPatch(userId),
   };
+  // A copy saved twice under one id would count twice in every total.
+  merged.recurringExpenses = uniqueById(merged.recurringExpenses ?? []);
+  merged.customCategories = uniqueById(merged.customCategories ?? []);
   if (userId) localStorage.setItem(storageKeyForUser(userId), JSON.stringify(merged));
   else saveLocal(merged);
   _setShared(merged);

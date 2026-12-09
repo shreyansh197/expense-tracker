@@ -15,7 +15,7 @@ import { homeColor } from "@/components/home/palette";
 import { addMoney } from "@/lib/money";
 import type { CategoryMeta } from "@/types";
 import { SubScreen } from "./SubScreen";
-import { RecoveryOffer, forgetFromRecovery } from "./RecoveryOffer";
+import { withTombstone } from "@/lib/settingsRepair";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
 
 /** Where the cap's tick sits on the track, so going over has somewhere to go. */
@@ -80,7 +80,6 @@ export function CategoriesScreen() {
 
   return (
     <SubScreen title="Categories">
-      <RecoveryOffer kind="categories" />
       <Group label="In the form" aside={`${shown.length} · ${capped} capped`}>
         {shown.map((c) => {
           const cap = caps[c.id] ?? 0;
@@ -287,9 +286,11 @@ function CategoryForm({
           return setError("Could not move its entries. Nothing was deleted.");
         }
       }
-      forgetFromRecovery("categories", meta.id);
       onDone(
         {
+          // An entry still arriving from another phone stays filed here;
+          // the tombstone stops repair recreating the category for it.
+          dismissedRecurringSuggestions: withTombstone(settings.dismissedRecurringSuggestions, "category", meta.id),
           customCategories: custom.filter((c) => c.id !== meta.id),
           categories: settings.categories.filter((c) => c !== meta.id),
           categoryBudgets: nextCaps,

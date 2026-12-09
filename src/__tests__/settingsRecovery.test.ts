@@ -48,3 +48,44 @@ describe("typing an amount", () => {
     ["abc12", "12"],
   ])("%s → %s", (input, out) => expect(typedAmount(input)).toBe(out));
 });
+
+import { duplicateRules, sameRule, uniqueById } from "@/lib/settingsRecovery";
+import type { RecurringExpense } from "@/types";
+describe("a payment saved twice", () => {
+  const rule = (o: Partial<RecurringExpense>): RecurringExpense =>
+    ({ id: "x", category: "subscriptions", amount: 649, day: 14, remark: "Netflix", frequency: "monthly", active: true, createdAt: 1, ...o }) as RecurringExpense;
+  const original = rule({ id: "r-old", createdAt: 100 });
+  const byHand = rule({ id: "r-new", createdAt: 200, remark: " netflix " });
+
+  test("is the same payment whatever its id", () => {
+    expect(sameRule(original, byHand)).toBe(true);
+    expect(sameRule(original, rule({ id: "y", amount: 199 }))).toBe(false);
+    expect(sameRule(original, rule({ id: "y", frequency: "annual" }))).toBe(false);
+  });
+
+  test("keeps the copy past entries point to, and counts the double log", () => {
+    const entries = [
+      e({ recurringId: "r-old", isRecurring: true, date: day(2026, 11, 14) }),
+      e({ recurringId: "r-old", isRecurring: true, date: day(2026, 12, 9) }),
+      e({ recurringId: "r-new", isRecurring: true, date: day(2026, 12, 9) }),
+    ];
+    const [g] = duplicateRules([byHand, original], entries, NOW);
+    expect(g.keep.id).toBe("r-old");
+    expect(g.extras.map((x) => x.id)).toEqual(["r-new"]);
+    expect(g.extraEntriesThisMonth).toBe(1);
+  });
+
+  test("leaves paused copies and different payments alone", () => {
+    expect(duplicateRules([original, { ...byHand, active: false }], [], NOW)).toHaveLength(0);
+    expect(duplicateRules([original, rule({ id: "z", remark: "Spotify", amount: 119 })], [], NOW)).toHaveLength(0);
+  });
+
+  test("is not offered back from entries once it was added again by hand", () => {
+    const entries = [e({ isRecurring: true, recurringId: "r-old", amount: 649, remark: "Netflix", category: "subscriptions", date: day(2026, 12, 14) })];
+    expect(lostRecurring(entries, [byHand], NOW)).toHaveLength(0);
+  });
+
+  test("one id saved twice counts once", () => {
+    expect(uniqueById([original, original, byHand]).map((r) => r.id)).toEqual(["r-old", "r-new"]);
+  });
+});
