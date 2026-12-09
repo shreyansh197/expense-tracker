@@ -10,7 +10,7 @@ import { Stamp } from "@/components/paper/Stamp";
 import { Odometer } from "./Odometer";
 import { Folder, Envelope } from "./graphics";
 import { DEMO, BUDGET_PRESETS } from "./demo";
-import { addMoney } from "@/lib/money";
+import { addMoney, typedAmount } from "@/lib/money";
 import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
 import { SPLASH_LANDED, splashHasLanded } from "@/components/app/LaunchSplash";
 import "@/components/paper/paper.css";
@@ -610,12 +610,12 @@ function AmountFieldLite({
       </label>
       <input
         id={id}
-        inputMode="numeric"
+        inputMode="decimal"
         value={value}
         autoFocus
         aria-label="Monthly budget"
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, "").slice(0, 8))}
+        onChange={(e) => onChange(typedAmount(e.target.value, 8))}
         onKeyDown={(e) => {
           if (e.key === "Enter") onEnter();
         }}

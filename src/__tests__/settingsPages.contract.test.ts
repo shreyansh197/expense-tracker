@@ -124,9 +124,16 @@ describe("categories", () => {
     expect(cats).toContain("already exists.");
   });
 
-  test("one with entries filed under it is not removed out from under them", () => {
-    expect(cats).toContain("tooUsed");
-    expect(cats).toContain("so it stays. Rename it instead.");
+  test("one with entries filed under it is deleted only after they are moved", () => {
+    expect(cats).toContain("if (needsHome && !target) return;");
+    expect(cats).toContain("Pick a category above for its entries.");
+    expect(cats).toContain("await onMove(meta.id, target);");
+    expect(cats).toContain('"Could not move its entries. Nothing was deleted."');
+  });
+
+  test("a deleted category or recurring payment is not offered back by recovery", () => {
+    expect(cats).toContain('forgetFromRecovery("categories", meta.id);');
+    expect(readSource("components/you/RecurringScreen.tsx")).toContain('forgetFromRecovery("recurring", id);');
   });
 
   test("swatch colours live outside components, where hex is allowed", () => {

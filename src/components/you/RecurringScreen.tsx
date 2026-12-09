@@ -8,7 +8,7 @@ import { homeColor } from "@/components/home/palette";
 import { FREQUENCY_LABEL, committedPerMonth, isFloating, nextOccurrence, schedule } from "@/lib/recurring";
 import type { CategoryId, CategoryMeta, RecurringExpense, RecurringFrequency } from "@/types";
 import { SubScreen } from "./SubScreen";
-import { RecoveryOffer } from "./RecoveryOffer";
+import { RecoveryOffer, forgetFromRecovery } from "./RecoveryOffer";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Segmented, Sheet, SheetActions, Stat } from "./parts";
 
 const FREQUENCIES: RecurringFrequency[] = ["monthly", "weekly", "bi-weekly", "quarterly", "annual"];
@@ -68,6 +68,7 @@ export function RecurringScreen() {
 
   const remove = (id: string) => {
     const gone = rules.find((r) => r.id === id);
+    forgetFromRecovery("recurring", id);
     void updateSettings({ recurringExpenses: rules.filter((r) => r.id !== id) });
     setEditing(null);
     setSaid(gone ? `Removed ${gone.remark}.` : null);
@@ -297,8 +298,15 @@ function RuleForm({
         >
           {rule ? "Save" : "Add"}
         </Btn>
-        <Btn onClick={onCancel}>Cancel</Btn>
+        {rule ? (
+          <Btn kind={armed ? "danger" : "quiet"} label={armed ? `Confirm delete ${rule.remark}` : `Delete ${rule.remark}`} onClick={() => (armed ? onDelete(rule.id) : setArmed(true))}>
+            {armed ? "Sure? Delete" : "Delete"}
+          </Btn>
+        ) : (
+          <Btn onClick={onCancel}>Cancel</Btn>
+        )}
       </SheetActions>
+      {rule && armed && <Note style={{ textAlign: "right" }}>Tap again to delete. Entries it already logged stay.</Note>}
 
       {rule && (
         <div style={{ marginTop: 18, borderTop: "1px dashed var(--rule-2)", paddingTop: 4 }}>
@@ -310,13 +318,6 @@ function RuleForm({
               const r = build(!rule.active);
               if (r) onSave(r);
             }}
-          />
-          <ActionRow
-            tone="danger"
-            arrow={false}
-            label={armed ? "Tap again to remove" : "Remove"}
-            sub="Entries it already logged stay"
-            onClick={() => (armed ? onDelete(rule.id) : setArmed(true))}
           />
         </div>
       )}

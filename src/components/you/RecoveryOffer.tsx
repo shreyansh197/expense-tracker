@@ -20,6 +20,20 @@ function readDismissed(): Set<string> {
   }
 }
 
+/**
+ * Deleting something on purpose: its past entries still point at it, so
+ * without this the offer below would put it straight back on the list.
+ */
+export function forgetFromRecovery(kind: "recurring" | "categories", id: string) {
+  const next = readDismissed();
+  next.add(`${kind}:${id}`);
+  try {
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...next]));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Every entry in the workspace, deleted ones aside — what the recovery reads from. */
 function useAllEntries(): Expense[] | null {
   const [rows, setRows] = useState<Expense[] | null>(null);

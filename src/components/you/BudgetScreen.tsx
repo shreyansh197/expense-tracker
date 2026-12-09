@@ -6,7 +6,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { useDexieQuery } from "@/hooks/useDexieQuery";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
-import { addMoney } from "@/lib/money";
+import { addMoney, typedAmount } from "@/lib/money";
 import { SubScreen } from "./SubScreen";
 import { AmountField, Btn, ControlRow, Group, Note, Sheet, SheetActions, Slip, Switch } from "./parts";
 
@@ -100,9 +100,9 @@ export function BudgetScreen() {
             {symbol}
           </span>
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={draft}
-            onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
+            onChange={(e) => setDraft(typedAmount(e.target.value))}
             onBlur={saveDefault}
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
             aria-label="Default monthly budget"

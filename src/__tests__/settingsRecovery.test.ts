@@ -33,3 +33,18 @@ describe("recovery from entries", () => {
     expect(lostCategories([e({ category: "pet-care-k3f9" })], [c])).toHaveLength(0);
   });
 });
+
+import { typedAmount } from "@/lib/money";
+describe("typing an amount", () => {
+  test.each([
+    ["1500.50", "1500.50"],
+    ["1500.567", "1500.56"],
+    ["15.0.5", "15.05"],
+    ["1,5", "1.5"],
+    [".5", ".5"],
+    ["₹ 2,000", "2000"],
+    ["1,50,000", "150000"],
+    ["12,50", "12.50"],
+    ["abc12", "12"],
+  ])("%s → %s", (input, out) => expect(typedAmount(input)).toBe(out));
+});
