@@ -88,9 +88,21 @@ const useMeasureEffect = typeof window === "undefined" ? useEffect : useLayoutEf
 /** The panel's colour before it opens: paper when it grew out of the Add
  *  pill or a receipt line, the category's own colour when it grew out of a
  *  chip that was already that colour. */
-function restingBackground(onPaper: boolean, color: string): string {
-  return onPaper ? "var(--card)" : color;
-}
+/*
+ * Timing. The morph used to run 620ms open / 500ms close on curves that
+ * overshot — and an overshooting clip-path spends its tail pushing the edges
+ * past the panel where nothing shows, so it read as a slow stop. Measured
+ * under a 4x CPU throttle it took ~800–900ms to settle. These are the usual
+ * container-transform figures: a decelerating open, a quicker accelerating
+ * close, no overshoot.
+ */
+const OPEN_MS = 420;
+const CLOSE_CLIP_MS = 300;
+const EASE_OPEN = "cubic-bezier(.22,1,.36,1)";
+const EASE_CLOSE = "cubic-bezier(.45,0,.2,1)";
+/** How long after closing the fold-back has fully finished — parents wait
+ *  this long before clearing the seed, so the timers can't drift from the CSS. */
+export const MORPH_CLOSE_MS = 360;
 
 /** The clip for a given origin rectangle. */
 function clipFor(i: Insets, radius: number): string {
@@ -119,6 +131,7 @@ export function MorphExpenseForm({
   onDelete,
 }: MorphExpenseFormProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
   const chipRowRef = useRef<HTMLDivElement>(null);
   const [insets, setInsets] = useState<Insets>(CLOSED);
 
@@ -185,16 +198,19 @@ export function MorphExpenseForm({
       const restore = panel.style.transition;
       panel.style.transition = "none";
       panel.style.clipPath = clipFor(next, seed.radius);
-      // The colour needs pinning for the same reason the clip does. It is
-      // transitioned too, so without this the panel spends 400ms fading
-      // out of the PREVIOUS category's colour while it grows — you see the
-      // last chip's colour for a moment inside the new one.
-      panel.style.background = restingBackground(
-        seed.onPaper,
-        ledger.colors[seed.category] ?? "var(--ink-3)",
-      );
+      // The colour and the veil need pinning for the same reason the clip
+      // does: both carry transitions, so without this the panel would fade
+      // from the PREVIOUS origin's colour (or veil) while it grows.
+      panel.style.background = ledger.colors[seed.category] ?? "var(--ink-3)";
+      const veil = veilRef.current;
+      const veilRestore = veil?.style.transition ?? "";
+      if (veil) {
+        veil.style.transition = "none";
+        veil.style.opacity = seed.onPaper ? "1" : "0";
+      }
       void panel.offsetHeight;
       panel.style.transition = restore;
+      if (veil) veil.style.transition = veilRestore;
     }
   }, [seed, seedKey, measure, ledger.colors]);
 
@@ -214,9 +230,12 @@ export function MorphExpenseForm({
     if (!open || !row) return;
     const el = row.querySelector<HTMLElement>('[data-es-active="true"]');
     if (!el) return;
+    // Instant: this runs as the morph starts, while the contents are still
+    // invisible, so a smooth scroll was only a second animation competing
+    // with the morph for the main thread.
     row.scrollTo({
       left: Math.max(0, el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2),
-      behavior: "smooth",
+      behavior: "auto",
     });
   }, [open, seedKey]);
 
@@ -298,7 +317,7 @@ export function MorphExpenseForm({
           background: "var(--scrim)",
           opacity: open ? 1 : 0,
           pointerEvents: open ? "auto" : "none",
-          transition: "opacity .35s",
+          transition: "opacity .3s",
           zIndex: 50,
         }}
       />
@@ -318,18 +337,38 @@ export function MorphExpenseForm({
           top: 96,
           bottom: `calc(12px + env(safe-area-inset-bottom, 0px))`,
           borderRadius: 28,
-          // Before it opens the panel wears the origin's own colour, so the
-          // first frame of the morph matches what was tapped exactly.
-          background: open ? color : restingBackground(paperStart, color),
+          // Always the category colour. Animating the background from paper
+          // to colour while the clip grew repainted the whole panel every
+          // frame — the + button's morph dropped frames; a chip's, which has
+          // no colour to change, didn't. A paper origin is covered by the
+          // veil below instead, and fading that is an opacity change.
+          background: color,
           color: "var(--on-cat)",
           visibility: seed ? "visible" : "hidden",
           zIndex: 60,
           clipPath: clip,
+          // Background still eases when you switch category inside the open
+          // form; it doesn't change during the morph itself.
           transition: open
-            ? "clip-path .62s cubic-bezier(.32,1.1,.36,1), background .4s ease"
-            : "clip-path .5s cubic-bezier(.55,0,.2,1), background .4s ease",
+            ? `clip-path ${OPEN_MS}ms ${EASE_OPEN}, background .25s ease`
+            : `clip-path ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}`,
         }}
       >
+        {/* Paper veil: what the + (or any paper origin) looks like, laid over
+            the colour and faded out as the panel grows — and back in as it
+            folds away, so it lands as the button it came from. */}
+        <div
+          ref={veilRef}
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "var(--card)",
+            opacity: open || !paperStart ? 0 : 1,
+            transition: open ? "opacity .22s ease-out" : `opacity .18s ${CLOSE_CLIP_MS - 180}ms ease-in`,
+            pointerEvents: "none",
+          }}
+        />
         {/* The ghost: whatever the origin itself showed, held in place
             until the panel has grown past it. The dock's Add is a glyph
             and not words, so the ghost has to be the glyph — a text "+"
@@ -350,7 +389,7 @@ export function MorphExpenseForm({
             whiteSpace: "nowrap",
             color: paperStart ? "var(--ink)" : "var(--on-cat)",
             opacity: open ? 0 : 1,
-            transition: open ? "opacity .14s" : "opacity .2s .24s",
+            transition: open ? "opacity .1s" : `opacity .14s ${CLOSE_CLIP_MS - 140}ms`,
           }}
         >
           {seed?.origin === "ADD" ? (
@@ -371,11 +410,11 @@ export function MorphExpenseForm({
             flexDirection: "column",
             gap: 12,
             opacity: open ? 1 : 0,
-            transform: open ? "none" : "scale(.94)",
+            transform: open ? "none" : "scale(.96)",
             transformOrigin: `${(insets.left + insets.width / 2).toFixed(0)}px ${(insets.top + insets.height / 2).toFixed(0)}px`,
             transition: open
-              ? "opacity .28s .2s, transform .55s .12s cubic-bezier(.3,1.25,.4,1)"
-              : "opacity .12s, transform .25s",
+              ? `opacity .2s .1s, transform .36s .06s ${EASE_OPEN}`
+              : "opacity .1s, transform .2s",
             pointerEvents: open ? "auto" : "none",
           }}
         >

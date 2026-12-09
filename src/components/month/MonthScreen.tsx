@@ -7,7 +7,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { useExpenses } from "@/hooks/useExpenses";
 import { HomeDock } from "@/components/home/HomeDock";
 import { HomeToast } from "@/components/home/HomeToast";
-import { MorphExpenseForm, type FormDraft, type FormLedger, type FormSeed } from "@/components/home/MorphExpenseForm";
+import { MORPH_CLOSE_MS, MorphExpenseForm, type FormDraft, type FormLedger, type FormSeed } from "@/components/home/MorphExpenseForm";
 import type { Expense } from "@/types";
 
 import { useMonthLedger } from "./useMonthLedger";
@@ -31,7 +31,8 @@ function Arrive({ at, children }: { at: number; children: React.ReactNode }) {
   );
 }
 
-const CLOSE_MS = 560;
+// The morph's own fold-back time, so this can't drift from its CSS.
+const CLOSE_MS = MORPH_CLOSE_MS;
 const TOAST_MS = 4000;
 
 type Segment = "overview" | "all";

@@ -24,11 +24,12 @@ import { HomeToast } from "./HomeToast";
 import { HomeSlipCard } from "./HomeSlipCard";
 import { useHomeSlip, useRecapFilmData } from "./useHomeSlip";
 import { MonthRecapFilm } from "./MonthRecapFilm";
-import { MorphExpenseForm, type FormDraft, type FormSeed } from "./MorphExpenseForm";
+import { MORPH_CLOSE_MS, MorphExpenseForm, type FormDraft, type FormSeed } from "./MorphExpenseForm";
 import "@/components/paper/paper.css";
 
 /** How long the close animation runs before the panel is hidden again. */
-const CLOSE_MS = 560;
+// The morph's own fold-back time, so this can't drift from its CSS.
+const CLOSE_MS = MORPH_CLOSE_MS;
 const TOAST_MS = 4000;
 
 type Undo =
