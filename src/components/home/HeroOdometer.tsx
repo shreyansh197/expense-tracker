@@ -54,10 +54,17 @@ export function HeroOdometer({
       type="button"
       className="es-btn es-press"
       onClick={onFlip}
-      aria-label={flipLabel}
       style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}
     >
+      {/* What a screen reader announces: the real figure (never the rolling
+          reels, which would read as ten digits each), the caption, then what a
+          tap does. An aria-label here would replace all of it with the action
+          alone, so the app's main number would never be read out. */}
+      <span className="es-sr-only">
+        {`${negative ? "minus " : ""}${symbol}${text} ${caption}. ${flipLabel}`}
+      </span>
       <span
+        aria-hidden="true"
         style={{
           display: "flex",
           alignItems: "flex-start",
@@ -115,7 +122,9 @@ export function HeroOdometer({
         )}
       </span>
 
-      <span style={{ fontSize: 16, fontWeight: 500, color: "var(--ink-2)" }}>{caption}</span>
+      <span aria-hidden="true" style={{ fontSize: 16, fontWeight: 500, color: "var(--ink-2)" }}>
+        {caption}
+      </span>
     </button>
   );
 }

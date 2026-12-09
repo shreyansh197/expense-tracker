@@ -389,23 +389,17 @@ export function Field({
         onKeyDown={(e) => {
           if (e.key === "Enter" && onEnter) onEnter();
         }}
-        className={mono ? "es-mono" : undefined}
+        // es-bare drops the native box; es-field-line draws the underline and
+        // darkens it on focus — the visible replacement for the outline.
+        className={`es-bare es-field-line${mono ? " es-mono" : ""}`}
         style={{
           display: "block",
           width: "100%",
           boxSizing: "border-box",
-          border: "none",
-          borderBottom: "1.5px solid var(--rule)",
-          background: "none",
-          outline: "none",
           padding: "9px 0 8px",
           fontSize: 16, // under 16px and iOS zooms the page on focus
           fontFamily: mono ? undefined : "inherit",
-          color: "var(--ink)",
-          transition: "border-color .2s",
         }}
-        onFocus={(e) => (e.currentTarget.style.borderBottomColor = "var(--ink)")}
-        onBlur={(e) => (e.currentTarget.style.borderBottomColor = "var(--rule)")}
       />
     </label>
   );
@@ -435,7 +429,9 @@ export function AmountField({
       <span className="es-grp" style={{ display: "block", margin: 0 }}>
         {label}
       </span>
-      <span style={{ display: "flex", alignItems: "baseline", gap: 4, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 4 }}>
+      {/* The rule thickens while the field has focus (es-amount-line) — without
+          it, tabbing in changed nothing but the caret. */}
+      <span className="es-amount-line" style={{ display: "flex", alignItems: "baseline", gap: 4, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 4 }}>
         <span className="es-display" style={{ fontSize: 30 }}>
           {symbol}
         </span>
@@ -449,8 +445,8 @@ export function AmountField({
             if (e.key === "Enter" && onEnter) onEnter();
           }}
           placeholder={placeholder}
-          className="es-display"
-          style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: 30, color: "var(--ink)", padding: 0 }}
+          className="es-display es-bare"
+          style={{ flex: 1, minWidth: 0, fontSize: 30 }}
         />
       </span>
     </label>
@@ -534,7 +530,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         tabIndex={-1}
         className="es-sheet-panel"
         data-leaving={leaving ? "" : undefined}
-        style={{ pointerEvents: "auto", outline: "none" }}
+        style={{ pointerEvents: "auto" }}
       >
         <div aria-hidden="true" style={{ width: 36, height: 4, borderRadius: 2, background: "var(--rule)", margin: "2px auto 10px" }} />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>

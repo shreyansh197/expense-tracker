@@ -1204,3 +1204,32 @@ button.es-srow {
 .es-field-line:focus-within {
   border-bottom-color: var(--ink);
 }
+
+/* AmountField: the 2px rule under the figure thickens while the input has
+   focus, so keyboard users can see where they are (the input itself has no
+   native outline — see .es-bare). */
+.es-amount-line {
+  transition: box-shadow 0.2s;
+}
+.es-amount-line:focus-within {
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+/* The sheet panel takes focus programmatically (tabIndex -1) so screen readers
+   land inside the dialog. It is a container, not a control: no ring on it; the
+   buttons and fields inside carry their own :focus-visible styles. */
+.es-sheet-panel:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-amount-line {
+    transition: none;
+  }
+}
+
+/* The month recap takes focus on open so screen readers land in it. It is a
+   container, not a control — its buttons keep their own :focus-visible ring. */
+.es-recap:focus {
+  outline: none;
+}

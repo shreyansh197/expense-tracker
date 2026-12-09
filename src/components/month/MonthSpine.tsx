@@ -204,7 +204,9 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
           setPicked(null);
           setShowPct((v) => !v);
         }}
-        aria-label={showPct ? "Show amounts" : "Show percentages"}
+        // No aria-label: it would replace the button's text, and the figures
+        // inside (spent, committed, left) would never be read. The visible text
+        // is the name; the action is appended for screen readers.
         style={{ display: "flex", gap: 18, marginTop: 12, width: "100%" }}
       >
         {stats.map((s, i) => (
@@ -235,6 +237,7 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
             </span>
           </span>
         ))}
+        <span className="es-sr-only">{showPct ? ". Show amounts" : ". Show percentages"}</span>
       </button>
 
       {forecast.remainingDays > 0 && (

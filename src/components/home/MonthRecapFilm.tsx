@@ -80,6 +80,31 @@ export function MonthRecapFilm({
   onSeeMonth?: () => void;
 }) {
   const t = useClock();
+
+  // It says aria-modal, so it has to behave like one: focus moves into the
+  // film (screen readers announce "<Month> recap"), Escape closes it, the page
+  // behind stops scrolling, and focus goes back where it was on close — the
+  // same contract as the shared Sheet in you/parts.tsx.
+  const dialog = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const back = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = before;
+      back?.focus?.();
+    };
+  }, []);
   const sym = data.symbol ?? "₹";
   const over = data.diff < 0;
   const spare = Math.abs(data.diff);
@@ -101,7 +126,9 @@ export function MonthRecapFilm({
 
   return (
     <div
-      className="es-home"
+      ref={dialog}
+      tabIndex={-1}
+      className="es-home es-recap"
       role="dialog"
       aria-modal="true"
       aria-label={`${data.monthLabel} recap`}
