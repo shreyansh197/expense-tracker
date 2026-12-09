@@ -325,11 +325,18 @@ export async function POST(req: NextRequest) {
             }
             if (!existingPayment && data.ledgerId) {
               const ledger = await prisma.businessLedger.findFirst({
-                where: { id: data.ledgerId as string, workspaceId, deletedAt: null },
-                select: { id: true },
+                where: { id: data.ledgerId as string, workspaceId },
+                select: { id: true, deletedAt: true },
               });
               if (!ledger) {
                 results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Ledger not found in workspace" });
+                continue;
+              }
+              // Its ledger was deleted (here or on another phone) before this
+              // payment arrived: there is nothing to save it into, and nothing
+              // the user could do about it — done, not an error.
+              if (ledger.deletedAt) {
+                results.push({ idempotencyKey: mutation.idempotencyKey, status: "skipped", id: paymentId });
                 continue;
               }
             }
@@ -359,11 +366,15 @@ export async function POST(req: NextRequest) {
           } else {
             // Validate ledger belongs to this workspace
             const ledger = await prisma.businessLedger.findFirst({
-              where: { id: data.ledgerId as string, workspaceId, deletedAt: null },
-              select: { id: true },
+              where: { id: data.ledgerId as string, workspaceId },
+              select: { id: true, deletedAt: true },
             });
             if (!ledger) {
               results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Ledger not found in workspace" });
+              continue;
+            }
+            if (ledger.deletedAt) {
+              results.push({ idempotencyKey: mutation.idempotencyKey, status: "skipped" });
               continue;
             }
             record = await prisma.businessPayment.create({

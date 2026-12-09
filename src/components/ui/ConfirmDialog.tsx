@@ -1,11 +1,8 @@
 "use client";
 
 import { useState, useCallback, createContext, useContext, useRef, useEffect, useId } from "react";
-import { m, AnimatePresence } from "framer-motion";
-import { AlertTriangle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { spring, duration, ease, scale } from "@/lib/motion/tokens";
+import "@/components/paper/paper.css";
 
 interface ConfirmOptions {
   title: string;
@@ -74,28 +71,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     restoreFocus();
   };
 
-  const variantColors = {
-    danger: {
-      icon: "text-err",
-      button: "btn-danger",
-      border: "border-[var(--danger-border)]",
-    },
-    warning: {
-      icon: "text-warn",
-      button: "btn-primary",
-      border: "border-[var(--warning-border)]",
-    },
-    default: {
-    icon: "text-data-text",
-    button: "btn-primary",
-    border: "border-[var(--border)] dark:border-[var(--border)]",
-    },
-  };
-
   return (
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
-      <AnimatePresence>
       {pending && (
         <ConfirmDialogInner
           pending={pending}
@@ -104,14 +82,18 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           inputRef={inputRef}
           handleConfirm={handleConfirm}
           handleCancel={handleCancel}
-          variantColors={variantColors}
         />
       )}
-      </AnimatePresence>
     </ConfirmContext.Provider>
   );
 }
 
+/**
+ * A question that must be answered before something happens. Paper card,
+ * the question as a headline, one line on what it does, and the two
+ * answers — the safe one first, the one that does it in ink (or red, when
+ * it cannot be undone). Type-to-confirm for the few things that deserve it.
+ */
 function ConfirmDialogInner({
   pending,
   inputValue,
@@ -119,7 +101,6 @@ function ConfirmDialogInner({
   inputRef,
   handleConfirm,
   handleCancel,
-  variantColors,
 }: {
   pending: { options: ConfirmOptions; resolve: (v: boolean) => void };
   inputValue: string;
@@ -127,88 +108,95 @@ function ConfirmDialogInner({
   inputRef: React.RefObject<HTMLInputElement | null>;
   handleConfirm: () => void;
   handleCancel: () => void;
-  variantColors: Record<string, { icon: string; button: string; border: string }>;
 }) {
   const trapRef = useFocusTrap<HTMLDivElement>(true);
   const confirmInputId = useId();
-
+  const danger = pending.options.variant === "danger";
+  const blocked = pending.options.requireInput
+    ? inputValue.toUpperCase().trim() !== pending.options.requireInput.toUpperCase().trim()
+    : false;
   return (
-        <m.div
-          className="fixed inset-0 z-[300] flex items-center justify-center p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) handleCancel(); }}
-          onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); handleCancel(); } }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={pending.options.title}
-          initial={{ backgroundColor: 'rgba(0,0,0,0)' }}
-          animate={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          exit={{ backgroundColor: 'rgba(0,0,0,0)' }}
-          transition={{ duration: duration.fast, ease: ease.out }}
+    <div className="es-tokens">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={pending.options.title}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); handleCancel(); } }}
+        style={{ position: "fixed", inset: 0, zIndex: 300, display: "grid", placeItems: "center", padding: 20 }}
+      >
+        <div className="es-scrim" aria-hidden="true" onClick={handleCancel} />
+        <div
+          ref={trapRef}
+          className="es-page-in"
+          style={{
+            position: "relative",
+            zIndex: 81,
+            width: "100%",
+            maxWidth: 360,
+            boxSizing: "border-box",
+            padding: "22px 20px 18px",
+            borderRadius: 22,
+            background: "var(--card)",
+            color: "var(--ink)",
+            fontFamily: "var(--font-geist), ui-sans-serif, system-ui, sans-serif",
+          }}
         >
-          <m.div ref={trapRef} className={cn(
-            "w-full max-w-sm rounded-xl border p-5 shadow-lg",
-            variantColors[pending.options.variant || "default"].border
-          )} style={{ background: 'var(--surface)' }}
-            initial={{ opacity: 0, scale: scale.modalEnter, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0, transition: spring.default }}
-            exit={{ opacity: 0, scale: scale.modalEnter, y: 4, transition: { duration: duration.exit, ease: ease.in } }}
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                size={20}
-                className={cn("mt-0.5 shrink-0", variantColors[pending.options.variant || "default"].icon)}
+          <h3 className="es-display" style={{ margin: 0, fontSize: 21, letterSpacing: "-0.4px", fontWeight: 600 }}>
+            {pending.options.title}
+          </h3>
+          <p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.5, color: "var(--ink-3)" }}>{pending.options.message}</p>
+          {pending.options.requireInput && (
+            <div style={{ marginTop: 14 }}>
+              <label htmlFor={confirmInputId} className="es-grp" style={{ display: "block", margin: 0 }}>
+                {pending.options.requireInputLabel || `Type "${pending.options.requireInput}" to confirm`}
+              </label>
+              <input
+                id={confirmInputId}
+                ref={inputRef}
+                type="text"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleConfirm(); }}
+                className="es-bare es-field-line es-mono"
+                placeholder={pending.options.requireInput}
+                style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "9px 0 8px", fontSize: 16 }}
               />
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  {pending.options.title}
-                </h3>
-                <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  {pending.options.message}
-                </p>
-                {pending.options.requireInput && (
-                  <div className="mt-3">
-                    <label htmlFor={confirmInputId} className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      {pending.options.requireInputLabel || `Type "${pending.options.requireInput}" to confirm`}
-                    </label>
-                    <input
-                      id={confirmInputId}
-                      ref={inputRef}
-                      type="text"
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") handleConfirm(); }}
-                      className="form-input mt-1"
-                      placeholder={pending.options.requireInput}
-                    />
-                  </div>
-                )}
-              </div>
             </div>
-
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                onClick={handleCancel}
-                className="btn-ghost btn-md"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {pending.options.cancelLabel || "Cancel"}
-              </button>
-              <button
-                onClick={handleConfirm}
-                disabled={
-                  pending.options.requireInput
-                    ? inputValue.toUpperCase().trim() !== pending.options.requireInput.toUpperCase().trim()
-                    : false
-                }
-                className={cn(
-                  "btn-md disabled:opacity-40",
-                  variantColors[pending.options.variant || "default"].button
-                )}
-              >
-                {pending.options.confirmLabel || "Confirm"}
-              </button>
-            </div>
-          </m.div>
-        </m.div>
+          )}
+          <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="es-press"
+              style={{ flex: 1, minHeight: 48, borderRadius: 14, border: "1px solid var(--edge)", background: "transparent", color: "var(--ink)", font: "inherit", fontSize: 15, fontWeight: 600, cursor: "pointer" }}
+            >
+              {pending.options.cancelLabel || "Cancel"}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={blocked}
+              className="es-press"
+              style={{
+                flex: 1,
+                minHeight: 48,
+                borderRadius: 14,
+                border: "none",
+                background: danger ? "var(--over)" : "var(--ink)",
+                color: danger ? "var(--card)" : "var(--paper)",
+                font: "inherit",
+                fontSize: 15,
+                fontWeight: 650,
+                cursor: blocked ? "default" : "pointer",
+                opacity: blocked ? 0.4 : 1,
+                transition: "opacity .2s",
+              }}
+            >
+              {pending.options.confirmLabel || "Confirm"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

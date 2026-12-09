@@ -471,13 +471,26 @@ export function Expand({ open, children }: { open: boolean; children: ReactNode 
  * and the context of what you were editing; a sheet keeps both in sight,
  * dimmed, underneath — and closes the way it came.
  */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  dismissible = true,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  /** False for a choice that must be made: no close button, no Escape, no tap-away. */
+  dismissible?: boolean;
+}) {
   const [mounted, setMounted] = useState(open);
   const [leaving, setLeaving] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
-    close.current = onClose;
+    close.current = dismissible ? onClose : () => {};
   });
 
   useEffect(() => {
@@ -537,6 +550,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           <h2 className="es-display" style={{ fontSize: 21, margin: 0, letterSpacing: "-0.3px" }}>
             {title}
           </h2>
+          {dismissible && (
           <button
             type="button"
             aria-label="Close"
@@ -548,6 +562,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
               <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
             </svg>
           </button>
+          )}
         </div>
         {children}
       </div>

@@ -16,6 +16,7 @@ import { Stamp } from "@/components/paper/Stamp";
 import { usePageEnter } from "@/components/paper/usePageEnter";
 import { useYouLedger } from "./useYouLedger";
 import { useEveningNudge } from "./useEveningNudge";
+import { saveLine, useSaveStatus } from "@/hooks/useSaveStatus";
 import { Btn, Group, Row, Switch } from "./parts";
 import { PhotoMount } from "./PhotoMount";
 import "@/components/paper/paper.css";
@@ -48,6 +49,7 @@ export function YouScreen() {
   const [busy, setBusy] = useState(false);
 
   const enter = usePageEnter();
+  const sync = saveLine(useSaveStatus());
   const nudge = useEveningNudge();
   const nudgeOn = nudge.on;
   const nudgeBusy = nudge.busy;
@@ -225,6 +227,26 @@ export function YouScreen() {
 
         <section className="es-fade" style={{ animationDelay: ".22s" }}>
           <p className="es-grp">Your data</p>
+          {/* Where your changes are, said quietly: anyone can check, nobody
+              is interrupted to be told. */}
+          <p
+            role="status"
+            aria-live="polite"
+            style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 5px 10px", fontSize: 12.5, color: "var(--ink-3)" }}
+          >
+            <span
+              aria-hidden="true"
+              className={sync.tone === "wait" ? "es-pulse" : undefined}
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                flex: "none",
+                background: sync.tone === "ok" ? "var(--ok)" : sync.tone === "look" ? "var(--over)" : "var(--ink-4)",
+              }}
+            />
+            {sync.text}
+          </p>
           <div className="es-set">
             <Row href="/settings/data#copy" label="Take a copy" value="Spreadsheet" />
             <Row href="/settings/data#import" label="Bring entries in" value="From a CSV" />

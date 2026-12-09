@@ -125,22 +125,19 @@ describe("the Work routes load onto paper, not the old skeleton", () => {
   });
 });
 
-// =========== Loading route files use Skeleton ===========
+// =========== Month and You load onto paper too ===========
 
-describe("loading.tsx files use Skeleton component", () => {
-  const loadingPaths = [
-    "app/settings/loading.tsx",
-  ];
-
-  test.each(loadingPaths)("%s imports from Skeleton", (relPath) => {
+describe("Month and You load onto paper, not the old skeleton", () => {
+  test.each(["app/analytics/loading.tsx", "app/settings/loading.tsx"])("%s", (relPath) => {
     const src = readComponent(relPath);
-    expect(src).toContain("@/components/ui/Skeleton");
+    expect(src).toContain("<PaperLoading");
+    expect(src).not.toContain("@/components/ui/Skeleton");
   });
-
-  test.each(loadingPaths)("%s renders skeleton placeholders", (relPath) => {
-    const src = readComponent(relPath);
-    // Loading files use Skeleton component which internally provides aria attributes
-    expect(src).toContain("<Skeleton");
+  test("PaperLoading is paper, busy, and shows nothing for the first half-second", () => {
+    const src = readComponent("components/paper/PaperLoading.tsx");
+    expect(src).toContain('className="es-home"');
+    expect(src).toContain('aria-busy="true"');
+    expect(src).toContain("es-fade-up .4s .5s");
   });
 });
 
@@ -176,8 +173,10 @@ describe("safe area inset contracts", () => {
   });
 
   test("Toast uses env(safe-area-inset-bottom)", () => {
-    const src = readComponent("components/ui/Toast.tsx");
-    expect(src).toContain("safe-area-inset-bottom");
+    // Toasts are paper slips now; the inset lives with their position in CSS.
+    expect(readComponent("components/ui/Toast.tsx")).toContain('className="es-toasts"');
+    const css = readComponent("components/paper/paper.css");
+    expect(css.slice(css.indexOf(".es-toasts {"), css.indexOf(".es-toast {"))).toContain("safe-area-inset-bottom");
   });
 
   test("OfflineScreen uses env(safe-area-inset-top)", () => {

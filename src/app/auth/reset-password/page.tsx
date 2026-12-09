@@ -2,16 +2,17 @@
 
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Lock,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
-} from "lucide-react";
+import { NoticePage, noticeButton } from "@/components/paper/NoticePage";
+import { PaperLoading } from "@/components/paper/PaperLoading";
+import { Btn, Field, Said } from "@/components/you/parts";
+import "@/components/paper/paper.css";
 
+/**
+ * Reached from the reset email. A key draws itself in and turns; two
+ * fields; one button. The rule (eight characters) is said once, up front,
+ * not discovered by failing it — and the two fields are checked for a match
+ * as you type, so the button only asks when the form can succeed.
+ */
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -19,175 +20,147 @@ function ResetPasswordForm() {
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const longEnough = password.length >= 8;
+  const matches = confirmPassword.length > 0 && password === confirmPassword;
+
+  const handleSubmit = async () => {
     if (loading) return;
-
     if (!token) {
-      setError("Invalid reset link. Please request a new one.");
+      setError("This link is missing its code. Ask for a new reset email.");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (!longEnough) {
+      setError("Use at least 8 characters.");
       return;
     }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
+    if (!matches) {
+      setError("The two passwords don't match yet.");
       return;
     }
-
     setError("");
     setLoading(true);
-
     try {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, newPassword: password }),
       });
-
-      const data = await res.json();
-
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
+        setError(data.error ?? "That didn't go through. Try again.");
         return;
       }
-
       setSuccess(true);
     } catch {
-      setError("Network error. Please try again.");
+      setError("Couldn't reach the server. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  if (!token) {
+    return (
+      <NoticePage
+        art="torn"
+        kicker="LINK INCOMPLETE"
+        title="This link has lost its code."
+        actions={
+          <button type="button" style={noticeButton(true)} onClick={() => router.replace("/")}>
+            Back to sign in
+          </button>
+        }
+      >
+        Open the newest reset email and tap the link again, or ask for a fresh one from the sign-in screen.
+      </NoticePage>
+    );
+  }
+
   if (success) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4" style={{ background: "var(--background)" }}>
-        <div className="w-full max-w-sm card-terrain rounded-2xl p-8 shadow-xl text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: 'var(--success-soft)', boxShadow: 'inset 0 0 0 1px var(--goal-achieved-border)' }}>
-            <CheckCircle2 className="h-6 w-6" style={{ color: 'var(--success-text)' }} />
-          </div>
-          <h2 className="text-xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            Password Reset!
-          </h2>
-          <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Your password has been updated successfully. You can now sign in with your new password.
-          </p>
-          <button
-            onClick={() => router.replace("/")}
-            className="mt-6 w-full rounded-xl py-3 text-sm font-semibold text-on-accent transition-all hover:-translate-y-0.5 active:translate-y-0"
-            style={{
-              background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, var(--accent) 100%)",
-              boxShadow: "0 6px 20px color-mix(in srgb, var(--primary) 35%, transparent)",
-            }}
-          >
-            Go to Sign In
+      <NoticePage
+        art="sealed"
+        kicker="PASSWORD CHANGED"
+        title="You're all set."
+        actions={
+          <button type="button" style={noticeButton(true)} onClick={() => router.replace("/")}>
+            Sign in
           </button>
-        </div>
-      </div>
+        }
+      >
+        Sign in with your new password. Any other phones signed in to this account were signed out.
+      </NoticePage>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4" style={{ background: "var(--background)" }}>
-      <div className="w-full max-w-sm card-terrain rounded-2xl p-8">
-        <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-full" style={{ background: 'var(--es-chalk)', border: '1px solid var(--border)' }}>
-          <KeyRound className="h-5 w-5" style={{ color: 'var(--accent)' }} />
-        </div>
-        <h2 className="mt-3 font-display font-semibold tracking-tight text-2xl" style={{ color: 'var(--text-primary)' }}>
-          New password.
-        </h2>
-        <p className="mt-1.5 text-sm mb-7" style={{ color: 'var(--text-secondary)' }}>
-          Must be at least 8 characters.
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-            <input
-              type={showPassword ? "text" : "password"}
-              placeholder="New password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"
-              autoFocus
-              className="w-full rounded-full py-3.5 pl-10 pr-11 text-sm transition-all focus:outline-none focus:ring-2"
-              style={{ background: "var(--surface-secondary)", border: "1px solid var(--border)", color: "var(--text-primary)" } as React.CSSProperties}
-            />
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" style={{ color: 'var(--text-muted)' }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-muted)'; }}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-
-          <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'var(--text-muted)' }} />
-            <input
-              type={showPassword ? "text" : "password"}
-              placeholder="Confirm new password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              autoComplete="new-password"
-              className="w-full rounded-full py-3.5 pl-10 pr-4 text-sm transition-all focus:outline-none focus:ring-2"
-              style={{ background: "var(--surface-secondary)", border: "1px solid var(--border)", color: "var(--text-primary)" } as React.CSSProperties}
-              onKeyDown={(e) => { if (e.key === "Enter") handleSubmit(e); }}
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-start gap-2.5 rounded-xl p-3.5 text-sm border" style={{ background: 'var(--danger-soft)', color: 'var(--danger-text)', borderColor: 'var(--danger-border)' }}>
-              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-full py-3.5 text-base font-semibold text-on-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            style={{ background: 'var(--accent)' }}
-          >
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            Reset Password
-          </button>
-        </form>
-
-        <p className="text-center text-xs pt-4" style={{ color: 'var(--text-secondary)' }}>
-          Remember your password?{" "}
+    <NoticePage art="key" kicker="RESET PASSWORD" title="Choose a new password.">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+        style={{ textAlign: "left", marginTop: -6 }}
+      >
+        <Field
+          label="New password"
+          type={show ? "text" : "password"}
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            setError("");
+          }}
+          autoComplete="new-password"
+          autoFocus
+        />
+        <Field
+          label="Same again"
+          type={show ? "text" : "password"}
+          value={confirmPassword}
+          onChange={(v) => {
+            setConfirmPassword(v);
+            setError("");
+          }}
+          autoComplete="new-password"
+          onEnter={() => void handleSubmit()}
+        />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, gap: 10 }}>
+          <span style={{ fontSize: 12.5, color: longEnough && matches ? "var(--ok)" : "var(--ink-3)", transition: "color .2s" }}>
+            {!longEnough ? `${Math.max(0, 8 - password.length)} more character${8 - password.length === 1 ? "" : "s"}` : matches ? "Ready" : "At least 8 characters ✓"}
+          </span>
           <button
             type="button"
-            onClick={() => router.replace("/")}
-            className="font-medium hover:underline"
-            style={{ color: 'var(--primary)' }}
+            className="es-btn"
+            onClick={() => setShow((v) => !v)}
+            style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-2)", minHeight: 44, padding: "0 4px" }}
+            aria-pressed={show}
           >
+            {show ? "Hide" : "Show"}
+          </button>
+        </div>
+        {error && <Said tone="err">{error}</Said>}
+        <Btn kind="ink" type="submit" disabled={loading} style={{ width: "100%", marginTop: 18, height: 50, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          {loading && <span className="es-spin" aria-hidden="true" />}
+          {loading ? "Saving" : "Save new password"}
+        </Btn>
+        <p style={{ textAlign: "center", fontSize: 13, color: "var(--ink-3)", margin: "16px 0 0" }}>
+          Remembered it?{" "}
+          <button type="button" className="es-btn" onClick={() => router.replace("/")} style={{ fontSize: 13, fontWeight: 650, color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: 3, minHeight: 44 }}>
             Sign in
           </button>
         </p>
-      </div>
-    </div>
+      </form>
+    </NoticePage>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center" style={{ background: "var(--background)" }}>
-        <Loader2 className="h-6 w-6 animate-spin" style={{ color: 'var(--text-muted)' }} />
-      </div>
-    }>
+    <Suspense fallback={<PaperLoading label="Opening your reset link" />}>
       <ResetPasswordForm />
     </Suspense>
   );

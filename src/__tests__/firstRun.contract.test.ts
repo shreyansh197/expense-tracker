@@ -123,7 +123,10 @@ describe("error pages", () => {
     expect(readSource("app/not-found.tsx")).toContain("<Mishap");
     expect(readSource("components/ui/ErrorBoundary.tsx")).toContain("<Mishap");
     expectBaselineContract(readSource("components/paper/Mishap.tsx"));
-    expect(readSource("components/paper/Mishap.tsx")).toContain('aria-hidden="true"');
+    // Mishap is the torn-receipt NoticePage, shared with every page reached
+    // from an email; its drawing is decoration, hidden from screen readers.
+    expect(readSource("components/paper/Mishap.tsx")).toContain('<NoticePage art="torn"');
+    expect(readSource("components/paper/Art.tsx")).toContain('"aria-hidden": true');
   });
 });
 

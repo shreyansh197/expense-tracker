@@ -1,97 +1,71 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ShieldAlert, X } from "lucide-react";
-import { useAuth } from "@/components/providers/AuthProvider";
 import Link from "next/link";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { Art } from "@/components/paper/Art";
+import "@/components/paper/paper.css";
 
 const PENDING_KEY = "expenstream-recovery-codes-pending";
 
+/**
+ * After turning on two-step sign-in: one reminder, at the top, that the
+ * recovery codes are the way back in if the phone with the authenticator
+ * is lost. It goes away once you have been to Sign in & security, or once
+ * you say you have saved them.
+ */
 export function RecoveryCodeBanner() {
   const { isAuthenticated } = useAuth();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    setVisible(localStorage.getItem(PENDING_KEY) === "true");
+    let pending = false;
+    try {
+      pending = localStorage.getItem(PENDING_KEY) === "true";
+    } catch {
+      /* no storage */
+    }
+    const id = requestAnimationFrame(() => setVisible(pending));
+    return () => cancelAnimationFrame(id);
   }, [isAuthenticated]);
 
   function dismiss() {
-    localStorage.removeItem(PENDING_KEY);
+    try {
+      localStorage.removeItem(PENDING_KEY);
+    } catch {
+      /* ignore */
+    }
     setVisible(false);
   }
 
   if (!visible) return null;
 
   return (
-    <div
-      role="alert"
-      aria-live="polite"
-      style={{
-        position: "fixed",
-        bottom: "env(safe-area-inset-bottom, 16px)",
-        left: "50%",
-        transform: "translateX(-50%)",
-        zIndex: "var(--z-max)",
-        width: "calc(100% - 32px)",
-        maxWidth: 600,
-        background: "var(--surface)",
-        border: "1px solid var(--warning, #F59E0B)",
-        borderRadius: 12,
-        padding: "10px 12px",
-        boxShadow: "0 4px 20px rgba(0,0,0,0.12)",
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-      }}
-    >
-      <div
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: "50%",
-          background: "var(--warning-soft, #FEF9C3)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-        }}
-      >
-        <ShieldAlert size={16} color="var(--warning-text, #B45309)" strokeWidth={2} />
+    <div className="es-tokens">
+      <div role="alert" aria-live="polite" className="es-bar" style={{ zIndex: 69 }}>
+        <span className="es-bar-art">
+          <Art name="key" size={34} />
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p className="es-bar-title">Keep your recovery codes</p>
+          <p className="es-bar-sub">They get you in if you lose your authenticator.</p>
+        </div>
+        <Link href="/settings/security" className="es-bar-btn" onClick={dismiss} style={{ textDecoration: "none" }}>
+          See them
+        </Link>
+        <button
+          type="button"
+          className="es-bar-x"
+          onClick={dismiss}
+          aria-label="Dismiss recovery code reminder"
+          title="I've saved my recovery codes"
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+          </svg>
+        </button>
       </div>
-
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.3 }}>
-          Save your 2FA recovery codes
-        </p>
-        <p style={{ fontSize: "0.725rem", color: "var(--text-secondary)", lineHeight: 1.3 }}>
-          Store them somewhere safe — you&apos;ll need them if you lose access to your authenticator.{" "}
-          <Link
-            href="/settings#security"
-            style={{ color: "var(--accent)", textDecoration: "underline" }}
-            onClick={dismiss}
-          >
-            View in settings
-          </Link>
-        </p>
-      </div>
-
-      <button
-        onClick={dismiss}
-        style={{
-          padding: "4px",
-          borderRadius: "6px",
-          border: "none",
-          background: "transparent",
-          color: "var(--text-muted)",
-          cursor: "pointer",
-          flexShrink: 0,
-        }}
-        aria-label="Dismiss recovery code reminder"
-        title="I've saved my recovery codes"
-      >
-        <X size={14} />
-      </button>
     </div>
   );
 }

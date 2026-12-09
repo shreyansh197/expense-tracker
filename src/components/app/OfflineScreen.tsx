@@ -1,161 +1,165 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { WifiOff, RefreshCw, X } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { db } from "@/lib/db";
+import { Art } from "@/components/paper/Art";
+import "@/components/paper/paper.css";
 
+/** How long "Back online" stays before it leaves on its own. */
+const BACK_MS = 2600;
+const LEAVE_MS = 280;
+
+type Phase = "hidden" | "offline" | "folded" | "back" | "leaving";
+
+/** Changes waiting to send, so the slip can say what is safe rather than what is wrong. */
+function usePendingCount(active: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    const read = () =>
+      db.mutations
+        .count()
+        .then((n) => alive && setCount(n))
+        .catch(() => {});
+    read();
+    const id = setInterval(read, 2500);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [active]);
+  return count;
+}
+
+const entries = (n: number) => (n === 1 ? "1 change" : `${n} changes`);
+
+/**
+ * Offline, said the way a paper app would say it.
+ *
+ * Not a warning — nothing is wrong with what you are doing. The slip drops
+ * in at the top with a paper plane on a loop that never quite leaves, says
+ * you can keep logging, and counts what is waiting to send. Fold it away and
+ * it becomes a small tab at the top edge; tap the tab to bring it back.
+ *
+ * When the connection returns it does not just vanish: it turns into
+ * "Back online", says how many changes are going out now, and leaves on
+ * its own a moment later — so you see the loop close.
+ */
 export function OfflineScreen() {
   const isOnline = useOnlineStatus();
-  const [isChecking, setIsChecking] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const mountedRef = useRef(true);
-
+  const [phase, setPhase] = useState<Phase>("hidden");
+  const [checking, setChecking] = useState(false);
+  const [sent, setSent] = useState(0);
+  const pending = usePendingCount(phase === "offline" || phase === "folded");
+  const lastPending = useRef(0);
   useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    lastPending.current = pending;
+  }, [pending]);
+
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const phaseRef = useRef<Phase>("hidden");
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  const goBack = useCallback(() => {
+    setSent(lastPending.current);
+    setPhase("back");
+    later(() => setPhase("leaving"), BACK_MS);
+    later(() => setPhase("hidden"), BACK_MS + LEAVE_MS);
   }, []);
 
-  // Track when we transition offline → show with animation
   useEffect(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
     if (!isOnline) {
-      const t = setTimeout(() => {
-        if (mountedRef.current) {
-          setVisible(true);
-          setDismissed(false);
-        }
-      }, 120);
-      return () => clearTimeout(t);
-    } else {
-      const t = setTimeout(() => {
-        if (mountedRef.current) {
-          setVisible(false);
-          setIsChecking(false);
-        }
-      }, 0);
-      return () => clearTimeout(t);
+      // A blip shorter than this is not worth a banner.
+      later(() => setPhase((p) => (p === "folded" ? p : "offline")), 600);
+      return;
     }
-  }, [isOnline]);
+    later(() => {
+      setChecking(false);
+      const p = phaseRef.current;
+      if (p === "offline" || p === "folded") goBack();
+    }, 0);
+  }, [isOnline, goBack]);
 
-  const handleRetry = useCallback(async () => {
-    if (isChecking) return;
-    setIsChecking(true);
-
+  const check = useCallback(async () => {
+    if (checking) return;
+    setChecking(true);
     try {
-      const res = await fetch("/favicon.ico?_=" + Date.now(), {
-        cache: "no-store",
-        method: "HEAD",
-      });
-      if (res.ok && mountedRef.current) {
-        setVisible(false);
-        return;
-      }
+      const res = await fetch("/favicon.ico?_=" + Date.now(), { cache: "no-store", method: "HEAD" });
+      if (res.ok) goBack();
     } catch {
-      // Network truly unavailable
+      /* still offline */
     }
+    later(() => setChecking(false), 500);
+  }, [checking, goBack]);
 
-    if (mountedRef.current) {
-      setIsChecking(false);
-    }
-  }, [isChecking]);
+  if (phase === "hidden") return null;
 
-  if (!visible || dismissed) return null;
+  // Sits above every sheet: you may be mid-entry when the signal goes.
+  const layer = { zIndex: "var(--z-splash)" as unknown as number, top: "calc(10px + env(safe-area-inset-top, 0px))" };
 
+  if (phase === "folded") {
+    return (
+      <div className="es-tokens">
+        <button
+          type="button"
+          className="es-bar-tab"
+          style={layer}
+          onClick={() => setPhase("offline")}
+          aria-label={`Offline${pending ? `, ${entries(pending)} waiting to send` : ""}. Show details`}
+        >
+          <span className="es-live-dot" aria-hidden="true" />
+          Offline{pending ? ` · ${pending}` : ""}
+        </button>
+      </div>
+    );
+  }
+
+  const back = phase === "back" || phase === "leaving";
   return (
-    <div
-      role="alert"
-      aria-live="assertive"
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: "var(--z-splash)" as unknown as number,
-        padding: "0 12px",
-        paddingTop: "env(safe-area-inset-top, 0px)",
-        animation: "et-banner-in 0.3s ease both",
-      }}
-    >
+    <div className="es-tokens">
       <div
-        style={{
-          maxWidth: "640px",
-          margin: "8px auto",
-          background: "var(--surface)",
-          border: "1px solid var(--warning, #F59E0B)",
-          borderRadius: "12px",
-          boxShadow: "0 4px 20px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.06)",
-          padding: "10px 12px",
-          display: "flex",
-          alignItems: "center",
-          gap: "10px",
-        }}
+        className="es-bar"
+        role={back ? "status" : "alert"}
+        aria-live={back ? "polite" : "assertive"}
+        data-leaving={phase === "leaving" ? "" : undefined}
+        style={layer}
       >
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: "50%",
-            background: "var(--warning-soft, #FEF9C3)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <WifiOff size={16} color="var(--warning-text, #B45309)" strokeWidth={2} />
-        </div>
-
+        <span className="es-bar-art">
+          <Art name={back ? "sealed" : "plane"} size={34} />
+        </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.3 }}>
-            You&apos;re offline
-          </p>
-          <p style={{ fontSize: "0.725rem", color: "var(--text-secondary)", lineHeight: 1.3 }}>
-            You can still log expenses — changes will sync when you reconnect
+          <p className="es-bar-title">{back ? "Back online" : "You're offline"}</p>
+          <p className="es-bar-sub">
+            {back
+              ? sent > 0
+                ? `Sending ${entries(sent)} now.`
+                : "Everything is up to date."
+              : pending > 0
+                ? `Keep logging. ${entries(pending)} will send when you're back.`
+                : "Keep logging. It all saves here and sends later."}
           </p>
         </div>
-
-        <button
-          onClick={handleRetry}
-          disabled={isChecking}
-          style={{
-            padding: "5px 10px",
-            borderRadius: "8px",
-            border: "none",
-            background: "var(--warning-soft, #FEF9C3)",
-            color: "var(--warning-text, #B45309)",
-            fontSize: "0.75rem",
-            fontWeight: 600,
-            cursor: isChecking ? "not-allowed" : "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "4px",
-            flexShrink: 0,
-            opacity: isChecking ? 0.6 : 1,
-          }}
-        >
-          <RefreshCw
-            size={12}
-            strokeWidth={2.2}
-            style={{ animation: isChecking ? "spin 0.8s linear infinite" : undefined }}
-          />
-          {isChecking ? "…" : "Retry"}
-        </button>
-
-        <button
-          onClick={() => setDismissed(true)}
-          style={{
-            padding: "4px",
-            borderRadius: "6px",
-            border: "none",
-            background: "transparent",
-            color: "var(--text-muted)",
-            cursor: "pointer",
-            flexShrink: 0,
-          }}
-          aria-label="Dismiss offline banner"
-        >
-          <X size={14} />
-        </button>
+        {!back && (
+          <>
+            <button type="button" className="es-bar-btn" onClick={check} disabled={checking} aria-label="Check the connection again">
+              {checking ? <span className="es-spin" aria-hidden="true" /> : "Check"}
+            </button>
+            <button type="button" className="es-bar-x" onClick={() => setPhase("folded")} aria-label="Fold the offline notice away">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 10l4-4 4 4" />
+              </svg>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

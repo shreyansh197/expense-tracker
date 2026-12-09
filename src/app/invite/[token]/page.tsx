@@ -3,14 +3,8 @@
 import { rememberReturn } from "@/lib/returnTo";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-  Users,
-  Shield,
-  Loader2,
-  CheckCircle2,
-  XCircle,
-  ArrowLeft,
-} from "lucide-react";
+import { NoticePage, noticeButton } from "@/components/paper/NoticePage";
+import "@/components/paper/paper.css";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { authFetch } from "@/lib/authClient";
 
@@ -67,94 +61,60 @@ export default function InvitePage() {
   };
 
   // ── Error state ────────────────────────────────────────────
-
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm card-terrain rounded-2xl p-6">
-        <XCircle className="mx-auto h-10 w-10 mb-4" style={{ color: 'var(--danger)' }} />
-          <h2 className="font-display font-semibold tracking-tight text-xl mb-2 text-center" style={{ color: 'var(--text-primary)' }}>
-            Invite unavailable.
-          </h2>
-          <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-            {error}
-          </p>
-          <button
-            onClick={() => router.push("/")}
-            className="flex items-center gap-2 mx-auto text-sm text-data hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Go to Dashboard
+      <NoticePage
+        art="torn"
+        kicker="INVITE UNAVAILABLE"
+        title="This invite can't be used."
+        actions={
+          <button type="button" style={noticeButton(true)} onClick={() => router.push("/")}>
+            Go to Today
           </button>
-        </div>
-      </div>
+        }
+      >
+        {error.replace(/\.$/, "")}. Ask whoever sent it for a new link — invites expire after a while.
+      </NoticePage>
     );
   }
 
   // ── Loading state ──────────────────────────────────────────
-
   if (!preview) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-data" />
-      </div>
+      <NoticePage art="printer" kicker="OPENING INVITE" title="One moment." busy>
+        Checking the link.
+      </NoticePage>
     );
   }
 
   // ── Success state ──────────────────────────────────────────
-
   if (accepted) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm card-terrain rounded-2xl p-6 text-center">
-          <CheckCircle2 className="mx-auto h-10 w-10 mb-4" style={{ color: 'var(--accent)' }} />
-          <h2 className="font-display font-semibold tracking-tight text-xl mb-2" style={{ color: 'var(--text-primary)' }}>
-            Joined.
-          </h2>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Redirecting to {preview.workspaceName}...
-          </p>
-        </div>
-      </div>
+      <NoticePage art="sealed" kicker="JOINED" title={`You're in ${preview.workspaceName}.`} busy>
+        Taking you there now.
+      </NoticePage>
     );
   }
 
   // ── Preview state ──────────────────────────────────────────
-
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm card-terrain rounded-2xl p-6">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full mx-auto mb-4" style={{ background: 'var(--es-chalk)', border: '1px solid var(--border)' }}>
-          <Users className="h-6 w-6" style={{ color: 'var(--accent)' }} />
-        </div>
-
-        <h2 className="text-center font-display font-semibold tracking-tight text-2xl mb-1" style={{ color: 'var(--text-primary)' }}>
-          You&apos;re invited.
-        </h2>
-        <p className="text-center text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-          {preview.invitedBy} invited you to join
-        </p>
-
-        <div className="rounded-xl p-4 mb-6" style={{ background: 'var(--surface-secondary)' }}>
-          <div className="text-lg font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-            {preview.workspaceName}
-          </div>
-          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-            <Shield className="h-3.5 w-3.5" />
-            You&apos;ll join as {preview.role.toLowerCase()}
-          </div>
-        </div>
-
+    <NoticePage
+      art="envelope"
+      kicker="AN INVITATION"
+      title={`Join ${preview.workspaceName}`}
+      actions={
         <button
+          type="button"
           onClick={handleAccept}
           disabled={accepting}
-          className="w-full rounded-full py-3 text-base font-semibold text-on-accent disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
-          style={{ background: 'var(--accent)' }}
+          style={{ ...noticeButton(true), width: "100%", opacity: accepting ? 0.6 : 1 }}
         >
-          {accepting && <Loader2 className="h-4 w-4 animate-spin" />}
-          {isAuthenticated ? "Accept Invite" : "Sign In to Accept"}
+          {accepting && <span className="es-spin" aria-hidden="true" />}
+          {isAuthenticated ? (accepting ? "Joining" : "Accept invite") : "Sign in to accept"}
         </button>
-      </div>
-    </div>
+      }
+    >
+      {preview.invitedBy} invited you. You&apos;ll join as {preview.role.toLowerCase()}, and see the same book they do.
+    </NoticePage>
   );
 }

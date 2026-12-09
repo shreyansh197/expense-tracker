@@ -12,6 +12,7 @@
   Solid means it happened; dashed means it is scheduled and has not.
 */
 
+.es-tokens,
 .es-home,
 .es-dock-host {
   --paper: #eeeae1;
@@ -76,12 +77,14 @@
 
 /* The dock lives above the screens and borrows the paper's tokens, not
    its page box: no box of its own, so nothing but the dock is drawn. */
-.es-dock-host {
+.es-dock-host,
+.es-tokens {
   display: contents;
 }
 
 /* Dark mode: the same paper, turned down. Ink and paper swap roles, the
    accents stay so over-budget days still read as red. */
+:root.dark .es-tokens,
 :root.dark .es-home,
 :root.dark .es-dock-host {
   --paper: #14130f;
@@ -1402,4 +1405,312 @@ button.es-srow {
    separates: a cream sheet on a dimmed page. */
 :root.dark .es-sheet-panel {
   filter: drop-shadow(0 -1px 0 var(--edge));
+}
+
+/* ── notices: art, banners, toasts, pages ─────────────────────────
+
+   Everything the app says between screens — offline, a change that did
+   not send, a toast, a page reached from an email — in the same paper and
+   ink as the screens themselves. A notice is a slip: it feeds in, says one
+   thing plainly, offers at most two ways on, and leaves.
+*/
+
+/* Art: one or two lines of motion each, the way a printed thing moves. */
+.es-art-bob { animation: es-art-bob 2.6s ease-in-out infinite; transform-origin: 62px 40px; }
+@keyframes es-art-bob {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-3px, 4px) rotate(-5deg); }
+}
+.es-art-trail { animation: es-art-march 1.4s linear infinite; }
+@keyframes es-art-march { to { stroke-dashoffset: -16; } }
+
+.es-art-feed { animation: es-art-feed 2.4s cubic-bezier(0.45, 0, 0.2, 1) infinite; }
+@keyframes es-art-feed {
+  0% { transform: translateY(-34px); }
+  55%, 85% { transform: translateY(0); }
+  100% { transform: translateY(4px); opacity: 0; }
+}
+.es-art-line { stroke-dasharray: 40; stroke-dashoffset: 40; animation: es-art-type 2.4s ease-out infinite; }
+.es-art-l2 { animation-delay: 0.15s; }
+.es-art-l3 { animation-delay: 0.3s; }
+@keyframes es-art-type {
+  0%, 30% { stroke-dashoffset: 40; }
+  55%, 100% { stroke-dashoffset: 0; }
+}
+
+.es-art-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: es-art-draw 0.7s 0.1s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.es-art-d2 { animation-delay: 0.55s; }
+@keyframes es-art-draw { to { stroke-dashoffset: 0; } }
+.es-art-dot { opacity: 0; animation: es-art-pop 0.3s 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) forwards; transform-origin: 34px 48px; }
+@keyframes es-art-pop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+.es-art-turn { transform-origin: 34px 48px; animation: es-art-turn 0.6s 1.3s cubic-bezier(0.34, 1.5, 0.5, 1) both; }
+@keyframes es-art-turn { from { transform: rotate(0); } to { transform: rotate(-24deg); } }
+
+.es-art-flap { transform-origin: 48px 44px; animation: es-art-flap 0.5s 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+@keyframes es-art-flap { to { transform: scaleY(-1); } }
+.es-art-rise { transform: translateY(18px); animation: es-art-rise 0.6s 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes es-art-rise { to { transform: translateY(0); } }
+
+.es-art-stitch { animation: es-art-march 0.9s linear infinite; }
+
+.es-art-shudder { transform-origin: 48px 80px; animation: es-art-shudder 0.5s 0.25s ease-in-out both; }
+@keyframes es-art-shudder {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-4deg); }
+  60% { transform: rotate(3deg); }
+}
+
+.es-art-return { animation: es-art-return 2.8s cubic-bezier(0.45, 0, 0.2, 1) infinite; transform-origin: 74px 46px; }
+@keyframes es-art-return {
+  0%, 15% { transform: translate(0, 0) rotate(0); }
+  45% { transform: translate(10px, -14px) rotate(8deg); }
+  75%, 100% { transform: translate(0, 0) rotate(0); }
+}
+
+.es-art-stamp { transform-origin: 56px 58px; animation: es-thump 0.5s 0.25s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+
+/* A spinner that is a dot going round a ring, ink not colour. */
+.es-spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: es-spin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes es-spin { to { transform: rotate(360deg); } }
+
+/* A page of its own: art, a kicker, a headline, a line, two ways on. */
+.es-notice-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.es-notice-page .es-notice-body {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  animation: es-page-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.es-notice-kicker {
+  margin: 18px 0 0;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--ink-3);
+}
+.es-notice-title {
+  margin: 8px 0 8px;
+  font-size: 28px;
+  line-height: 1.12;
+  letter-spacing: -0.8px;
+  font-weight: 600;
+}
+.es-notice-text {
+  margin: 0 0 22px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* A slip at the top of the screen: offline, stuck changes, reminders. */
+.es-bar {
+  position: fixed;
+  left: 50%;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  width: min(100% - 24px, 420px);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 18px;
+  background: var(--dock);
+  color: var(--on-dock);
+  animation: es-bar-in 0.5s cubic-bezier(0.3, 1.35, 0.45, 1) both;
+}
+.es-bar[data-leaving] { animation: es-bar-out 0.28s cubic-bezier(0.4, 0, 1, 1) both; }
+:root.dark .es-bar { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+@keyframes es-bar-in {
+  from { opacity: 0; transform: translate(-50%, -24px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes es-bar-out {
+  to { opacity: 0; transform: translate(-50%, -18px) scale(0.97); }
+}
+.es-bar-art {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--on-dock) 10%, transparent);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--on-dock);
+  /* The art inside draws in the slip's own ink, not the page's. */
+  --ink: var(--on-dock);
+  --ink-4: var(--dock-dim);
+  --card: var(--dock);
+  --edge: var(--dock-dim);
+}
+.es-bar-title { margin: 0; font-size: 14px; font-weight: 650; line-height: 1.25; }
+.es-bar-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.3; color: var(--dock-dim); }
+.es-bar-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: none;
+  background: var(--on-dock);
+  color: var(--dock-pill-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  flex: none;
+}
+.es-bar-x {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--dock-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+/* Folded away: a tab at the top edge that unfolds the slip again. */
+.es-bar-tab {
+  position: fixed;
+  left: 50%;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  z-index: 70;
+  min-height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: 16px;
+  border: none;
+  background: var(--dock);
+  color: var(--on-dock);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  animation: es-bar-in 0.4s cubic-bezier(0.3, 1.35, 0.45, 1) both;
+}
+.es-bar-tab::before {
+  content: "";
+  position: absolute;
+  inset: -6px -2px;
+}
+.es-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--over);
+  animation: es-live 1.6s ease-in-out infinite;
+}
+@keyframes es-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Toasts: the same dark slip as Home's, from anywhere in the app. */
+.es-toasts {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+  width: min(100% - 48px, 382px);
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.es-toast {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  min-height: 48px;
+  border-radius: 16px;
+  background: var(--dock);
+  color: var(--on-dock);
+  pointer-events: auto;
+  touch-action: pan-y;
+  animation: es-toast-in 0.45s cubic-bezier(0.3, 1.4, 0.45, 1);
+}
+.es-toast[data-leaving] { animation: es-toast-out 0.22s ease-in both; }
+:root.dark .es-toast { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+@keyframes es-toast-out { to { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.es-toast-mark { width: 22px; height: 22px; flex: none; }
+.es-toast-text { flex: 1; font-size: 14px; line-height: 1.3; }
+.es-toast-act {
+  min-height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--undo);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  flex: none;
+}
+.es-toast-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: color-mix(in srgb, var(--on-dock) 35%, transparent);
+  transform-origin: left;
+  animation: es-toast-timer linear forwards;
+}
+@keyframes es-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Long reading (Terms, Privacy): the paper's own type, a measure you can read. */
+.es-legal {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 22px calc(48px + env(safe-area-inset-bottom, 0px));
+}
+.es-legal h1 { font-size: 30px; letter-spacing: -0.8px; margin: 18px 0 6px; font-weight: 600; }
+.es-legal h2 { font-size: 16.5px; margin: 0 0 8px; font-weight: 650; color: var(--ink); }
+.es-legal section { display: flex; flex-direction: column; gap: 26px; }
+.es-legal p,
+.es-legal li { font-size: 14.5px; line-height: 1.62; color: var(--ink-2); }
+.es-legal ul { list-style: disc; padding-left: 18px; margin: 8px 0 0; }
+.es-legal a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .es-art *,
+  .es-art,
+  .es-bar,
+  .es-bar-tab,
+  .es-toast,
+  .es-notice-page .es-notice-body,
+  .es-live-dot {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+  }
+  .es-toast-timer { animation: none; }
+  .es-spin { animation-duration: 2.4s; }
 }

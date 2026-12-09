@@ -17,10 +17,9 @@ function readComponent(relativePath: string): string {
 describe("ConflictReviewSheet contract", () => {
   const src = readComponent("components/sync/ConflictReviewSheet.tsx");
 
-  test("renders inside a focus-trapped, reduced-motion BottomSheet", () => {
-    // BottomSheet provides role=dialog, useFocusTrap, and useReducedMotion.
-    expect(src).toContain("BottomSheet");
-    expect(src).toMatch(/from\s+["']@\/components\/ui\/BottomSheet["']/);
+  test("renders inside the paper Sheet, and cannot be dismissed without a choice", () => {
+    expect(src).toMatch(/import \{ Sheet \} from "@\/components\/you\/parts"/);
+    expect(src).toContain("dismissible={false}");
   });
 
   test("opens exactly when there is a pending money conflict", () => {
@@ -51,14 +50,13 @@ describe("ConflictReviewSheet contract", () => {
     expect(src).toContain("formatCurrency(current.serverValue)");
   });
 
-  test("uses design-system tokens only (no hard-coded hex)", () => {
-    expect(src).toContain("var(--surface-secondary)");
-    expect(src).toContain("var(--warning-soft)");
-    expect(src).toContain("var(--text-inverse)");
-    expect(src).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+  test("uses paper tokens only (no hard-coded hex)", () => {
+    expect(src).toContain("var(--card)");
+    expect(src).toContain("var(--edge)");
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,6}/);
   });
 
-  test("action buttons meet the 48px touch-target minimum", () => {
-    expect(src).toContain("min-h-[48px]");
+  test("each choice is a whole slip, far past the 48px touch-target minimum", () => {
+    expect(src).toContain("minHeight: 112");
   });
 });

@@ -155,9 +155,10 @@ describe("security: component files", () => {
 // =========== Accessibility: auth complete page ===========
 
 describe("auth complete page", () => {
-  test("uses CSS variable tokens", () => {
+  test("is a paper page (tokens come from NoticePage and parts)", () => {
     const src = readSrc("app/auth/complete/page.tsx");
-    expect(src).toMatch(/var\(--/);
+    expect(src).toContain("<NoticePage");
+    expect(src).not.toMatch(/var\(--(accent|text-inverse|surface)/);
   });
 });
 

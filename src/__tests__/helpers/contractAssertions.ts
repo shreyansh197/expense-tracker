@@ -11,7 +11,8 @@ import * as path from "path";
 
 /** Read a file relative to `src/` (e.g. `components/ui/DataTableView.tsx`). */
 export function readSource(relativePath: string): string {
-  return fs.readFileSync(path.resolve(__dirname, "..", "..", relativePath), "utf-8");
+  // Windows checkouts (core.autocrlf) give CRLF; assertions are written in LF.
+  return fs.readFileSync(path.resolve(__dirname, "..", "..", relativePath), "utf-8").replace(/\r\n/g, "\n");
 }
 
 /** Remove block, line, and JSX comments so assertions only see executable code. */
@@ -72,7 +73,7 @@ export function expectReducedMotionAware(src: string): void {
 
 /** Interactive controls meet the ≥ 44 × 44 px target (DESIGN_SYSTEM §17.1). */
 export function expectTouchTargets(src: string): void {
-  expect(src).toMatch(/min-h-\[4[48]px\]|min-h-11|min-h-12|\bh-11\b|\bh-12\b|min-w-\[44px\]|\bh-\[44px\]/);
+  expect(src).toMatch(/min-h-\[4[48]px\]|min-h-11|min-h-12|\bh-11\b|\bh-12\b|min-w-\[44px\]|\bh-\[44px\]|minHeight: (4[4-9]|[5-9]\d|1\d\d)\b/);
 }
 
 /** No hard-coded hex colours outside `var(--token, #fallback)` fallbacks. */

@@ -68,6 +68,8 @@ import {
   restoreDiscardedMutation,
   onDeadLetterChange,
   MAX_MUTATION_ATTEMPTS,
+  REJECT_LIMIT,
+  STUCK_AFTER_MS,
 } from "@/lib/syncEngine";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -272,39 +274,79 @@ describe("workspace isolation across re-auth", () => {
 // ── 5. Dead-letter promotion, retry, discard, undo ────────────────────────
 
 describe("dead-letter queue lifecycle", () => {
-  test("attempts >= MAX_MUTATION_ATTEMPTS promotes the mutation and fires the observable", async () => {
+  test("server trouble (5xx) never dead-letters, however many times it fails", async () => {
     await enqueueMutation(makeMutation(), WORKSPACE_A);
-
-    // Simulate a mutation that has already burned through its retry budget.
-    // We bypass the backoff gate by manually advancing `attempts` and
-    // clearing `nextRetryAt` so pushMutations attempts one more time.
     const row = (await db.mutations.toArray())[0];
-    await db.mutations.update(row.localId!, {
-      attempts: MAX_MUTATION_ATTEMPTS - 1,
-      nextRetryAt: 0,
-    });
-
-    const promotions: number[] = [];
-    const unsub = onDeadLetterChange(() => promotions.push(Date.now()));
+    await db.mutations.update(row.localId!, { attempts: MAX_MUTATION_ATTEMPTS + 20, nextRetryAt: 0 });
 
     mockAuthFetch.mockResolvedValueOnce(serverErrorResponse());
     await pushMutations(WORKSPACE_A);
 
+    expect(await getDeadLetterMutations(WORKSPACE_A)).toHaveLength(0);
+    const after = (await db.mutations.toArray())[0];
+    expect(after.rejections ?? 0).toBe(0);
+    expect(after.attempts).toBe(MAX_MUTATION_ATTEMPTS + 21);
+  });
+
+  test("a change refused REJECT_LIMIT times is promoted and fires the observable", async () => {
+    await enqueueMutation(makeMutation(), WORKSPACE_A);
+    const row = (await db.mutations.toArray())[0];
+    await db.mutations.update(row.localId!, { attempts: 2, rejections: REJECT_LIMIT - 1, nextRetryAt: 0 });
+
+    const promotions: number[] = [];
+    const unsub = onDeadLetterChange(() => promotions.push(Date.now()));
+
+    mockAuthFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: "Validation failed" }), { status: 400 }));
+    await pushMutations(WORKSPACE_A);
+
     const dead = await getDeadLetterMutations(WORKSPACE_A);
     expect(dead).toHaveLength(1);
-    expect(dead[0].attempts).toBe(MAX_MUTATION_ATTEMPTS);
+    expect(dead[0].rejections).toBe(REJECT_LIMIT);
+    expect(dead[0].lastError).toBe("HTTP 400");
     expect(promotions.length).toBeGreaterThanOrEqual(1);
 
     unsub();
+  });
+
+  test("a change waiting over a day while online is shown, but still retried", async () => {
+    await enqueueMutation(makeMutation(), WORKSPACE_A);
+    const row = (await db.mutations.toArray())[0];
+    await db.mutations.update(row.localId!, { attempts: 40, createdAt: Date.now() - STUCK_AFTER_MS - 60_000, nextRetryAt: 0 });
+    expect(await getDeadLetterMutations(WORKSPACE_A)).toHaveLength(1);
+    mockAuthFetch.mockResolvedValueOnce(serverErrorResponse());
+    await pushMutations(WORKSPACE_A);
+    expect(mockAuthFetch).toHaveBeenCalled();
+  });
+
+  test("one malformed change no longer holds back the rest of its batch", async () => {
+    await enqueueMutation(makeMutation(), WORKSPACE_A);
+    await enqueueMutation(makeMutation(), WORKSPACE_A);
+    await enqueueMutation(makeMutation(), WORKSPACE_A);
+    const rows = await db.mutations.toArray();
+    const bad = rows[1].idempotencyKey;
+    // The batch is refused whole; then each is sent alone, and only the bad one is refused.
+    mockAuthFetch.mockResolvedValueOnce(new Response("{}", { status: 400 }));
+    mockAuthFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { mutations: { idempotencyKey: string }[] };
+      const key = body.mutations[0].idempotencyKey;
+      if (key === bad) return new Response("{}", { status: 400 });
+      return new Response(JSON.stringify({ results: [{ idempotencyKey: key, status: "applied" }] }), { status: 200 });
+    });
+    const applied = await pushMutations(WORKSPACE_A);
+    expect(applied).toBe(2);
+    const left = await db.mutations.toArray();
+    expect(left.map((m) => m.idempotencyKey)).toEqual([bad]);
+    expect(left[0].rejections).toBe(1);
   });
 
   test("dead-lettered mutations are skipped by drain until user retries", async () => {
     await enqueueMutation(makeMutation(), WORKSPACE_A);
     const row = (await db.mutations.toArray())[0];
     await db.mutations.update(row.localId!, {
-      attempts: MAX_MUTATION_ATTEMPTS,
+      attempts: 3,
+      rejections: REJECT_LIMIT,
       nextRetryAt: 0,
-      lastError: "HTTP 500",
+      lastError: "HTTP 400",
     });
 
     // Drain must not attempt dead-lettered rows.

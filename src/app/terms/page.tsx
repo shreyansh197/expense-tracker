@@ -1,4 +1,5 @@
 import Link from "next/link";
+import "@/components/paper/paper.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -8,25 +9,19 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <div
-      className="min-h-screen px-6 py-12 max-w-2xl mx-auto"
-      style={{ color: "var(--text-primary)" }}
-    >
-      <Link
-        href="/"
-        className="text-sm mb-8 inline-block"
-        style={{ color: "var(--accent)" }}
-      >
-        ← Back to app
-      </Link>
-      <h1 className="text-3xl font-bold mb-2">Terms of Service</h1>
-      <p className="text-sm mb-8" style={{ color: "var(--text-muted)" }}>
+    <div className="es-home" style={{ background: "var(--paper)" }}>
+      <article className="es-legal">
+      <Link href="/" className="es-mono" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: 11, letterSpacing: "1.6px", color: "var(--ink-3)", textDecoration: "none" }}>
+          ← BACK TO THE APP
+        </Link>
+      <h1 className="es-display">Terms of Service</h1>
+      <p className="es-mono" style={{ fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-3)", margin: "0 0 30px" }}>
         Effective date: January 1, 2025 · Last updated: January 1, 2025
       </p>
 
-      <section className="space-y-6 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+      <section>
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             1. Acceptance
           </h2>
           <p>
@@ -36,7 +31,7 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             2. The Service
           </h2>
           <p>
@@ -47,10 +42,10 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             3. Your Account
           </h2>
-          <ul className="list-disc list-inside space-y-1">
+          <ul>
             <li>You are responsible for keeping your credentials secure.</li>
             <li>You must be at least 13 years old to use ExpenStream.</li>
             <li>You may not share your account with others.</li>
@@ -59,11 +54,11 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             4. Acceptable Use
           </h2>
           <p>You agree not to:</p>
-          <ul className="list-disc list-inside space-y-1 mt-1">
+          <ul>
             <li>Attempt to reverse-engineer, scrape, or abuse the service.</li>
             <li>Use the service for any unlawful purpose.</li>
             <li>Attempt to access other users&apos; data.</li>
@@ -72,14 +67,14 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             5. Your Data
           </h2>
           <p>
             You own your expense data. By using the service you grant us permission to store and process it solely to
             provide the service to you. We do not claim ownership of your data and will not use it for purposes other
             than operating ExpenStream. See our{" "}
-            <Link href="/privacy" style={{ color: "var(--accent)" }}>
+            <Link href="/privacy">
               Privacy Policy
             </Link>{" "}
             for full details.
@@ -87,7 +82,7 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             6. Disclaimers
           </h2>
           <p>
@@ -98,7 +93,7 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             7. Limitation of Liability
           </h2>
           <p>
@@ -109,7 +104,7 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             8. Changes to These Terms
           </h2>
           <p>
@@ -119,7 +114,7 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             9. Governing Law
           </h2>
           <p>
@@ -129,17 +124,18 @@ export default function TermsPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             10. Contact
           </h2>
           <p>
             Questions about these Terms?{" "}
-            <a href="mailto:legal@expenstream.app" style={{ color: "var(--accent)" }}>
+            <a href="mailto:legal@expenstream.app">
               legal@expenstream.app
             </a>
           </p>
         </div>
       </section>
+      </article>
     </div>
   );
 }
