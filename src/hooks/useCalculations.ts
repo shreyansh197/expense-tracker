@@ -23,6 +23,7 @@ import { fetchRates, convert, getFallbackRates } from "@/lib/exchangeRates";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
+import { resolveMonthBudget } from "@/lib/notificationDigest";
 
 export function useCalculations(
   expenses: Expense[],
@@ -77,21 +78,11 @@ export function useCalculations(
   }, [expenses, multiCurrencyEnabled, rates, baseCurrency]);
 
   // Calculate effective budget with per-month override and rollover.
-  const effectiveBudget = useMemo(() => {
-    // Per-month budget override takes priority over global salary
-    // Only use the override if it's a positive number (0 or missing = use salary)
-    const monthKey = `${year}-${String(month).padStart(2, "0")}`;
-    const override = monthlyBudgets?.[monthKey];
-    const baseBudget = (override !== undefined && override > 0) ? override : salary;
-
-    if (!rolloverEnabled || !rolloverHistory) return baseBudget;
-    let pm = month - 1;
-    let py = year;
-    if (pm <= 0) { pm = 12; py -= 1; }
-    const key = `${py}-${String(pm).padStart(2, "0")}`;
-    const rollover = rolloverHistory[key] ?? 0;
-    return addMoney(baseBudget, Math.max(0, rollover));
-  }, [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets]);
+  // Same resolution the push cron uses, so alerts and screen agree.
+  const effectiveBudget = useMemo(
+    () => resolveMonthBudget({ salary, monthlyBudgets, rolloverEnabled, rolloverHistory }, month, year),
+    [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets],
+  );
 
   const monthlyTotal = useMemo(
     () => getMonthlyTotal(normalizedExpenses, month, year),

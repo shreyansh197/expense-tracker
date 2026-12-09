@@ -99,7 +99,12 @@ export function useMonthLedger(): MonthLedger {
     // month's own length — not its gross total, because recurring payments
     // are added back exactly from the schedule and would otherwise be
     // counted twice.
-    const past = historical.months.filter((m) => !(m.month === month && m.year === year));
+    // Months with no entries are months before you started (or a gap), not
+    // months of spending nothing — counting them as zero dragged a new
+    // user's forecast far below what they actually spend.
+    const past = historical.months.filter(
+      (m) => !(m.month === month && m.year === year) && (m.count ?? m.expenses.length) > 0,
+    );
     const history: MonthRate[] = past.map((m) => ({
       month: m.month,
       year: m.year,
