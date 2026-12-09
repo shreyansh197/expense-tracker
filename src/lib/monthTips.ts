@@ -109,7 +109,7 @@ function tipOver(i: TipInput): Tip | null {
  * ones out genuinely brings the rest under the daily share.
  */
 function tipOneOff(i: TipInput): Tip | null {
-  const list = oneOffs(i.expenses).sort((a, b) => b.amount - a.amount);
+  const list = oneOffs(i.expenses).sort((a, b) => subMoney(b.amount, a.amount));
   if (list.length < 4 || i.forecast.completedDays < 3) return null;
 
   const top = list.slice(0, 2);

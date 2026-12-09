@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SUPPORTED_CURRENCIES } from "@/lib/utils";
+import { fromMinor, toMinor } from "@/lib/money";
 import { AmountField, Btn } from "@/components/you/parts";
 import "@/components/paper/paper.css";
 
@@ -29,7 +30,7 @@ export function FirstBudget({ onDone }: { onDone: () => void }) {
   const save = () => {
     const updates: { currency?: string; salary?: number } = {};
     if (code !== settings.currency) updates.currency = code;
-    if (ok) updates.salary = Math.round(amount * 100) / 100;
+    if (ok) updates.salary = fromMinor(toMinor(amount));
     if (Object.keys(updates).length) void updateSettings(updates);
     onDone();
   };

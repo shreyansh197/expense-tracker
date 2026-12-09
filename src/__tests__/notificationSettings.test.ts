@@ -22,37 +22,27 @@ function readComponent(relativePath: string): string {
 }
 
 // =========================================================================
-// TC-SETTINGS-002: Settings page integration contract
+// TC-SETTINGS-002: Notification toggle contract
 // Priority: HIGH | US-SETTINGS-001
+//
+// The redesign retired the settings-page accordion and its NotificationSettings
+// component; the one notification switch is now the evening nudge on the You
+// screen. The page-layout checks (component import, Bell icon, accordion, search
+// entry) went with it. What still holds is the behaviour: the switch drives the
+// push subscription, and saved prefs layer over defaults.
 // =========================================================================
 
-describe("Settings page notification integration", () => {
-  const src = readComponent("app/settings/page.tsx");
+describe("Notification toggle (evening nudge)", () => {
+  const src = readComponent("components/you/useEveningNudge.ts");
 
-  test("TC-SETTINGS-002-01: imports NotificationSettings", () => {
-    expect(src).toContain("NotificationSettings");
-  });
-
-  test("TC-SETTINGS-002-02: has Bell icon import for header", () => {
-    expect(src).toContain("Bell");
-  });
-
-  test("TC-SETTINGS-002-03: has Notifications accordion section", () => {
-    expect(src).toContain("Notifications");
-  });
-
-  test("TC-SETTINGS-002-04: search index includes notifications entry", () => {
-    expect(src).toMatch(/notification/i);
-  });
-
-  test("TC-SETTINGS-002-05: header toggle handles subscribeToPush", () => {
+  test("TC-SETTINGS-002-05: toggle subscribes and unsubscribes push", () => {
     expect(src).toContain("subscribeToPush");
     expect(src).toContain("unsubscribeFromPush");
   });
 
   test("TC-SETTINGS-002-06: uses spread defaults for notification prefs", () => {
     // const base = { ...defaults, ...settings.notificationPrefs }
-    expect(src).toContain("settings.notificationPrefs");
+    expect(src).toContain("...settings.notificationPrefs");
   });
 });
 

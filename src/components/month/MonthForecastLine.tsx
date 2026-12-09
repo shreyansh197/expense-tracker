@@ -58,10 +58,12 @@ function useCountUp(target: number, ms = 650): number {
  */
 export function MonthForecastLine({ ledger, formatCurrency }: MonthForecastLineProps) {
   const { forecast, budget } = ledger;
+  // Hooks run on every render, before any early return, so a month that
+  // ends while this screen is open can't change the hook order.
+  const projectedShown = useCountUp(Math.round(forecast.projected));
   if (forecast.remainingDays <= 0) return null;
 
   const over = budget > 0 && forecast.projected > budget;
-  const projectedShown = useCountUp(Math.round(forecast.projected));
 
   return (
     <section

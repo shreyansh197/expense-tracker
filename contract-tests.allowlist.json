@@ -1,4 +1,4 @@
-﻿{
+{
     "$comment":  "M4 contract-test gate allowlist (docs/CONTRACT_TESTS.md Â§8). Only pure-presentation primitives and non-rendering components belong here. Directory entries end with \u0027/\u0027. Every entry needs a reason; stale entries fail the gate.",
     "threshold":  0.9,
     "entries":  [

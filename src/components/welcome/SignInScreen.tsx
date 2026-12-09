@@ -10,6 +10,7 @@ import { Stamp } from "@/components/paper/Stamp";
 import { Odometer } from "./Odometer";
 import { Folder, Envelope } from "./graphics";
 import { DEMO, ON_TINT } from "./demo";
+import { addMoney } from "@/lib/money";
 import "@/components/paper/paper.css";
 
 /** A budget answered before the account exists is stashed here, and written
@@ -329,7 +330,7 @@ export function SignInScreen() {
                   key={d.label}
                   type="button"
                   className="es-press"
-                  onClick={() => setSpent((s) => s + d.amount)}
+                  onClick={() => setSpent((s) => addMoney(s, d.amount))}
                   style={{ flex: 1, height: 52, border: "none", borderRadius: 14, background: d.tint, color: ON_TINT, fontSize: 14, fontWeight: 600, cursor: "pointer" }}
                 >
                   {d.label} {symbol}

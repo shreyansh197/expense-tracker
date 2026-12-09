@@ -49,7 +49,7 @@ export function CategoryLedger({ ledger, formatCurrency, onPick }: CategoryLedge
   const itemsFor = (category: string) =>
     ledger.expenses
       .filter((e) => e.category === category && !e.deletedAt)
-      .sort((a, b) => b.amount - a.amount)
+      .sort((a, b) => subMoney(b.amount, a.amount))
       .slice(0, SHOWN);
 
   if (full.length === 0) {

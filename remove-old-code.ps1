@@ -192,5 +192,7 @@ if (Test-Path $al) {
   $j = Get-Content $al -Raw | ConvertFrom-Json
   $before = @($j.entries).Count
   $j.entries = @($j.entries | Where-Object { Test-Path -LiteralPath $_.path })
-  if (@($j.entries).Count -ne $before) { $j | ConvertTo-Json -Depth 6 | Set-Content $al -Encoding utf8; Write-Host "Allowlist: removed $($before - @($j.entries).Count) stale entries." }
+  # Windows PowerShell 5.1's "Set-Content -Encoding utf8" prepends a BOM, which JSON.parse
+  # rejects (it broke contracts:check). Write UTF-8 without a BOM instead.
+  if (@($j.entries).Count -ne $before) { [IO.File]::WriteAllText((Resolve-Path $al), ($j | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false)); Write-Host "Allowlist: removed $($before - @($j.entries).Count) stale entries." }
 }

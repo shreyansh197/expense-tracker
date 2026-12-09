@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sumMoney } from "@/lib/money";
+import { subMoney, sumMoney } from "@/lib/money";
 import { ticketStub, TICKET_SMALL } from "@/components/paper/ticket";
 import { SwipeRow } from "@/components/paper/SwipeRow";
 import type { CategoryId, Expense } from "@/types";
@@ -151,7 +151,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
   const ordered = useMemo(() => {
     const list = [...filtered];
     return sort === "largest"
-      ? list.sort((a, b) => b.amount - a.amount)
+      ? list.sort((a, b) => subMoney(b.amount, a.amount))
       : list.sort((a, b) => b.day - a.day || (b.createdAt ?? 0) - (a.createdAt ?? 0));
   }, [filtered, sort]);
 
