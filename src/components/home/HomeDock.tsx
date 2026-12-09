@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { LOGGED_EVENT, MORPH_CLOSE_MS } from "@/components/home/MorphExpenseForm";
 
 interface HomeDockProps {
@@ -34,14 +35,18 @@ const SLOP = 8;
 const SCRUB_RANGE = 72;
 /** Quiet time after the last scroll before a half-way dock settles. */
 const SETTLE_AFTER_MS = 140;
+/** After a change of page, scroll events are the router's jump to the top. */
+const ROUTE_QUIET_MS = 400;
+/** Pulling down this far at the top of a page opens a tucked-in dock. */
+const PULL_OPEN = 28;
 /** How long the plus shows its tick after a save. */
 const TICK_MS = 750;
 
 /** Thin ink outlines, drawn to sit with the paper type rather than a UI kit. */
 function DockIcon({ name }: { name: DockLink["icon"] }) {
   const common = {
-    width: 20,
-    height: 20,
+    width: 22,
+    height: 22,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
@@ -94,17 +99,25 @@ function DockIcon({ name }: { name: DockLink["icon"] }) {
  *
  * When you let go part-way it settles in the direction you were last
  * moving, with a short transition; while your finger is still down it
- * stays exactly where you left it. It is never reopened just because you
- * reached the bottom; scrolling back up, reaching the very top, or changing
- * screen opens it.
+ * stays exactly where you left it.
+ *
+ * The dock outlives the screens, so its size carries across a change of
+ * page: tucked in on Month stays tucked in on You. Only your own scroll
+ * moves it — never the jump to the top a new page makes, never iOS's
+ * rubber-band past either end, never the browser's toolbar sliding in or
+ * out at the bottom (which changes the scroll range, and with it the
+ * position, without you touching anything). Scrolling back up opens it;
+ * so does pulling down at the top, which also works on a page too short
+ * to scroll.
  *
  * Listens in the capture phase so it hears whichever element scrolls — the
  * page on most screens, a receipt list on Home. Horizontal strips, the add
- * form and the dock itself are ignored, and so is iOS's rubber-band past
- * either end.
+ * form and the dock itself are ignored.
  */
 function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname: string) {
   const progress = useRef(0);
+  /** Scroll events after a route change are the router's, not yours. */
+  const quietUntil = useRef(0);
 
   const apply = useCallback(
     (p: number, motion: "scrub" | "settle") => {
@@ -117,13 +130,12 @@ function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname:
     [navRef],
   );
 
-  // A new screen always opens with the full dock.
   useEffect(() => {
-    apply(0, "settle");
-  }, [pathname, apply]);
+    quietUntil.current = performance.now() + ROUTE_QUIET_MS;
+  }, [pathname]);
 
   useEffect(() => {
-    const last = new WeakMap<object, number>();
+    const seen = new WeakMap<object, { y: number; max: number }>();
     let dir = 0;
     let raf = 0;
     let idle: ReturnType<typeof setTimeout> | undefined;
@@ -133,17 +145,32 @@ function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname:
     // finger put it, even if it pauses half-way; it settles on release
     // (or once momentum scrolling stops).
     let touching = false;
+    let pullFrom: number | null = null;
     const settle = () => {
       if (touching) return;
       const p = progress.current;
       if (p > 0 && p < 1) apply(dir > 0 ? 1 : 0, "settle");
     };
-    const onFingerDown = () => {
+    const onFingerDown = (e: TouchEvent) => {
       touching = true;
       clearTimeout(idle);
+      const top = (document.scrollingElement?.scrollTop ?? 0) <= 0;
+      pullFrom = top && e.touches.length === 1 ? e.touches[0].clientY : null;
+    };
+    const onFingerMove = (e: TouchEvent) => {
+      if (pullFrom === null || progress.current === 0) return;
+      if ((document.scrollingElement?.scrollTop ?? 0) > 0) {
+        pullFrom = null;
+        return;
+      }
+      if (e.touches[0].clientY - pullFrom > PULL_OPEN) {
+        pullFrom = null;
+        apply(0, "settle");
+      }
     };
     const onFingerUp = () => {
       touching = false;
+      pullFrom = null;
       clearTimeout(idle);
       idle = setTimeout(settle, SETTLE_AFTER_MS);
     };
@@ -154,17 +181,22 @@ function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname:
       pending = null;
       if (!el) return;
       const max = el.scrollHeight - el.clientHeight;
-      if (max < 120) return; // not a vertical reader
       const y = el.scrollTop;
-      const prev = last.get(el);
-      last.set(el, y);
+      const before = seen.get(el);
+      if (y >= 0 && y <= max) seen.set(el, { y, max });
+      if (max < 120) return; // not a vertical reader
+      if (performance.now() < quietUntil.current) return; // the router, not you
+      if (!before) return; // first sight of this scroller
+      if (y < 0 || y > max) return; // rubber-band past either end
+      // The range itself moved — a toolbar appeared or vanished, content
+      // grew. The position may have shifted with it; you didn't scroll.
+      if (Math.abs(max - before.max) > 1) return;
+      const dy = y - before.y;
+      if (dy === 0) return;
       if (y <= 0) {
         apply(0, "settle");
         return;
       }
-      if (prev === undefined || y > max) return; // first sight, or bounce past the end
-      const dy = y - prev;
-      if (dy === 0) return;
       dir = Math.sign(dy);
       const next = Math.min(1, Math.max(0, progress.current + dy / SCRUB_RANGE));
       if (next !== progress.current) apply(next, "scrub");
@@ -182,11 +214,13 @@ function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname:
 
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("touchstart", onFingerDown, { passive: true });
+    document.addEventListener("touchmove", onFingerMove, { passive: true });
     document.addEventListener("touchend", onFingerUp, { passive: true });
     document.addEventListener("touchcancel", onFingerUp, { passive: true });
     return () => {
       document.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("touchstart", onFingerDown);
+      document.removeEventListener("touchmove", onFingerMove);
       document.removeEventListener("touchend", onFingerUp);
       document.removeEventListener("touchcancel", onFingerUp);
       if (raf) cancelAnimationFrame(raf);
@@ -216,7 +250,7 @@ function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname:
  * The selection slides after you rather than cutting, which is the only
  * thing that tells you they are one strip and not separate buttons.
  */
-export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
+function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { settings } = useSettings();
@@ -288,6 +322,9 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
   };
 
   return (
+    // Carries the paper tokens: the dock lives above the screens, outside
+    // any .es-home, so it brings its own.
+    <div className="es-dock-host">
     <nav
       ref={navRef}
       aria-label="Main"
@@ -370,8 +407,8 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
       >
         <svg
           className="es-dock-plus"
-          width="22"
-          height="22"
+          width="28"
+          height="28"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -383,8 +420,8 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
         </svg>
         <svg
           className="es-dock-check"
-          width="22"
-          height="22"
+          width="28"
+          height="28"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -401,5 +438,78 @@ export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
             day dots already say it in a place built to. */}
       </button>
     </nav>
+    </div>
   );
+}
+
+// ── One dock for the whole app ──────────────────────────────────────
+
+/** The screens that show the dock. Sub-pages (a single setting, a ledger) don't. */
+export const DOCK_ROUTES = ["/", "/analytics", "/business", "/settings"] as const;
+
+interface DockHost {
+  id: number;
+  morphingOrigin: string | null;
+  onAdd: (el: HTMLElement) => void;
+}
+
+const DockContext = createContext<{
+  host: DockHost | null;
+  setHost: (fn: (cur: DockHost | null) => DockHost | null) => void;
+} | null>(null);
+
+/** Layout effects do not run on the server, and warn if you ask them to. */
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * Mounted once, above every screen, in the root providers — so the dock is
+ * built once and stays put while you move between pages, the way a phone's
+ * own tab bar does. Before this each screen drew its own copy, which meant
+ * a fresh dock (and a reset size) on every change of page.
+ */
+export function DockProvider({ children }: { children: React.ReactNode }) {
+  const [host, setHostState] = useState<DockHost | null>(null);
+  const setHost = useCallback((fn: (cur: DockHost | null) => DockHost | null) => setHostState(fn), []);
+  const value = useMemo(() => ({ host, setHost }), [host, setHost]);
+  const pathname = usePathname();
+  const { isAuthenticated } = useAuth();
+  const show = isAuthenticated && (DOCK_ROUTES as readonly string[]).includes(pathname);
+  // What the plus opens belongs to the screen on show; until that screen
+  // has said, a tap does nothing rather than opening the last one's form.
+  const onAdd = useCallback((el: HTMLElement) => host?.onAdd(el), [host]);
+  return (
+    <DockContext.Provider value={value}>
+      {children}
+      {show && <DockBar morphingOrigin={host?.morphingOrigin ?? null} onAdd={onAdd} />}
+    </DockContext.Provider>
+  );
+}
+
+let nextHostId = 1;
+
+/**
+ * What a screen puts where the dock is: it tells the one shared dock what
+ * the plus opens on this screen, and draws nothing itself. Outside a
+ * DockProvider (a test, a storybook) it draws the dock directly.
+ */
+export function HomeDock({ morphingOrigin, onAdd }: HomeDockProps) {
+  const ctx = useContext(DockContext);
+  const [id] = useState(() => nextHostId++);
+  const onAddRef = useRef(onAdd);
+  useIsoLayoutEffect(() => {
+    onAddRef.current = onAdd;
+  }, [onAdd]);
+
+  const setHost = ctx?.setHost;
+  useIsoLayoutEffect(() => {
+    if (!setHost) return;
+    setHost(() => ({ id, morphingOrigin, onAdd: (el) => onAddRef.current(el) }));
+  }, [setHost, id, morphingOrigin]);
+  useIsoLayoutEffect(() => {
+    if (!setHost) return;
+    return () => setHost((cur) => (cur?.id === id ? null : cur));
+  }, [setHost, id]);
+
+  if (!ctx) return <DockBar morphingOrigin={morphingOrigin} onAdd={onAdd} />;
+  return null;
 }

@@ -32,3 +32,13 @@ describe("stripComments", () => {
     expect(out).toContain('"https://x.app"');
   });
 });
+
+describe("readSource", () => {
+  test("reads CRLF files (Windows checkouts) as LF, so multi-line assertions hold", () => {
+    const fs = jest.requireActual<typeof import("fs")>("fs");
+    const spy = jest.spyOn(fs, "readFileSync").mockReturnValueOnce("There is no\r\n  undo.\r\n");
+    const { readSource } = jest.requireActual<typeof import("./helpers/contractAssertions")>("./helpers/contractAssertions");
+    expect(readSource("x.tsx")).toBe("There is no\n  undo.\n");
+    spy.mockRestore();
+  });
+});

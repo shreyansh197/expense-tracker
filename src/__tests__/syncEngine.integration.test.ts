@@ -195,7 +195,13 @@ describe("pushMutations", () => {
     expect(await pushMutations("ws-test-001")).toBe(1);
     const remaining = await db.mutations.toArray();
     expect(remaining.map(m => m.idempotencyKey)).toEqual([rejected.idempotencyKey, missing.idempotencyKey]);
-    expect(remaining.every(m => m.attempts === 1 && m.lastError === "SyncResultError")).toBe(true);
+    expect(remaining.every(m => m.attempts === 1)).toBe(true);
+    // Refused by the server: counted toward REJECT_LIMIT. Unanswered: a plain retry.
+    const [r, u] = remaining;
+    expect(r.rejections).toBe(1);
+    expect(r.lastError).toBe("Rejected");
+    expect(u.rejections ?? 0).toBe(0);
+    expect(u.lastError).toBe("SyncResultError");
 
     for (const mutation of remaining) await db.mutations.update(mutation.localId!, { nextRetryAt: 0 });
     mockAuthFetch.mockImplementation(acknowledgeRequest);

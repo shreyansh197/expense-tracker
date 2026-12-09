@@ -3,7 +3,8 @@
 import { rememberReturn } from "@/lib/returnTo";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Smartphone, Loader2, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
+import { NoticePage, noticeButton } from "@/components/paper/NoticePage";
+import "@/components/paper/paper.css";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { authFetch } from "@/lib/authClient";
 
@@ -50,72 +51,44 @@ export default function DeviceLinkPage() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm card-terrain rounded-2xl p-6">
-          <XCircle className="mx-auto h-10 w-10 mb-4" style={{ color: 'var(--danger)' }} />
-          <h2 className="font-display font-semibold tracking-tight text-xl mb-2 text-center" style={{ color: 'var(--text-primary)' }}>
-            Linking failed.
-          </h2>
-          <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-            {error}
-          </p>
-          <button
-            onClick={() => router.push("/")}
-            className="flex items-center gap-2 mx-auto text-sm text-data hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Go to Dashboard
+      <NoticePage
+        art="torn"
+        kicker="LINK FAILED"
+        title="This phone wasn't linked."
+        actions={
+          <button type="button" style={noticeButton(true)} onClick={() => router.push("/")}>
+            Go to Today
           </button>
-        </div>
-      </div>
+        }
+      >
+        {error.replace(/\.$/, "")}. The link may have expired — make a new one and open it on this phone.
+      </NoticePage>
     );
   }
 
   if (accepted) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm card-terrain rounded-2xl p-6 text-center">
-          <CheckCircle2 className="mx-auto h-10 w-10 mb-4" style={{ color: 'var(--accent)' }} />
-          <h2 className="font-display font-semibold tracking-tight text-xl mb-2" style={{ color: 'var(--text-primary)' }}>
-            Device linked.
-          </h2>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Redirecting to dashboard...
-          </p>
-        </div>
-      </div>
+      <NoticePage art="sealed" kicker="LINKED" title="This phone is linked." busy>
+        Your book is on its way here. Taking you to Today.
+      </NoticePage>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm card-terrain rounded-2xl p-6 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full mx-auto mb-4" style={{ background: 'var(--es-chalk)', border: '1px solid var(--border)' }}>
-          <Smartphone className="h-6 w-6" style={{ color: 'var(--accent)' }} />
-        </div>
-        <h2 className="font-display font-semibold tracking-tight text-2xl mb-2" style={{ color: 'var(--text-primary)' }}>
-          Link this device.
-        </h2>
-        <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-          {isAuthenticated
-            ? "Connecting this device to your workspace..."
-            : "Sign in to link this device to your account."}
-        </p>
-
-        {!isAuthenticated && (
-          <button
-            onClick={handleAccept}
-            className="w-full rounded-full py-3 text-base font-semibold text-on-accent transition-colors"
-            style={{ background: 'var(--accent)' }}
-          >
-            Sign In to Link
+    <NoticePage
+      art="link"
+      kicker="LINK A PHONE"
+      title="Add this phone to your account."
+      busy={isAuthenticated}
+      actions={
+        !isAuthenticated ? (
+          <button type="button" onClick={handleAccept} style={{ ...noticeButton(true), width: "100%" }}>
+            Sign in to link
           </button>
-        )}
-
-        {isAuthenticated && accepting && (
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-data" />
-        )}
-      </div>
-    </div>
+        ) : undefined
+      }
+    >
+      {isAuthenticated ? "Connecting it now." : "Sign in, and this phone will keep the same book as your other one."}
+    </NoticePage>
   );
 }

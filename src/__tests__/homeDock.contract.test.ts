@@ -28,7 +28,7 @@ describe("the dock", () => {
 
   test("it floats: sized to its contents, clear paper either side, the plus never squeezed", () => {
     expect(css).toContain("max-width: calc(100% - 2 * var(--side))");
-    expect(css).toMatch(/--full-w: clamp\(46px, calc\(\(100vw - 2 \* var\(--side\)/);
+    expect(css).toMatch(/--full-w: clamp\(48px, calc\(\(100vw - 2 \* var\(--side\)/);
     // At 320px with Work on, the plus was once squeezed to 21px wide.
     const add = css.slice(css.indexOf(".es-dock .es-dock-add {"), css.indexOf("}", css.indexOf(".es-dock .es-dock-add {")));
     expect(add).toContain("flex: 0 0 auto");
@@ -40,17 +40,40 @@ describe("the dock", () => {
     // CSS variable — every size is computed from it.
     expect(dock).toContain("progress.current + dy / SCRUB_RANGE");
     expect(dock).toContain('nav.style.setProperty("--p"');
-    expect(css).toContain("height: calc(68px - 12px * var(--p))");
-    // Tucked in, every target is still 44px.
-    expect(css).toContain("--tab-h: calc(56px - 12px * var(--p))");
-    expect(css).toContain("--add: calc(56px - 12px * var(--p))");
+    expect(css).toContain("height: calc(76px - 16px * var(--p))");
+    // A 64px plus at rest; tucked in, every target is still 48px.
+    expect(css).toContain("--tab-h: calc(64px - 16px * var(--p))");
+    expect(css).toContain("--add: calc(64px - 16px * var(--p))");
     // Held while the finger is down; settles on release in the last direction.
     expect(dock).toContain("if (touching) return;");
     expect(dock).toContain('apply(dir > 0 ? 1 : 0, "settle")');
-    // Never thrown open by reaching the bottom; the iOS bounce is ignored.
+    // Never thrown open by reaching the bottom: the iOS bounce is not
+    // recorded as a position, and a change in the scroll range (the
+    // browser toolbar at the bottom) is not read as you scrolling.
     expect(dock).not.toMatch(/max - 4/);
-    expect(dock).toContain("y > max) return;");
+    expect(dock).toContain("if (y >= 0 && y <= max) seen.set(el, { y, max });");
+    expect(dock).toContain("if (Math.abs(max - before.max) > 1) return;");
+    // The router's jump to the top of a new page is not your scroll.
+    expect(dock).toContain("quietUntil.current = performance.now() + ROUTE_QUIET_MS");
+    // Pulling down at the top opens it, even on a page too short to scroll.
+    expect(dock).toContain("PULL_OPEN");
     expect(dock).toContain("capture: true, passive: true");
+  });
+
+  test("one dock for the whole app, so it never reloads between screens", () => {
+    // Mounted once in the root providers; screens only tell it what the
+    // plus opens. Its size therefore carries across a change of page.
+    const providers = readSource("app/providers.tsx");
+    expect(providers).toContain("<DockProvider>{children}</DockProvider>");
+    expect(dock).toContain("export function DockProvider");
+    expect(dock).toContain("if (!ctx) return <DockBar");
+    expect(dock).not.toMatch(/apply\(0, "settle"\);\n  \}, \[pathname/);
+    // It sits outside every .es-home, so it carries the paper tokens itself.
+    expect(dock).toContain('<div className="es-dock-host">');
+    expect(css).toMatch(/\.es-home,\n\.es-dock-host \{\n  --paper/);
+    expect(css).toMatch(/:root\.dark \.es-home,\n:root\.dark \.es-dock-host \{/);
+    // And the shell no longer blanks to paper on a client-side page change.
+    expect(readSource("components/layout/AppShell.tsx")).toContain("useState(startedInThisTab)");
   });
 
   test("a new spend lands as a tick on the plus", () => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import "@/components/paper/paper.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -8,25 +9,19 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div
-      className="min-h-screen px-6 py-12 max-w-2xl mx-auto"
-      style={{ color: "var(--text-primary)" }}
-    >
-      <Link
-        href="/"
-        className="text-sm mb-8 inline-block"
-        style={{ color: "var(--accent)" }}
-      >
-        ← Back to app
-      </Link>
-      <h1 className="text-3xl font-bold mb-2">Privacy Policy</h1>
-      <p className="text-sm mb-8" style={{ color: "var(--text-muted)" }}>
+    <div className="es-home" style={{ background: "var(--paper)" }}>
+      <article className="es-legal">
+      <Link href="/" className="es-mono" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: 11, letterSpacing: "1.6px", color: "var(--ink-3)", textDecoration: "none" }}>
+          ← BACK TO THE APP
+        </Link>
+      <h1 className="es-display">Privacy Policy</h1>
+      <p className="es-mono" style={{ fontSize: 11, letterSpacing: "1.2px", color: "var(--ink-3)", margin: "0 0 30px" }}>
         Effective date: January 1, 2025 · Last updated: January 1, 2025
       </p>
 
-      <section className="space-y-6 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+      <section>
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             1. Overview
           </h2>
           <p>
@@ -36,10 +31,10 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             2. Data We Collect
           </h2>
-          <ul className="list-disc list-inside space-y-1">
+          <ul>
             <li><strong>Account data</strong> – email address and hashed password used to authenticate you.</li>
             <li><strong>Expense records</strong> – amounts, dates, categories, and optional remarks you enter.</li>
             <li><strong>Settings &amp; preferences</strong> – currency, categories, budget limits, and notification preferences.</li>
@@ -55,10 +50,10 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             3. Data We Do Not Collect
           </h2>
-          <ul className="list-disc list-inside space-y-1">
+          <ul>
             <li>We do not collect payment card numbers or bank credentials.</li>
             <li>We do not sell your data to third parties.</li>
             <li>We do not use third-party advertising SDKs.</li>
@@ -67,7 +62,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             4. How We Use Your Data
           </h2>
           <p>
@@ -77,7 +72,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             5. Data Storage &amp; Security
           </h2>
           <p>
@@ -89,7 +84,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             6. Local Storage
           </h2>
           <p>
@@ -99,7 +94,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             7. Your Rights
           </h2>
           <p>
@@ -109,7 +104,7 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             8. Changes to This Policy
           </h2>
           <p>
@@ -119,18 +114,19 @@ export default function PrivacyPage() {
         </div>
 
         <div>
-          <h2 className="text-base font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
+          <h2>
             9. Contact
           </h2>
           <p>
             Questions about this policy? Email us at{" "}
-            <a href="mailto:privacy@expenstream.app" style={{ color: "var(--accent)" }}>
+            <a href="mailto:privacy@expenstream.app">
               privacy@expenstream.app
             </a>
             .
           </p>
         </div>
       </section>
+      </article>
     </div>
   );
 }

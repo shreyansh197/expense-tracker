@@ -22,7 +22,7 @@ export function HomeToast({ text, color, onUndo }: HomeToastProps) {
         left: "50%",
         transform: "translateX(-50%)",
         width: "min(100% - 48px, 382px)",
-        bottom: `calc(96px + env(safe-area-inset-bottom, 0px))`,
+        bottom: `calc(106px + env(safe-area-inset-bottom, 0px))`,
         display: "flex",
         alignItems: "center",
         gap: 10,

@@ -533,6 +533,36 @@ export function generateUUID(): string {
  */
 export const MAX_MUTATION_ATTEMPTS = 8;
 
+/**
+ * When a change is put in front of the user — rarely, and only when the
+ * app cannot fix it itself and it might otherwise never reach the account.
+ *
+ *  - Refused by the server REJECT_LIMIT times (400/409/413/422, or a
+ *    per-change "error" in a 200): it will not go as it is. Held, shown.
+ *  - Still waiting after STUCK_AFTER_MS while online: shown, still retried.
+ *
+ * Offline, timeouts, 5xx, 429 and an expired sign-in are the network's or
+ * the server's trouble, not the change's: retried quietly, without limit.
+ * (MAX_MUTATION_ATTEMPTS is kept for older callers; it no longer stops retries.)
+ */
+export const REJECT_LIMIT = 3;
+export const STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
+const PERMANENT_STATUSES = new Set([400, 409, 413, 422]);
+
+export function isPermanentFailure(status?: number): boolean {
+  return typeof status === "number" && PERMANENT_STATUSES.has(status);
+}
+
+export function isStuck(
+  m: Pick<IDBMutation, "rejections" | "attempts" | "createdAt">,
+  now = Date.now(),
+  // Unknown counts as online: only a definite "offline" hides a stuck change.
+  online = typeof navigator === "undefined" || navigator.onLine !== false,
+): boolean {
+  if ((m.rejections ?? 0) >= REJECT_LIMIT) return true;
+  return online && (m.attempts ?? 0) > 0 && now - (m.createdAt ?? now) > STUCK_AFTER_MS;
+}
+
 /** Exponential backoff base (ms) — first retry waits 1s. */
 const BACKOFF_BASE_MS = 1_000;
 /** Cap for exponential backoff — matches acceptance criteria (≤ 30s). */
@@ -1040,8 +1070,9 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
     const now = Date.now();
     const eligible = allMutations.filter(m => {
       if (isUnsendable(m)) return false;
-      // Dead-lettered mutations — skip until user retries them explicitly.
-      if ((m.attempts ?? 0) >= MAX_MUTATION_ATTEMPTS) return false;
+      // Refused by the server REJECT_LIMIT times — held until the user
+      // retries it. Anything else keeps retrying, without limit.
+      if ((m.rejections ?? 0) >= REJECT_LIMIT) return false;
       // Backoff — not yet time to retry.
       if ((m.nextRetryAt ?? 0) > now) return false;
       return true;
@@ -1051,7 +1082,7 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
       // the next drain at the earliest nextRetryAt so we don't wait for the
       // slow-poll tick.
       const deferred = allMutations.filter(m =>
-        (m.attempts ?? 0) < MAX_MUTATION_ATTEMPTS && (m.nextRetryAt ?? 0) > now
+        (m.rejections ?? 0) < REJECT_LIMIT && (m.nextRetryAt ?? 0) > now
       );
       if (deferred.length > 0) {
         const earliest = Math.min(...deferred.map(m => m.nextRetryAt ?? 0));
@@ -1065,93 +1096,129 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
     syncLog("push", `Pushing ${mutations.length} mutations for workspace=${wid.slice(0,8)}…`);
 
     let applied = 0;
+
+    /** Decrypt, post, and time one batch. */
+    const post = async (batch: IDBMutation[]): Promise<Response> => {
+      // Decrypt any encrypted mutation data before sending to server
+      const decryptedBatch = await Promise.all(
+        batch.map(async (m) => {
+          let data = m.data;
+          if (data && typeof data.__enc === "string") {
+            try {
+              data = await decryptJSON<Record<string, unknown>>(data.__enc as string);
+            } catch {
+              syncWarn("push", `Failed to decrypt mutation ${m.idempotencyKey}, sending as-is`);
+            }
+          }
+          return { ...m, data };
+        })
+      );
+      const payload = {
+        workspaceId: wid,
+        mutations: decryptedBatch.map(m => ({
+          table: m.table,
+          operation: m.operation,
+          id: m.id,
+          data: m.data,
+          idempotencyKey: m.idempotencyKey,
+          ...(m.conflict ? { conflict: m.conflict } : {}),
+        })),
+      };
+      const pushStart = Date.now();
+      const res = await authFetch("/api/sync/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: netTimeout(PUSH_MS),
+      });
+      // Update rolling RTT average for adaptive echo suppression
+      const rtt = Date.now() - pushStart;
+      _measuredRtt = _measuredRtt > 0 ? _measuredRtt * 0.7 + rtt * 0.3 : rtt;
+      return res;
+    };
+
+    /**
+     * Settle a 200 response: delete what the server took, record what it
+     * refused (with its reason), and leave what it did not answer for a
+     * plain retry. Returns false if anything failed.
+     */
+    const settle = async (batch: IDBMutation[], res: Response): Promise<boolean> => {
+      const body: unknown = await res.json();
+      const results = typeof body === "object" && body !== null && "results" in body
+        && Array.isArray(body.results) ? body.results : [];
+      const acknowledgements = new Map<string, string[]>();
+      const reasons = new Map<string, string>();
+      for (const result of results) {
+        if (typeof result !== "object" || result === null ||
+            typeof result.idempotencyKey !== "string" || typeof result.status !== "string") continue;
+        const statuses = acknowledgements.get(result.idempotencyKey) ?? [];
+        statuses.push(result.status);
+        acknowledgements.set(result.idempotencyKey, statuses);
+        if (result.status === "error") {
+          reasons.set(result.idempotencyKey, typeof result.error === "string" ? result.error : "");
+        }
+      }
+      const succeeded = batch.filter(m => {
+        const statuses = acknowledgements.get(m.idempotencyKey);
+        return statuses?.length === 1 && (statuses[0] === "applied" || statuses[0] === "skipped");
+      });
+      const succeededKeys = new Set(succeeded.map(m => m.idempotencyKey));
+      const processedLocalIds = succeeded.map(m => m.localId!).filter(Boolean);
+      if (processedLocalIds.length > 0) {
+        await db.mutations.bulkDelete(processedLocalIds);
+      }
+      applied += succeeded.length;
+      _counters = { ..._counters, pushBatches: _counters.pushBatches + 1, lastPushAt: Date.now() };
+      _emitCounters();
+      const rejected = batch.filter(m => !succeededKeys.has(m.idempotencyKey) && reasons.has(m.idempotencyKey));
+      const unanswered = batch.filter(m => !succeededKeys.has(m.idempotencyKey) && !reasons.has(m.idempotencyKey));
+      if (rejected.length === 0 && unanswered.length === 0) return true;
+      syncErr("push", `${rejected.length + unanswered.length} mutations were rejected or not acknowledged`);
+      _recordFailure("push", "Mutation rejected or not acknowledged");
+      const error = new Error("Mutation rejected or not acknowledged");
+      error.name = "SyncResultError";
+      if (rejected.length) await _recordBatchFailure(rejected, undefined, error, reasons);
+      if (unanswered.length) await _recordBatchFailure(unanswered, undefined, error);
+      return false;
+    };
+
     for (let i = 0; i < mutations.length; i += 100) {
       const batch = mutations.slice(i, i + 100);
       try {
-        // Decrypt any encrypted mutation data before sending to server
-        const decryptedBatch = await Promise.all(
-          batch.map(async (m) => {
-            let data = m.data;
-            if (data && typeof data.__enc === "string") {
-              try {
-                data = await decryptJSON<Record<string, unknown>>(data.__enc as string);
-              } catch {
-                syncWarn("push", `Failed to decrypt mutation ${m.idempotencyKey}, sending as-is`);
-              }
-            }
-            return { ...m, data };
-          })
-        );
-        const payload = {
-          workspaceId: wid,
-          mutations: decryptedBatch.map(m => ({
-            table: m.table,
-            operation: m.operation,
-            id: m.id,
-            data: m.data,
-            idempotencyKey: m.idempotencyKey,
-            ...(m.conflict ? { conflict: m.conflict } : {}),
-          })),
-        };
         syncLog("push", `Sending batch ${i/100 + 1}: ${batch.length} mutations`, batch.map(m => `${m.table}:${m.operation}:${m.id?.slice(0,8)}`));
-        const pushStart = Date.now();
-        const res = await authFetch("/api/sync/commit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: netTimeout(PUSH_MS),
-        });
-        // Update rolling RTT average for adaptive echo suppression
-        const rtt = Date.now() - pushStart;
-        _measuredRtt = _measuredRtt > 0 ? _measuredRtt * 0.7 + rtt * 0.3 : rtt;
+        const res = await post(batch);
         if (res.ok) {
-          const body: unknown = await res.json();
-          const results = typeof body === "object" && body !== null && "results" in body
-            && Array.isArray(body.results) ? body.results : [];
-          const acknowledgements = new Map<string, string[]>();
-          for (const result of results) {
-            if (typeof result !== "object" || result === null ||
-                typeof result.idempotencyKey !== "string" || typeof result.status !== "string") continue;
-            const statuses = acknowledgements.get(result.idempotencyKey) ?? [];
-            statuses.push(result.status);
-            acknowledgements.set(result.idempotencyKey, statuses);
-          }
-          const succeeded = batch.filter(m => {
-            const statuses = acknowledgements.get(m.idempotencyKey);
-            return statuses?.length === 1 && (statuses[0] === "applied" || statuses[0] === "skipped");
-          });
-          const succeededKeys = new Set(succeeded.map(m => m.idempotencyKey));
-          const failed = batch.filter(m => !succeededKeys.has(m.idempotencyKey));
-          const processedLocalIds = succeeded.map(m => m.localId!).filter(Boolean);
-          if (processedLocalIds.length > 0) {
-            await db.mutations.bulkDelete(processedLocalIds);
-          }
-          applied += succeeded.length;
-          _counters = { ..._counters, pushBatches: _counters.pushBatches + 1, lastPushAt: Date.now() };
-          _emitCounters();
-          if (failed.length > 0) {
-            syncErr("push", `${failed.length} mutations were rejected or not acknowledged`);
-            _recordFailure("push", "Mutation rejected or not acknowledged");
-            const error = new Error("Mutation rejected or not acknowledged");
-            error.name = "SyncResultError";
-            await _recordBatchFailure(failed, undefined, error);
-            break;
-          }
-        } else {
-          const bodyText = await res.text().catch(() => "");
-          syncErr("push", `HTTP ${res.status} from /api/sync/commit:`, bodyText);
-          _recordFailure("push", `HTTP ${res.status}`);
-          if (res.status === 403) {
-            _notifyAccessDenied(wid);
-            break;
-          }
-          // 400 = bad request (validation failure) — log details but DON'T delete,
-          // these mutations have valid UUIDs so the issue may be transient (schema mismatch etc.)
-          // 401 = needs token refresh — authFetch already retried, so give up for this cycle
-          // Other = server error, retry later
-          await _recordBatchFailure(batch, res.status);
+          if (!(await settle(batch, res))) break;
+          continue;
+        }
+        const bodyText = await res.text().catch(() => "");
+        syncErr("push", `HTTP ${res.status} from /api/sync/commit:`, bodyText);
+        _recordFailure("push", `HTTP ${res.status}`);
+        if (res.status === 403) {
+          _notifyAccessDenied(wid);
           break;
         }
+        if (isPermanentFailure(res.status) && batch.length > 1) {
+          // One malformed change fails the whole request. Send them one at a
+          // time, once, so only the bad one is held back and the rest go.
+          syncWarn("push", `Batch of ${batch.length} rejected (HTTP ${res.status}) — isolating`);
+          for (const m of batch) {
+            try {
+              const one = await post([m]);
+              if (one.ok) await settle([m], one);
+              else await _recordBatchFailure([m], one.status);
+            } catch (err) {
+              await _recordBatchFailure([m], undefined, err);
+            }
+          }
+          break;
+        }
+        // 400/409/413/422 = this change as sent will not be accepted: counts
+        // toward REJECT_LIMIT. 401 = needs token refresh (authFetch already
+        // retried). 408/429/5xx = the server's trouble, not the change's:
+        // retry with backoff, without limit.
+        await _recordBatchFailure(batch, res.status);
+        break;
       } catch (err) {
         const log = isNetworkBlip(err) ? syncWarn : syncErr;
         log("push", "Network error during push:", err);
@@ -1215,7 +1282,8 @@ export async function getDeadLetterMutations(workspaceId?: string): Promise<IDBM
   const wid = workspaceId ?? getActiveWorkspaceId();
   if (!wid) return [];
   const all = await db.mutations.where("workspaceId").equals(wid).toArray();
-  return all.filter(m => (m.attempts ?? 0) >= MAX_MUTATION_ATTEMPTS);
+  const now = Date.now();
+  return all.filter(m => isStuck(m, now));
 }
 
 /**
@@ -1227,6 +1295,7 @@ export async function retryDeadLetter(localId: number): Promise<boolean> {
   if (!mutation) return false;
   await db.mutations.update(localId, {
     attempts: 0,
+    rejections: 0,
     nextRetryAt: 0,
     lastError: null,
   });
@@ -1263,6 +1332,7 @@ export async function restoreDiscardedMutation(mutation: IDBMutation): Promise<v
   await db.mutations.add({
     ...rest,
     attempts: 0,
+    rejections: 0,
     nextRetryAt: 0,
     lastError: null,
   });
@@ -1304,31 +1374,50 @@ let _retryDrainTimeout: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Persist a batch failure: bump `attempts`, compute exponential backoff with
- * jitter, and persist `lastError`. Mutations that cross the MAX_MUTATION_ATTEMPTS
+ * jitter, and persist `lastError`. Refusals count toward REJECT_LIMIT; mutations that reach it
  * threshold surface via `onDeadLetterChange`.
  */
 async function _recordBatchFailure(
   batch: IDBMutation[],
   status?: number,
   err?: unknown,
+  reasons?: Map<string, string>,
 ): Promise<void> {
   const now = Date.now();
-  const lastError = _redactPushError(err, status);
+  const redacted = _redactPushError(err, status);
   let deadLetterPromoted = false;
+  const firstRejections: { m: IDBMutation; reason: string }[] = [];
   await db.transaction("rw", db.mutations, async () => {
     for (const m of batch) {
       if (!m.localId) continue;
+      const reason = reasons?.get(m.idempotencyKey);
+      const permanent = reason !== undefined || isPermanentFailure(status);
       const attempts = (m.attempts ?? 0) + 1;
-      const wasDeadLettered = (m.attempts ?? 0) >= MAX_MUTATION_ATTEMPTS;
-      const isDeadLettered = attempts >= MAX_MUTATION_ATTEMPTS;
-      if (!wasDeadLettered && isDeadLettered) deadLetterPromoted = true;
+      const rejections = (m.rejections ?? 0) + (permanent ? 1 : 0);
+      if (permanent && rejections === 1) firstRejections.push({ m, reason: reason || redacted });
+      if (permanent && rejections === REJECT_LIMIT) deadLetterPromoted = true;
       await db.mutations.update(m.localId, {
         attempts,
+        rejections,
         nextRetryAt: now + computeBackoffDelay(attempts),
-        lastError,
+        // The server's own reason is a short fixed phrase ("Ledger not found
+        // in workspace") — never a value from the request — so it is kept.
+        lastError: reason === undefined ? redacted : reason ? `Rejected: ${reason.slice(0, 80)}` : "Rejected",
       });
     }
   });
+  // A refusal is almost always a bug; the developer hears about it the
+  // first time, with what kind of change and why — never its contents.
+  for (const { m, reason } of firstRejections) {
+    try {
+      Sentry.captureMessage("sync.mutation.rejected", {
+        level: "warning",
+        tags: { table: m.table, operation: m.operation, status: status ? String(status) : "result" },
+        extra: { reason },
+        fingerprint: ["sync.mutation.rejected", m.table, m.operation, reason],
+      });
+    } catch { /* reporting must never break sync */ }
+  }
   if (deadLetterPromoted) _notifyDeadLetterChange();
 
   // Schedule a targeted retry so we don't wait for the slow-poll tick.

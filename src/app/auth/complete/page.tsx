@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { setAuthState } from "@/lib/authClient";
 import { switchSettingsUser } from "@/hooks/useSettings";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { NoticePage } from "@/components/paper/NoticePage";
+import { Btn, Field, Said } from "@/components/you/parts";
+import "@/components/paper/paper.css";
 
 /**
  * /auth/complete
@@ -56,92 +59,59 @@ export default function AuthCompletePage() {
   }, [router]);
 
   if (challengeToken) {
+    const submit = async () => {
+      if (verifying) return;
+      setVerifying(true);
+      setError("");
+      try {
+        const result = await loginWith2FA(challengeToken, code.trim());
+        if (result.error) setError(result.error);
+        else router.replace("/");
+      } catch {
+        setError("Couldn't check that code. Try again.");
+      } finally {
+        setVerifying(false);
+      }
+    };
     return (
-      <main className="flex min-h-screen items-center justify-center p-6" style={{ background: "var(--surface)" }}>
-        <form className="w-full max-w-sm space-y-4" onSubmit={async (event) => {
-          event.preventDefault();
-          if (verifying) return;
-          setVerifying(true);
-          setError("");
-          try {
-            const result = await loginWith2FA(challengeToken, code.trim());
-            if (result.error) setError(result.error);
-            else router.replace("/");
-          } catch {
-            setError("Could not verify the code. Please try again.");
-          } finally {
-            setVerifying(false);
-          }
-        }}>
-          <h1 className="text-xl font-semibold">Two-factor verification</h1>
-          <label className="block" htmlFor="oauth-2fa-code">Authenticator or recovery code</label>
-          <input id="oauth-2fa-code" autoComplete="one-time-code" required value={code}
-            onChange={(event) => setCode(event.target.value)}
-            className="w-full rounded-xl border p-3" />
-          {error && <p role="alert" style={{ color: "var(--danger-text)" }}>{error}</p>}
-          <button type="submit" disabled={verifying} className="w-full rounded-xl p-3"
-            style={{ background: "var(--accent)", color: "var(--text-inverse)" }}>
-            {verifying ? "Verifying…" : "Verify"}
-          </button>
-          <button type="button" className="w-full p-3" onClick={() => router.replace("/")}>Back to sign in</button>
+      <NoticePage art="key" kicker="TWO-STEP SIGN-IN" title="One more step.">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+          style={{ textAlign: "left", marginTop: -6 }}
+        >
+          <p style={{ margin: 0, textAlign: "center" }}>Enter the 6-digit code from your authenticator, or a recovery code.</p>
+          <Field
+            label="Authenticator or recovery code"
+            value={code}
+            onChange={(v) => {
+              setCode(v);
+              setError("");
+            }}
+            autoComplete="one-time-code"
+            inputMode="text"
+            mono
+            autoFocus
+            onEnter={() => void submit()}
+          />
+          {error && <Said tone="err">{error}</Said>}
+          <Btn kind="ink" type="submit" disabled={verifying || !code.trim()} style={{ width: "100%", marginTop: 18, height: 50, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            {verifying && <span className="es-spin" aria-hidden="true" />}
+            {verifying ? "Checking" : "Continue"}
+          </Btn>
+          <Btn onClick={() => router.replace("/")} style={{ width: "100%", marginTop: 8, height: 46 }}>
+            Back to sign in
+          </Btn>
         </form>
-      </main>
+      </NoticePage>
     );
   }
 
   return (
-    <div
-      className="flex min-h-screen flex-col items-center justify-center gap-6"
-      style={{ background: "var(--es-chalk, #FAF7F2)" }}
-    >
-      {/* ExpenStream wordmark */}
-      <p
-        className="font-display font-semibold tracking-tight text-2xl"
-        style={{
-          color: "var(--accent)",
-          animation: "es-fade-in 0.4s ease forwards",
-        }}
-      >
-        ExpenStream
-      </p>
-
-      {/* Three-dot ambient breath — Watcher signature */}
-      <div className="flex items-center gap-2" aria-label="Signing you in" role="status">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="block rounded-full"
-            style={{
-              width: 7,
-              height: 7,
-              background: "var(--accent)",
-              animation: `es-dot-pulse 1.6s ${i * 0.28}s ease-in-out infinite`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Tagline — delayed fade */}
-      <p
-        className="font-body-terrain text-sm"
-        style={{
-          color: "var(--text-muted)",
-          animation: "es-fade-in 0.5s 0.8s ease both",
-        }}
-      >
-        Getting your space ready.
-      </p>
-
-      <style>{`
-        @keyframes es-fade-in {
-          from { opacity: 0; transform: translateY(4px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes es-dot-pulse {
-          0%, 100% { opacity: 0.3; transform: scale(0.85); }
-          50%       { opacity: 0.8; transform: scale(1.15); }
-        }
-      `}</style>
-    </div>
+    <NoticePage art="printer" kicker="SIGNING IN" title="Getting your book ready." busy>
+      Your entries and settings are on their way to this phone.
+    </NoticePage>
   );
 }

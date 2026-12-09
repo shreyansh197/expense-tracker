@@ -111,6 +111,11 @@ export interface IDBMutation {
   /** Short, redacted description of the last failure (never contains request body / money). */
   lastError?: string | null;
   /**
+   * Times the server refused this change as sent (400/409/413/422, or a
+   * per-change error). Not indexed, so no schema bump: older rows read as 0.
+   */
+  rejections?: number;
+  /**
    * Set only on the corrective upsert enqueued by `resolveMoneyConflict`. Signals
    * to the server that this write resolves a money-field conflict so it can emit a
    * `conflict.resolve.money` audit row. Carries no monetary values (R-8).

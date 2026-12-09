@@ -23,6 +23,9 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+/** Set after the first client render in this tab; read by every later page. */
+let startedInThisTab = false;
+
 /**
  * What every screen sits inside: who you are, whether you are let in, and
  * the money context the screens read from.
@@ -36,11 +39,15 @@ export function AppShell({ children }: AppShellProps) {
   const { isAuthenticated, logout } = useAuth();
   const { settings, updateSettings } = useSettings();
   const pinLock = usePinLock();
-  const [hydrated, setHydrated] = useState(false);
+  // Once the app has started in this tab, a change of page is a client
+  // render and must not blank to paper first — that flash read as every
+  // screen "loading". Only the very first, server-rendered paint waits.
+  const [hydrated, setHydrated] = useState(startedInThisTab);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
 
   useEffect(() => {
+    startedInThisTab = true;
     setHydrated(true);
     migrateOldKeys();
   }, []);
