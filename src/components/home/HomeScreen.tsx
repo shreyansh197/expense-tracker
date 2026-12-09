@@ -20,6 +20,7 @@ import { BubbleCalendar } from "./BubbleCalendar";
 import { DayReceipt } from "./DayReceipt";
 import { QuickLogRow } from "./QuickLogRow";
 import { HomeDock } from "./HomeDock";
+import { MonthBadge } from "./MonthBadge";
 import { HomeToast } from "./HomeToast";
 import { HomeSlipCard } from "./HomeSlipCard";
 import { useHomeSlip, useRecapFilmData } from "./useHomeSlip";
@@ -426,24 +427,27 @@ export function HomeScreen() {
           </button>
           </h1>
 
-          {syncTrouble && (
-            <span
-              role="status"
-              className="es-mono"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                marginRight: 44,
-                fontSize: 11,
-                color: "var(--ink-3)",
-                flex: "none",
-              }}
-            >
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: syncTrouble.dot }} />
-              {syncTrouble.text}
-            </span>
-          )}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flex: "none" }}>
+            {syncTrouble && (
+              <span
+                role="status"
+                className="es-mono"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 11,
+                  color: "var(--ink-3)",
+                  flex: "none",
+                }}
+              >
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: syncTrouble.dot }} />
+                {syncTrouble.text}
+              </span>
+            )}
+            {/* The mark, kept: where the launch splash's ring lands. */}
+            <MonthBadge month={currentMonth} year={currentYear} today={ledger.today || 1} daysInMonth={ledger.daysInMonth} />
+          </div>
         </header>
 
         {showMonth && (

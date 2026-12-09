@@ -11,6 +11,8 @@ import { Odometer } from "./Odometer";
 import { Folder, Envelope } from "./graphics";
 import { DEMO, BUDGET_PRESETS } from "./demo";
 import { addMoney } from "@/lib/money";
+import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
+import { SPLASH_LANDED, splashHasLanded } from "@/components/app/LaunchSplash";
 import "@/components/paper/paper.css";
 
 /** A budget answered before the account exists is stashed here, and written
@@ -238,15 +240,18 @@ export function SignInScreen() {
 
         {step === "launch" && (
           <div key="launch" className="es-page-in" style={{ flex: 1, display: "grid", placeItems: "center" }}>
-            <div style={{ textAlign: "center" }}>
-              <Stamp kind="box" tilt={-3} delay={0.1} size={32} style={{ color: "var(--ink)" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              {/* The mark: the month as a ring, drawn to today. The launch
+                  splash's ring lands here when nobody is signed in. */}
+              <MonthBadgeForSignIn />
+              <p className="es-display" style={{ margin: "22px 0 0", fontSize: 34, lineHeight: 1 }}>
                 ExpenStream
-              </Stamp>
+              </p>
               <p
                 className="es-mono"
-                style={{ margin: "20px 0 0", fontSize: 11, letterSpacing: "2px", color: "var(--ink-3)", animation: "es-card-a 0.4s 0.5s both" }}
+                style={{ margin: "14px 0 0", fontSize: 11, letterSpacing: "2.6px", color: "var(--ink-3)", animation: "es-card-a 0.4s 0.5s both" }}
               >
-                KNOW WHAT YOU CAN SPEND TODAY
+                SPEND BY THE DAY
               </p>
             </div>
           </div>
@@ -768,5 +773,22 @@ function Legal() {
       </Link>
       .
     </p>
+  );
+}
+
+/** The ring on the sign-in screen: today's month, hidden until the splash lands on it. */
+function MonthBadgeForSignIn() {
+  const [shown, setShown] = useState(() => splashHasLanded());
+  useEffect(() => {
+    if (shown) return;
+    const on = () => setShown(true);
+    window.addEventListener(SPLASH_LANDED, on);
+    return () => window.removeEventListener(SPLASH_LANDED, on);
+  }, [shown]);
+  const { p, day, days } = monthProgress();
+  return (
+    <span className="es-month-badge" data-es-mark-target="" data-shown={shown ? "" : undefined} style={{ display: "block" }}>
+      <MonthRing p={p} size={96} label={`ExpenStream. Day ${day} of ${days}.`} />
+    </span>
   );
 }

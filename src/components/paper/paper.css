@@ -1714,3 +1714,89 @@ button.es-srow {
   .es-toast-timer { animation: none; }
   .es-spin { animation-duration: 2.4s; }
 }
+
+/* ── launch splash ─────────────────────────────────────────────────
+
+   The first paint is the launch image itself (paper, an empty ring of
+   dots, dead centre), so nothing jumps when the app takes over. The ring
+   is fixed at the centre the iOS launch images use; the words sit under
+   it. The paper is a layer of its own so it can lift away while the ring
+   flies to its mark. */
+.es-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  color: var(--ink);
+}
+.es-launch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.es-launch-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  height: 150px;
+  margin: -75px 0 0 -75px;
+  transform-origin: 50% 50%;
+  transition: transform 0.56s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.es-launch-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + 75px + 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 0.25s ease-in, transform 0.25s ease-in;
+}
+.es-launch-name { font-size: 34px; line-height: 1; opacity: 0; }
+.es-launch-day { font-size: 11px; letter-spacing: 2.6px; color: var(--ink-3); opacity: 0; }
+.es-launch[data-phase="draw"] .es-launch-name { animation: es-launch-in 0.4s 0.5s ease-out forwards; }
+.es-launch[data-phase="draw"] .es-launch-day { animation: es-launch-in 0.4s 0.64s ease-out forwards; }
+@keyframes es-launch-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.es-launch[data-phase="fly"] .es-launch-name,
+.es-launch[data-phase="fly"] .es-launch-day { opacity: 1; }
+.es-launch-solid {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: es-art-draw 0.45s 0.1s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.es-launch-dot {
+  transform: scale(0);
+  animation: es-launch-thump 0.42s 0.52s cubic-bezier(0.3, 1.5, 0.5, 1) forwards;
+}
+@keyframes es-launch-thump {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+.es-launch[data-phase="fly"],
+.es-launch[data-phase="fade"] { pointer-events: none; }
+.es-launch[data-phase="fly"]::before { opacity: 0; }
+.es-launch[data-phase="fly"] .es-launch-words { opacity: 0; transform: translateY(-8px); }
+.es-launch[data-phase="fade"] { opacity: 0; transition: opacity 0.32s ease-in; }
+
+/* The month badge on Home: hidden until the splash ring lands on it. */
+.es-month-badge { opacity: 0; }
+.es-month-badge[data-shown] { opacity: 1; animation: es-badge-settle 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes es-badge-settle {
+  0% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-launch-solid { animation-duration: 0.01s; animation-delay: 0s; }
+  .es-launch-dot { animation-duration: 0.01s; animation-delay: 0s; }
+  .es-launch-ring, .es-launch::before { transition: none; }
+  .es-month-badge[data-shown] { animation: none; }
+}

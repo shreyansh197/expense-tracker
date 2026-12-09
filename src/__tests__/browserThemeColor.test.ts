@@ -1,29 +1,27 @@
-import { updateBrowserThemeColor } from "@/lib/browserThemeColor";
+import { PAPER, updateBrowserThemeColor } from "@/lib/browserThemeColor";
 
 describe("browser theme color", () => {
   const originalDocument = global.document;
-  const originalGetComputedStyle = global.getComputedStyle;
-
   afterEach(() => {
     global.document = originalDocument;
-    global.getComputedStyle = originalGetComputedStyle;
   });
 
-  test("tracks the resolved page background as it changes", () => {
-    const meta = { content: "" };
-    let background = "#FAF7F2";
+  test("every theme-color tag takes the paper of the chosen theme", () => {
+    const metas = [{ content: "" }, { content: "" }];
+    let dark = false;
     global.document = {
-      documentElement: {},
-      querySelector: () => meta,
+      documentElement: { classList: { contains: (c: string) => c === "dark" && dark } },
+      querySelectorAll: () => metas,
     } as unknown as Document;
-    global.getComputedStyle = jest.fn(() => ({
-      getPropertyValue: () => ` ${background} `,
-    })) as unknown as typeof getComputedStyle;
 
     updateBrowserThemeColor();
-    expect(meta.content).toBe("#FAF7F2");
-    background = "#141C28";
+    expect(metas.map((m) => m.content)).toEqual([PAPER.light, PAPER.light]);
+    dark = true;
     updateBrowserThemeColor();
-    expect(meta.content).toBe("#141C28");
+    expect(metas.map((m) => m.content)).toEqual([PAPER.dark, PAPER.dark]);
+  });
+
+  test("the paper matches the app's tokens and the launch images", () => {
+    expect(PAPER).toEqual({ light: "#eeeae1", dark: "#14130f" });
   });
 });
