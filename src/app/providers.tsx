@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
+import { DockProvider } from "@/components/home/HomeDock";
 import { OfflineScreen } from "@/components/app/OfflineScreen";
 import { SWUpdateListener } from "@/components/pwa/SWUpdateListener";
 import { RecoveryCodeBanner } from "@/components/pwa/RecoveryCodeBanner";
@@ -105,7 +106,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
               <ConflictReviewSheet />
               <RecoveryCodeBanner />
               <AppReviewPrompt />
-              <ConfirmProvider>{children}</ConfirmProvider>
+              <ConfirmProvider>
+                <DockProvider>{children}</DockProvider>
+              </ConfirmProvider>
             </ToastProvider>
           </SyncProvider>
         </AuthProvider>

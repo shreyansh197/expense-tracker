@@ -42,8 +42,9 @@ describe("welcome — sign-in screen, legible in light and dark", () => {
   const css = readSource("components/paper/paper.css");
 
   test("control edges use --edge, defined per theme (3:1 or better on page and card)", () => {
-    expect(css).toMatch(/\.es-home \{[\s\S]*?--edge: #857e70;/);
-    expect(css).toMatch(/:root\.dark \.es-home \{[\s\S]*?--edge: #7a7466;/);
+    // The token blocks also serve the dock, which lives outside .es-home.
+    expect(css).toMatch(/\.es-home,\n\.es-dock-host \{[\s\S]*?--edge: #857e70;/);
+    expect(css).toMatch(/:root\.dark \.es-home,\n:root\.dark \.es-dock-host \{[\s\S]*?--edge: #7a7466;/);
     expect(css).toMatch(/\.es-field-line \{\s*border-bottom: 1\.5px solid var\(--edge\);/);
   });
 
