@@ -65,7 +65,8 @@ describe("the You page", () => {
     for (const f of ["components/you/YouScreen.tsx", "components/you/SubScreen.tsx"]) {
       const src = readSource(f);
       expect(src).toContain('width: "100%"');
-      expect(src).toContain("maxWidth: 430");
+      // 430 on a phone; the iPad widths widen it through --es-col.
+      expect(src).toContain('maxWidth: "var(--es-col, 430px)"');
       expect(src).toContain('boxSizing: "border-box"');
     }
   });

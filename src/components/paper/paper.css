@@ -1945,3 +1945,140 @@ button.es-srow {
 @media (prefers-reduced-motion: reduce) {
   .es-month-stamp { animation: none; }
 }
+
+/* ── iPad: the same paper, given the room ─────────────────────────
+
+   Steps by window width, not by device (useLayoutTier.ts has the same
+   numbers; change both together):
+     under 700   the phone app, untouched
+     700–999     one wider column, the dock still at the bottom
+     1000+       the dock stands at the left edge; Today goes two-up
+     1300+       room for a third zone
+   Split View and Slide Over narrow the window, so an iPad sharing its
+   screen falls back a step on its own. */
+
+:root {
+  --es-col: 430px;
+}
+.es-dock-ring,
+.es-wide-only {
+  display: none;
+}
+/* The two halves of Today are one column on a phone: the wrappers are
+   there only for the iPad, so on a phone they draw no box at all. */
+.es-today-main,
+.es-today-side {
+  display: contents;
+}
+.es-coming {
+  display: none;
+}
+
+@media (min-width: 700px) {
+  :root {
+    --es-col: 600px;
+  }
+  .es-sheet {
+    max-width: var(--es-col);
+  }
+  .es-coming {
+    display: block;
+    margin: 18px 24px 0;
+  }
+}
+
+@media (min-width: 1000px) {
+  .es-wide-only {
+    display: revert;
+  }
+
+  /* Room on the left for the standing dock, on the screens that have it. */
+  body:has(.es-dock) .es-desk-main > .es-home {
+    padding-left: calc(140px + env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+  }
+
+  /* The dock stands up: a tall pill at the left edge, centred on the
+     height, the ring at its head and the plus at its foot. It no longer
+     tucks in as you scroll — there is no thumb to clear on a desk. */
+  .es-dock {
+    --p: 0 !important;
+    --tab-w: 72px;
+    --tab-h: 64px;
+    --add: 72px;
+    --r: 22px;
+    left: calc(24px + env(safe-area-inset-left, 0px));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 92px !important;
+    height: auto;
+    max-width: none;
+    flex-direction: column;
+    padding: 10px;
+    gap: 6px;
+    border-radius: 34px;
+    box-shadow: 0 18px 50px rgba(22, 21, 15, 0.3);
+  }
+  .es-dock-ring {
+    display: block;
+    margin: 8px 0 6px;
+    --ink: var(--on-dock);
+    --ink-4: var(--dock-dim);
+    --paper: var(--dock);
+  }
+  /* 10 padding + 8 + 34 ring + 6 + 6 gap = where the first tab starts. */
+  .es-dock-mark {
+    left: 10px;
+    top: 64px;
+    transform: translateY(calc(var(--i, 0) * (64px + 6px)));
+  }
+  .es-dock .es-dock-add {
+    margin: 18px 0 0;
+    border-radius: 24px;
+  }
+
+  /* Today, two-up: the number and the month on the left, the paper you
+     are holding on the right — the day's receipt, the quick log, and
+     what is coming. Both run the full height of the window. */
+  .es-sheet.es-today {
+    max-width: 1080px;
+    min-height: 100dvh;
+    padding-bottom: 26px;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+    column-gap: 22px;
+    align-items: stretch;
+  }
+  .es-today-main,
+  .es-today-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .es-today-side {
+    padding: calc(30px + env(safe-area-inset-top, 0px)) 24px 0 0;
+    gap: 16px;
+  }
+  .es-today-side .es-pad {
+    padding-inline: 0;
+  }
+  .es-coming {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+  /* The quick log lines up with the receipts above and below it, and
+     scrolls sideways inside the column as it does on a phone. */
+  .es-today-side .es-scroll {
+    padding-inline: 0 !important;
+  }
+}
+@media (min-width: 1000px) {
+  /* The ring moves to the head of the standing dock. */
+  .es-phone-only {
+    display: none;
+  }
+}

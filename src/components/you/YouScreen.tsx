@@ -88,7 +88,8 @@ export function YouScreen() {
           // sized it to the screen, and it takes its max-content width
           // instead — 430 on a 390 phone, clipped by the shell.
           width: "100%",
-          maxWidth: 430,
+          // 430 on a phone, wider on an iPad (paper.css, --es-col).
+          maxWidth: "var(--es-col, 430px)",
           marginInline: "auto",
           boxSizing: "border-box",
           padding: "24px 20px calc(118px + env(safe-area-inset-bottom, 0px))",

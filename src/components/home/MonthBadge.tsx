@@ -18,7 +18,9 @@ export function MonthBadge({
   year,
   today,
   daysInMonth,
+  size = 40,
 }: {
+  size?: number;
   month: number;
   year: number;
   today: number;
@@ -42,7 +44,7 @@ export function MonthBadge({
 
   return (
     <span className="es-month-badge" data-es-mark-target="" data-shown={shown ? "" : undefined} style={{ flex: "none", display: "block" }}>
-      <MonthRing p={p} size={40} today={viewed === current} label={label} />
+      <MonthRing p={p} size={size} today={viewed === current} label={label} />
     </span>
   );
 }

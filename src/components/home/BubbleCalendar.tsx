@@ -9,6 +9,9 @@ interface BubbleCalendarProps {
   selected: number;
   onSelect: (day: number) => void;
   formatCurrency: (n: number) => string;
+  /** An iPad's worth of room: the calendar fills the column's height,
+   *  the dots grow, and each day prints its amount under the dot. */
+  roomy?: boolean;
 }
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -24,6 +27,11 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const DOT_MIN = 20;
 const DOT_MAX = 38;
 const RING_MIN = 22;
+/** With room: big enough to read from arm's length on a stand. */
+const ROOMY = { dotMin: 30, dotMax: 56, ringMin: 32 };
+
+/** "₹1,840" → "1,840": the symbol once in the legend, not under every day. */
+const bare = (s: string) => s.replace(/[^\d.,]/g, "");
 
 /**
  * The month as 31 dots.
@@ -35,7 +43,10 @@ const RING_MIN = 22;
  * same way — so the shape of the rest of the month is visible before it
  * happens. That is the whole legend, and it is printed under the grid.
  */
-export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: BubbleCalendarProps) {
+export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roomy = false }: BubbleCalendarProps) {
+  const dotMin = roomy ? ROOMY.dotMin : DOT_MIN;
+  const dotMax = roomy ? ROOMY.dotMax : DOT_MAX;
+  const ringMin = roomy ? ROOMY.ringMin : RING_MIN;
   const { daysInMonth, today, month, year, summaries, dailyShare } = ledger;
 
   // Dots grow in on first paint, staggered down the month.
@@ -54,7 +65,11 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
   );
 
   return (
-    <section aria-label={`${monthLabel} by day`} className="es-pad" style={{ marginTop: 18 }}>
+    <section
+      aria-label={`${monthLabel} by day`}
+      className="es-pad"
+      style={roomy ? { marginTop: 22, flex: 1, display: "flex", flexDirection: "column", minHeight: 0 } : { marginTop: 18 }}
+    >
       <div
         style={{
           display: "grid",
@@ -74,7 +89,14 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
         ))}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+          gap: 4,
+          ...(roomy ? { flex: 1, gridAutoRows: "minmax(84px, 1fr)" } : null),
+        }}
+      >
         {Array.from({ length: lead }, (_, i) => <span key={`lead-${i}`} aria-hidden="true" />)}
 
         {summaries.map((s) => {
@@ -82,8 +104,8 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
           const planned = day > today ? ledger.plannedTotalFor(day) : 0;
           const spent = s.total;
           const hasSpend = day <= today && spent > 0;
-          const size = hasSpend && grown ? getDotSize(spent, DOT_MIN, DOT_MAX) : 0;
-          const ring = planned > 0 && grown ? getDotSize(planned, RING_MIN, DOT_MAX) : 0;
+          const size = hasSpend && grown ? getDotSize(spent, dotMin, dotMax) : 0;
+          const ring = planned > 0 && grown ? getDotSize(planned, ringMin, dotMax) : 0;
           const isSelected = selected === day;
           const isToday = day === today;
           const tappable = day <= today || planned > 0;
@@ -110,10 +132,13 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
               aria-pressed={isSelected}
               style={{
                 position: "relative",
-                height: 42,
-                borderRadius: 12,
+                height: roomy ? "auto" : 42,
+                borderRadius: roomy ? 16 : 12,
                 display: "grid",
                 placeItems: "center",
+                ...(roomy
+                  ? { gridTemplateRows: `${dotMax}px auto`, rowGap: 5, padding: "6px 4px 6px", alignSelf: "center" }
+                  : null),
                 background: isSelected ? "var(--card)" : "transparent",
                 boxShadow: isSelected
                   ? "inset 0 0 0 1.5px var(--ink)"
@@ -124,6 +149,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
             >
               <span
                 style={{
+                  gridArea: "1 / 1",
                   width: size,
                   height: size,
                   borderRadius: "50%",
@@ -137,7 +163,8 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
               {ring > 0 && (
                 <span
                   style={{
-                    position: "absolute",
+                    position: roomy ? "static" : "absolute",
+                    gridArea: "1 / 1",
                     width: ring,
                     height: ring,
                     borderRadius: "50%",
@@ -150,8 +177,9 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
               )}
               <span
                 style={{
-                  position: "absolute",
-                  fontSize: 11,
+                  position: roomy ? "static" : "absolute",
+                  gridArea: "1 / 1",
+                  fontSize: roomy ? 14 : 11,
                   fontWeight: inDot ? 600 : 500,
                   color: inDot
                     ? "var(--card)"
@@ -162,6 +190,22 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
               >
                 {day}
               </span>
+              {roomy && (
+                <span
+                  className="es-mono"
+                  aria-hidden="true"
+                  style={{
+                    gridArea: "2 / 1",
+                    fontSize: 10.5,
+                    lineHeight: 1,
+                    minHeight: 11,
+                    letterSpacing: "0.02em",
+                    color: hasSpend && s.over ? "var(--over)" : "var(--ink-3)",
+                  }}
+                >
+                  {hasSpend ? bare(formatCurrency(spent)) : planned > 0 ? bare(formatCurrency(planned)) : ""}
+                </span>
+              )}
             </button>
           );
         })}
@@ -198,6 +242,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency }: B
           />
           Recurring, coming up
         </span>
+        {roomy && <span style={{ marginLeft: "auto", color: "var(--ink-4)" }}>Tap a day</span>}
       </div>
     </section>
   );

@@ -33,7 +33,10 @@ describe("LaunchSplash contract", () => {
     expect(gen).toContain("const x = (w - ringPx) / 2;");
   });
   test("lands on the screen's mark, or fades if there is none", () => {
-    expect(src).toContain('document.querySelector<HTMLElement>("[data-es-mark-target]")');
+    // The first mark on screen: Today's header on a phone, the head of the
+    // standing dock on an iPad, where the header's is hidden.
+    expect(src).toContain('document.querySelectorAll<HTMLElement>("[data-es-mark-target]")');
+    expect(src).toContain("el.getBoundingClientRect().width > 0");
     expect(src).toContain('setPhase("fade")');
     expect(src).toContain("window.dispatchEvent(new Event(SPLASH_LANDED))");
   });

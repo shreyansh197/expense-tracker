@@ -19,6 +19,8 @@ import { HeroOdometer } from "./HeroOdometer";
 import { BubbleCalendar } from "./BubbleCalendar";
 import { DayReceipt } from "./DayReceipt";
 import { QuickLogRow } from "./QuickLogRow";
+import { ComingUp } from "./ComingUp";
+import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { HomeDock } from "./HomeDock";
 import { MonthBadge } from "./MonthBadge";
 import { HomeToast } from "./HomeToast";
@@ -68,6 +70,9 @@ export function HomeScreen() {
 
   const [showMonth, setShowMonth] = useState(false);
   const [mode, setMode] = useState<"day" | "month">("day");
+  /** An iPad wide enough for the standing dock: Today goes two-up. */
+  const tier = useLayoutTier();
+  const standing = tier === "desk" || tier === "wide";
   const [selected, setSelected] = useState(0);
   const [selectNonce, setSelectNonce] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -399,7 +404,8 @@ export function HomeScreen() {
 
   return (
     <div className="es-home">
-      <div className="es-sheet">
+      <div className="es-sheet es-today">
+        <div className="es-today-main">
         <header
           className="es-pad"
           style={{
@@ -446,7 +452,9 @@ export function HomeScreen() {
               </span>
             )}
             {/* The mark, kept: where the launch splash's ring lands. */}
+            <span className="es-phone-only">
             <MonthBadge month={currentMonth} year={currentYear} today={ledger.today || 1} daysInMonth={ledger.daysInMonth} />
+            </span>
           </div>
         </header>
 
@@ -558,15 +566,21 @@ export function HomeScreen() {
         <BubbleCalendar
           ledger={ledger}
           selected={day}
+          roomy={tier !== "phone"}
           onSelect={(d) => {
             setSelected(d);
             setSelectNonce((n) => n + 1);
           }}
           formatCurrency={formatCurrency}
         />
+        </div>
 
+        {/* On an iPad this is the right-hand column: the paper you are
+            holding. On a phone the wrapper draws nothing and these simply
+            follow the calendar, as they always have. */}
+        <div className="es-today-side">
         <DayReceipt
-          grow
+          grow={!standing}
           ledger={ledger}
           day={day}
           nonce={selectNonce}
@@ -583,7 +597,12 @@ export function HomeScreen() {
         {/* The chips sit just above the dock, under the thumb. The slack
             between them and the calendar goes to the receipt, which grows
             into it — a taller page rather than a hole in the layout. */}
-        <div style={{ paddingTop: 12 }}>
+        <div style={{ paddingTop: standing ? 0 : 12 }}>
+          {standing && (
+            <span className="es-grp" style={{ display: "block", padding: "0 2px 2px" }}>
+              Log again
+            </span>
+          )}
           <QuickLogRow
             ledger={ledger}
             morphingOrigin={morphingOrigin}
@@ -591,6 +610,17 @@ export function HomeScreen() {
             onRepeat={handleRepeat}
             formatCurrency={formatCurrency}
           />
+        </div>
+
+        <ComingUp
+          ledger={ledger}
+          perDay={needsBudget || !ledger.isCurrentMonth ? null : ledger.perDay}
+          onPick={(d) => {
+            setSelected(d);
+            setSelectNonce((n) => n + 1);
+          }}
+          formatCurrency={formatCurrency}
+        />
         </div>
       </div>
 
