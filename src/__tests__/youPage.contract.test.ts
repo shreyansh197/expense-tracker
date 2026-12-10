@@ -11,9 +11,9 @@ describe("the You page", () => {
     // fourteen sections.
     expect(you).toContain("es-srow");
     expect(you).toContain("es-grp");
-    // On Home and Month a scalloped top means a day torn off the roll.
-    // Nothing is torn on this page.
-    expect(you).not.toContain("es-perf");
+    // A scalloped top means something torn off the roll. On this page
+    // that is one thing only: the member card at the top.
+    expect(you.split("es-perf").length - 1).toBe(1);
     const set = css.slice(css.indexOf(".es-set {"), css.indexOf(".es-srow {"));
     expect(set).toContain("border-radius: 7px");
   });
@@ -43,10 +43,10 @@ describe("the You page", () => {
     // week old is worth less than no stamp at all.
     expect(you).toContain("you.monthsKept >= 2");
     expect(you).toContain("{earned &&");
-    // One mark a month, hollow where it went over: the same grammar as
-    // the day bubbles on Home.
-    expect(you).toContain("you.marks.map");
-    expect(you).toContain("m.over ? \"transparent\" : \"var(--ink)\"");
+    // One stamp a month on the member card: ink under, red over, dashed
+    // for the month still going.
+    expect(you).toContain("you.marks.slice(-9).map");
+    expect(you).toContain('data-state={now ? "going" : m.over ? "over" : "under"}');
   });
 
   test("the stamp is a stamp and not a mascot", () => {

@@ -35,6 +35,12 @@ import "@/components/paper/paper.css";
  * block is the least-changed thing on the page. This way it opens on what
  * you came to change.
  */
+const MONTH_ABBR = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+/** Nothing stamped by hand lands square — and no two land the same. */
+const TILTS = [-7, 5, -3, 8, -6, 4, -8, 6, -2];
+const now0 = new Date();
+const thisMonthKey = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, "0")}`;
+
 export function YouScreen() {
   const { settings, updateSettings } = useSettings();
   const { formatCurrency } = useCurrency();
@@ -91,52 +97,62 @@ export function YouScreen() {
           gap: 16,
         }}
       >
-        <h1
-          className="es-display"
-          style={{ fontSize: 28, margin: "0 0 -3px", padding: "0 4px", letterSpacing: "-0.6px" }}
-        >
-          You
-        </h1>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px", margin: "0 0 -3px" }}>
+          <h1 className="es-display" style={{ fontSize: 28, margin: 0, letterSpacing: "-0.6px" }}>
+            You
+          </h1>
+          {earned && you.since && (
+            <Stamp lead="Keeping it" tilt={-7} delay={0.55} size={13}>
+              SINCE {you.since.slice(-4)}
+            </Stamp>
+          )}
+        </div>
 
-        {earned && (
-          <section className="es-fade" style={{ animationDelay: ".04s" }}>
-            <div className="es-set" style={{ padding: "13px 16px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {/* One mark a month, hollow where it went over. Three
-                      numbers cannot show where a run of good months
-                      broke; a row of marks does it at a glance. */}
-                  <div style={{ display: "flex", gap: 3.5, alignItems: "center", flexWrap: "wrap" }}>
-                    {you.marks.map((m) => (
-                      <span
-                        key={m.key}
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: 3,
-                          flex: "none",
-                          background: m.over ? "transparent" : "var(--ink)",
-                          boxShadow: m.over ? "inset 0 0 0 1.5px var(--over)" : "none",
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <p style={{ fontSize: 12.5, color: "var(--ink-3)", margin: "10px 0 0" }}>
-                    <span className="es-mono" style={{ color: "var(--ink)", fontWeight: 600 }}>
-                      {you.monthsUnder} of {you.monthsKept}
-                    </span>{" "}
-                    months under budget · {you.entries.toLocaleString()} entries
-                  </p>
-                </div>
-                {you.since && (
-                  <Stamp lead="Keeping it" tilt={-7} delay={0.55} size={13}>
-                    SINCE {you.since.slice(-4)}
-                  </Stamp>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
+        {/* The member card: your photo in a polaroid, and one stamp a
+            month — ink where it came in under, red where it went over,
+            dashed for the month still going. A run of good months reads
+            at a glance, and so does the one that broke it. */}
+        <section className="es-fade" style={{ animationDelay: ".04s" }}>
+          <div className="es-perf" />
+          <Link href="/settings/account" className="es-member" aria-label={`${user?.name ?? "Your account"}, account`}>
+            <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <span className="es-polaroid" aria-hidden="true">
+                <PhotoMount src={user?.avatarUrl} size={60} />
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="es-display" style={{ display: "block", fontSize: 21, lineHeight: 1.05 }}>
+                  {user?.name ?? "Your account"}
+                </span>
+                <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-3)", marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {user?.email ?? "Not signed in"}
+                </span>
+              </span>
+              <span className="es-arr" aria-hidden="true">
+                →
+              </span>
+            </span>
+            {you.monthsKept > 0 && (
+              <>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", borderTop: "1px dashed var(--rule)", paddingTop: 12 }}>
+                  <span className="es-grp">Months kept</span>
+                  <span className="es-mono" style={{ fontSize: 12, color: "var(--ink)" }}>
+                    {you.monthsUnder} of {you.monthsKept} under · {you.entries.toLocaleString()} entries
+                  </span>
+                </span>
+                <span className="es-month-stamps" role="img" aria-label={`${you.monthsUnder} of ${you.monthsKept} months under budget`}>
+                  {you.marks.slice(-9).map((m, i, all) => {
+                    const now = i === all.length - 1 && m.key === thisMonthKey;
+                    return (
+                      <span key={m.key} className="es-month-stamp" data-state={now ? "going" : m.over ? "over" : "under"} style={{ "--tilt": `${TILTS[i % TILTS.length]}deg`, animationDelay: `${0.2 + i * 0.05}s` } as React.CSSProperties}>
+                        {MONTH_ABBR[Number(m.key.slice(5)) - 1]}
+                      </span>
+                    );
+                  })}
+                </span>
+              </>
+            )}
+          </Link>
+        </section>
 
         <Group label="Money" delay=".1s">
           <Row href="/settings/budget" label="Monthly budget" value={formatCurrency(you.budget)} figure />
@@ -265,32 +281,6 @@ export function YouScreen() {
         </section>
 
         <Group label="Account" delay=".26s">
-          {/* The card is the name-and-email row: a separate row repeating
-              the name directly under it was the same thing said twice. */}
-          <Link href="/settings/account" className="es-srow" style={{ gap: 13, padding: "13px 0 12px" }}>
-            <PhotoMount src={user?.avatarUrl} size={60} />
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span className="es-display" style={{ display: "block", fontSize: 19 }}>
-                {user?.name ?? "Your account"}
-              </span>
-              <span
-                style={{
-                  display: "block",
-                  fontSize: 12.5,
-                  color: "var(--ink-3)",
-                  marginTop: 3,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {user?.email ?? "Not signed in"}
-              </span>
-            </span>
-            <span className="es-arr" aria-hidden="true">
-              →
-            </span>
-          </Link>
           <Row href="/settings/security" label="Sign in & security" sub="Password, two-step, your devices" value="" />
         </Group>
 

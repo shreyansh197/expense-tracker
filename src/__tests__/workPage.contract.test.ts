@@ -12,9 +12,19 @@ describe("the Work page", () => {
     expect(work).toContain("<HomeDock");
   });
 
-  test("it opens on what is owed, then what is late", () => {
-    expect(work.indexOf("Owed to you")).toBeLessThan(work.indexOf('label="Late"'));
-    expect(work.indexOf('label="Late"')).toBeLessThan(work.indexOf('label="Open"'));
+  test("it opens on what is owed, then a slip per ledger, most urgent first", () => {
+    const body = work.slice(work.indexOf("Owed to you"));
+    expect(body.indexOf("late.map")).toBeGreaterThan(0);
+    expect(body.indexOf("late.map")).toBeLessThan(body.indexOf("sum.ready.map"));
+    expect(body.indexOf("sum.ready.map")).toBeLessThan(body.indexOf("open.map"));
+  });
+
+  test("each slip carries its state and its next step", () => {
+    expect(work).toContain("function LedgerSlip");
+    expect(work).toContain("DAYS LATE");
+    expect(work).toContain("Mark it settled");
+    expect(work).toContain("?pay=1");
+    expect(readSource("components/work/LedgerScreen.tsx")).toContain('searchParams.get("pay") === "1"');
   });
 
   test("the dashboard furniture is gone", () => {

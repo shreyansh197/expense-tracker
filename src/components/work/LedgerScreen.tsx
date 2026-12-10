@@ -32,7 +32,18 @@ export function LedgerScreen({ id }: { id: string }) {
   const ledger = ledgers.find((l) => l.id === id);
   usePageTitle(ledger?.name ?? "Work");
 
-  const [open, setOpen] = useState<Open | null>(null);
+  // "Log a payment" on a Work slip lands here with ?pay=1: the sheet starts
+  // open, and the flag is dropped from the address so a refresh or Back
+  // doesn't open it again.
+  const [open, setOpen] = useState<Open | null>(() =>
+    typeof window !== "undefined" && new URL(window.location.href).searchParams.get("pay") === "1" ? { kind: "pay" } : null,
+  );
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("pay") !== "1") return;
+    url.searchParams.delete("pay");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   const [said, setSaid] = useState<string | null>(null);
   const [filled, setFilled] = useState(false);
   useEffect(() => {
