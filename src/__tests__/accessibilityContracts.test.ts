@@ -34,10 +34,11 @@ describe("accessibility contracts — M4 component inventory", () => {
     if (entry.touchTargets) expectTouchTargets(src);
   });
 
-  test("app root honours prefers-reduced-motion for every Framer animation", () => {
-    const providers = readSource("app/providers.tsx");
-    expect(providers).toContain('<MotionConfig reducedMotion="user">');
-    const css = readSource("app/globals.css");
-    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+  test("the app honours prefers-reduced-motion; no JS animation library is left to bypass it", () => {
+    // framer-motion is gone (nothing used it); every animation is CSS, and
+    // both style sheets carry reduced-motion rules.
+    expect(readSource("app/providers.tsx")).not.toContain("framer-motion");
+    expect(readSource("app/globals.css")).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(readSource("components/paper/paper.css")).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });

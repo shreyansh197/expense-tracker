@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useDeferredValue } from "react";
 import { subMoney, sumMoney } from "@/lib/money";
 import { ticketStub, TICKET_SMALL } from "@/components/paper/ticket";
 import { SwipeRow } from "@/components/paper/SwipeRow";
@@ -127,6 +127,9 @@ function Row({
 
 export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelete, selectedId = null }: MonthReceiptProps) {
   const [query, setQuery] = useState("");
+  // The field updates on every key; the list catches up when the phone is
+  // free. On a long month the letters never wait for the filter.
+  const deferredQuery = useDeferredValue(query);
   const [picked, setPicked] = useState<Set<CategoryId>>(new Set());
   const [sort, setSort] = useState<Sort>("recent");
   const [shown, setShown] = useState(PAGE);
@@ -143,7 +146,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
     });
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return ledger.expenses.filter((e) => {
       if (e.deletedAt) return false;
       if (picked.size > 0 && !picked.has(e.category)) return false;
@@ -152,7 +155,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
       const cat = ledger.categoryName(e.category).toLowerCase();
       return name.includes(q) || cat.includes(q) || String(e.amount).includes(q);
     });
-  }, [ledger, query, picked]);
+  }, [ledger, deferredQuery, picked]);
 
   const ordered = useMemo(() => {
     const list = [...filtered];

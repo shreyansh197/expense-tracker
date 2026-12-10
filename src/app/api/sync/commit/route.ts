@@ -124,6 +124,43 @@ export async function POST(req: NextRequest) {
 
   const results: { idempotencyKey: string; status: "applied" | "skipped" | "error"; id?: string; error?: string }[] = [];
 
+  // Read once, up front, what the batch will ask about — whether each
+  // expense, ledger and payment already exists, and whose it is — instead
+  // of one lookup per change inside the loop (a 100-change batch was ~100
+  // extra round trips to the database). The maps are kept current as the
+  // loop writes, so a later change in the same batch sees an earlier one:
+  // a ledger created and then paid into, an expense created then edited.
+  const fresh = mutations.filter((m) => !processedKeys.has(m.idempotencyKey) && m.operation === "upsert");
+  const idOf = (m: (typeof mutations)[number]) => (m.id ?? (m.data as Record<string, unknown> | undefined)?.id) as string | undefined;
+  const ids = (table: string) => [...new Set(fresh.filter((m) => m.table === table).map(idOf).filter((v): v is string => !!v))];
+  const ledgerIdsAskedFor = [
+    ...ids("business_ledgers"),
+    ...fresh
+      .filter((m) => m.table === "business_payments")
+      .map((m) => (m.data as Record<string, unknown> | undefined)?.ledgerId)
+      .filter((v): v is string => typeof v === "string"),
+  ];
+  const expenseIds = ids("expenses");
+  const paymentIds = ids("business_payments");
+  const uniqueLedgerIds = [...new Set(ledgerIdsAskedFor)];
+  const [knownExpenses, knownLedgers, knownPayments] = await Promise.all([
+    expenseIds.length ? prisma.expense.findMany({ where: { id: { in: expenseIds } }, select: { id: true, workspaceId: true } }) : [],
+    uniqueLedgerIds.length
+      ? prisma.businessLedger.findMany({ where: { id: { in: uniqueLedgerIds } }, select: { id: true, workspaceId: true, deletedAt: true } })
+      : [],
+    paymentIds.length ? prisma.businessPayment.findMany({ where: { id: { in: paymentIds } }, select: { id: true, workspaceId: true } }) : [],
+  ]);
+  const expenseOwner = new Map<string, string>(knownExpenses.map((e) => [e.id, e.workspaceId]));
+  const ledgerRow = new Map<string, { workspaceId: string; deletedAt: Date | null }>(
+    knownLedgers.map((l) => [l.id, { workspaceId: l.workspaceId, deletedAt: l.deletedAt }]),
+  );
+  const paymentOwner = new Map<string, string>(knownPayments.map((p) => [p.id, p.workspaceId]));
+  /** The ledger, if it exists in THIS workspace — what findFirst({ id, workspaceId }) returned. */
+  const ledgerInWorkspace = (id: string) => {
+    const l = ledgerRow.get(id);
+    return l && l.workspaceId === workspaceId ? { id, deletedAt: l.deletedAt } : null;
+  };
+
   for (const mutation of mutations) {
     // Replay of a previously-applied mutation — return the ORIGINAL entity id
     // so the response body is byte-for-byte identical to the first response.
@@ -144,7 +181,8 @@ export async function POST(req: NextRequest) {
             continue;
           }
           // Verify ownership: if expense exists, it must belong to this workspace
-          const existingExpense = await prisma.expense.findUnique({ where: { id: expenseId }, select: { workspaceId: true } });
+          const owner = expenseOwner.get(expenseId);
+          const existingExpense = owner ? { workspaceId: owner } : null;
           if (existingExpense && existingExpense.workspaceId !== workspaceId) {
             results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Access denied" });
             continue;
@@ -195,6 +233,7 @@ export async function POST(req: NextRequest) {
               },
               select: { id: true },
             });
+            expenseOwner.set(record.id, workspaceId);
           }
           results.push({ idempotencyKey: mutation.idempotencyKey, status: "applied", id: record.id });
           await auditConflictResolution(mutation.conflict, mutation.table, record.id, auth.userId, ipHash);
@@ -272,7 +311,7 @@ export async function POST(req: NextRequest) {
           let record: { id: string };
           if (ledgerId) {
             // Verify ownership: if ledger exists, it must belong to this workspace
-            const existingLedger = await prisma.businessLedger.findUnique({ where: { id: ledgerId }, select: { workspaceId: true } });
+            const existingLedger = ledgerRow.get(ledgerId) ?? null;
             if (existingLedger && existingLedger.workspaceId !== workspaceId) {
               results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Access denied" });
               continue;
@@ -295,6 +334,7 @@ export async function POST(req: NextRequest) {
                 },
                 select: { id: true },
               });
+              if (data.deletedAt) ledgerRow.set(ledgerId, { workspaceId, deletedAt: new Date(data.deletedAt as string) });
             } else {
               if (typeof data.name !== "string" || typeof data.expectedAmount !== "number") {
                 results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Ledger not found" });
@@ -315,6 +355,7 @@ export async function POST(req: NextRequest) {
                 },
                 select: { id: true },
               });
+              ledgerRow.set(record.id, { workspaceId, deletedAt: null });
             }
           } else {
             // New record — use create
@@ -331,6 +372,7 @@ export async function POST(req: NextRequest) {
                 version: 1,
               },
             });
+            ledgerRow.set(record.id, { workspaceId, deletedAt: null });
           }
           results.push({ idempotencyKey: mutation.idempotencyKey, status: "applied", id: record.id });
           await auditConflictResolution(mutation.conflict, mutation.table, record.id, auth.userId, ipHash);
@@ -339,6 +381,9 @@ export async function POST(req: NextRequest) {
             where: { id: mutation.id!, workspaceId },
             data: { deletedAt: new Date() },
           });
+          // A payment later in this batch must see its ledger as gone.
+          const l = ledgerRow.get(mutation.id!);
+          if (l && l.workspaceId === workspaceId) ledgerRow.set(mutation.id!, { ...l, deletedAt: new Date() });
           results.push({ idempotencyKey: mutation.idempotencyKey, status: "applied", id: mutation.id! });
         }
       } else if (mutation.table === "business_payments") {
@@ -348,16 +393,14 @@ export async function POST(req: NextRequest) {
           let record: { id: string };
           if (paymentId) {
             // Validate ledger belongs to this workspace (for new records)
-            const existingPayment = await prisma.businessPayment.findUnique({ where: { id: paymentId }, select: { id: true, workspaceId: true } });
+            const payOwner = paymentOwner.get(paymentId);
+            const existingPayment = payOwner ? { id: paymentId, workspaceId: payOwner } : null;
             if (existingPayment && existingPayment.workspaceId !== workspaceId) {
               results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Access denied" });
               continue;
             }
             if (!existingPayment && data.ledgerId) {
-              const ledger = await prisma.businessLedger.findFirst({
-                where: { id: data.ledgerId as string, workspaceId },
-                select: { id: true, deletedAt: true },
-              });
+              const ledger = ledgerInWorkspace(data.ledgerId as string);
               if (!ledger) {
                 results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Ledger not found in workspace" });
                 continue;
@@ -403,13 +446,11 @@ export async function POST(req: NextRequest) {
                 },
                 select: { id: true },
               });
+              paymentOwner.set(record.id, workspaceId);
             }
           } else {
             // Validate ledger belongs to this workspace
-            const ledger = await prisma.businessLedger.findFirst({
-              where: { id: data.ledgerId as string, workspaceId },
-              select: { id: true, deletedAt: true },
-            });
+            const ledger = ledgerInWorkspace(data.ledgerId as string);
             if (!ledger) {
               results.push({ idempotencyKey: mutation.idempotencyKey, status: "error", error: "Ledger not found in workspace" });
               continue;

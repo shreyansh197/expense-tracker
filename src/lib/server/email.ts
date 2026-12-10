@@ -4,11 +4,24 @@ const resend = new Resend(process.env.RESEND_API_KEY || "re_placeholder");
 
 const FROM_EMAIL = process.env.EMAIL_FROM ?? "ExpenStream <onboarding@resend.dev>";
 
+/** Resend answers in a few hundred ms; past this the send is given up. */
+const EMAIL_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => {
+      t = setTimeout(() => reject(new Error(`Email send timed out after ${ms}ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+}
+
 export async function sendPasswordResetEmail(
   to: string,
   resetLink: string,
 ): Promise<void> {
-  const { error } = await resend.emails.send({
+  const { error } = await withTimeout(resend.emails.send({
     from: FROM_EMAIL,
     to,
     subject: "Reset your ExpenStream password",
@@ -38,7 +51,7 @@ export async function sendPasswordResetEmail(
         </p>
       </div>
     `,
-  });
+  }), EMAIL_TIMEOUT_MS);
 
   if (error) {
     console.error("[Email] Failed to send password reset email:", error);

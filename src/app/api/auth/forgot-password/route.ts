@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/server/prisma";
 import { signPasswordResetToken, hashIp } from "@/lib/server/tokens";
 import { sendPasswordResetEmail } from "@/lib/server/email";
@@ -54,12 +54,16 @@ export async function POST(req: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? `${req.nextUrl.protocol}//${req.nextUrl.host}`;
   const resetLink = `${appUrl}/auth/reset-password?token=${encodeURIComponent(resetToken)}`;
 
-  try {
-    await sendPasswordResetEmail(email, resetLink);
-  } catch (err) {
-    console.error("[Password Reset] Email send failed:", err);
-    // Still return success to prevent email enumeration
-  }
+  // Sent after the response has gone. The person isn't kept waiting on the
+  // email provider, and an address with an account now answers as fast as
+  // one without — before, the extra wait for the send told the two apart.
+  after(async () => {
+    try {
+      await sendPasswordResetEmail(email, resetLink);
+    } catch (err) {
+      console.error("[Password Reset] Email send failed:", err);
+    }
+  });
 
   return successResponse;
 }

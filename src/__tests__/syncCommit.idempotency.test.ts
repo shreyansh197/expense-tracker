@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { bridgeFindMany } from "./helpers/prismaBatchMocks";
 
 /**
  * Sync Commit — Idempotency Guarantees (Sprint 2.2 / T-2.2.3)
@@ -51,6 +52,7 @@ const mockPrisma = {
 jest.mock("@/lib/server/prisma", () => ({
   prisma: mockPrisma,
 }));
+bridgeFindMany(mockPrisma as never, "11111111-1111-4111-8111-111111111111");
 
 jest.mock("@/lib/server/guards", () => ({
   requireAuth: jest.fn(async () => ({

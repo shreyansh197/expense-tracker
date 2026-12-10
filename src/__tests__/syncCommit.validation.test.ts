@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { bridgeFindMany } from "./helpers/prismaBatchMocks";
 
 /**
  * Sync Commit — hostile / malformed input handling.
@@ -17,6 +18,7 @@ const mockPrisma = {
 };
 
 jest.mock("@/lib/server/prisma", () => ({ prisma: mockPrisma }));
+bridgeFindMany(mockPrisma as never, "11111111-1111-4111-8111-111111111111");
 jest.mock("@/lib/server/guards", () => ({
   requireAuth: jest.fn(async () => ({ userId: "user-1", sessionId: "s", deviceId: "d", workspaceId: "ws" })),
   requireWorkspaceMember: jest.fn(async () => ({ role: "MEMBER" })),
