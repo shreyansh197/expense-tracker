@@ -21,7 +21,7 @@ import { MonthReceipt } from "./MonthReceipt";
 import { MonthSkeleton } from "./MonthSkeleton";
 import { MonthDesk } from "./MonthDesk";
 import { EntryInspector } from "./EntryInspector";
-import { useStandingDock } from "@/hooks/useLayoutTier";
+import { useLayoutTier, useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
 
 /** Sections lift in one after another, so the page assembles rather than
@@ -50,6 +50,9 @@ export function MonthScreen() {
   const [segment, setSegment] = useState<Segment>("overview");
   /** An iPad wide enough for the standing dock: the hill and the strip. */
   const standing = useStandingDock();
+  // The hill reads at any iPad width, portrait included; the entry
+  // inspector needs the standing dock's room.
+  const roomy = useLayoutTier() !== "phone";
   /** All entries on an iPad: the entry shown in the inspector. */
   const [inspect, setInspect] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -283,8 +286,8 @@ export function MonthScreen() {
 
   return (
     <div className="es-home">
-      <div className={standing ? "es-sheet es-month" : "es-sheet"}>
-        {standing ? (
+      <div className={roomy ? "es-sheet es-month" : "es-sheet"}>
+        {roomy ? (
           <header
             className="es-pad"
             style={{
@@ -365,7 +368,7 @@ export function MonthScreen() {
         )}
 
         {/* Two readings of the same month: its shape, or every line of it. */}
-        {!standing && (
+        {!roomy && (
         <div className="es-pad" style={{ marginTop: 16 }}>
           <SegmentTabs segment={segment} onChange={setSegment} />
         </div>
@@ -390,7 +393,7 @@ export function MonthScreen() {
               compares, and where the month is heading.
             </p>
           </div>
-        ) : segment === "overview" && standing ? (
+        ) : segment === "overview" && roomy ? (
           <MonthDesk ledger={ledger} formatCurrency={formatCurrency} onPick={handleEdit} onPickMonth={setMonth} />
         ) : segment === "overview" ? (
           <>
@@ -428,9 +431,8 @@ export function MonthScreen() {
               <EntryInspector
                 ledger={ledger}
                 expense={ledger.expenses.find((e) => e.id === inspect && !e.deletedAt) ?? null}
-                formatCurrency={formatCurrency}
-                onEdit={handleEdit}
-                onRepeat={handleRepeat}
+                symbol={symbol}
+                onSave={(draft, id) => void handleSave(draft, id)}
                 onDelete={(e) => {
                   setInspect(null);
                   void handleSwipeDelete(e);

@@ -20,6 +20,7 @@ import { BubbleCalendar } from "./BubbleCalendar";
 import { DayReceipt } from "./DayReceipt";
 import { QuickLogRow } from "./QuickLogRow";
 import { ComingUp } from "./ComingUp";
+import { LogAgain } from "./LogAgain";
 import { MonthPeek } from "./MonthPeek";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { HomeDock } from "./HomeDock";
@@ -567,7 +568,7 @@ export function HomeScreen() {
         <BubbleCalendar
           ledger={ledger}
           selected={day}
-          roomy={tier !== "phone"}
+          roomy={standing}
           onSelect={(d) => {
             setSelected(d);
             setSelectNonce((n) => n + 1);
@@ -598,20 +599,19 @@ export function HomeScreen() {
         {/* The chips sit just above the dock, under the thumb. The slack
             between them and the calendar goes to the receipt, which grows
             into it — a taller page rather than a hole in the layout. */}
-        <div style={{ paddingTop: standing ? 0 : 12 }}>
-          {standing && (
-            <span className="es-grp" style={{ display: "block", padding: "0 2px 2px" }}>
-              Log again
-            </span>
-          )}
-          <QuickLogRow
-            ledger={ledger}
-            morphingOrigin={morphingOrigin}
-            onPick={handlePickCategory}
-            onRepeat={handleRepeat}
-            formatCurrency={formatCurrency}
-          />
-        </div>
+        {standing ? (
+          <LogAgain ledger={ledger} onRepeat={handleRepeat} formatCurrency={formatCurrency} />
+        ) : (
+          <div style={{ paddingTop: 12 }}>
+            <QuickLogRow
+              ledger={ledger}
+              morphingOrigin={morphingOrigin}
+              onPick={handlePickCategory}
+              onRepeat={handleRepeat}
+              formatCurrency={formatCurrency}
+            />
+          </div>
+        )}
 
         <ComingUp
           ledger={ledger}

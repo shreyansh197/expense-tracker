@@ -151,10 +151,23 @@ export function YouScreen() {
                     return (
                       <span key={m.key} className="es-month-stamp" data-state={now ? "going" : m.over ? "over" : "under"} style={{ "--tilt": `${TILTS[i % TILTS.length]}deg`, animationDelay: `${0.2 + i * 0.05}s` } as React.CSSProperties}>
                         {MONTH_ABBR[Number(m.key.slice(5)) - 1]}
+                        <span className="es-stamp-word" aria-hidden="true">
+                          {now ? "GOING" : m.over ? "OVER" : "UNDER"}
+                        </span>
                       </span>
                     );
                   })}
                 </span>
+                {/* On an iPad the card runs the full height, and signs off
+                    with what it has counted. */}
+                {you.since && (
+                  <span className="es-member-foot">
+                    <span className="es-grp">Entries</span>
+                    <span className="es-mono" style={{ fontSize: 12.5, color: "var(--ink)" }}>
+                      {you.entries.toLocaleString()} since {you.since.split(" ")[0]}
+                    </span>
+                  </span>
+                )}
               </>
             )}
           </Link>

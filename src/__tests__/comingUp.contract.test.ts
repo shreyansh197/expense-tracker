@@ -63,6 +63,8 @@ describe("iPad layout", () => {
   test("Today on a phone is the same column it always was", () => {
     // The wrappers draw no box below 1000.
     expect(css).toMatch(/\.es-today-main,\s*\.es-today-side \{\s*display: contents;/);
-    expect(home).toContain('roomy={tier !== "phone"}');
+    // Day amounts and Coming up need the landscape room: in portrait Today
+    // fits one screen, the way the iPad mini board draws it.
+    expect(home).toContain("roomy={standing}");
   });
 });

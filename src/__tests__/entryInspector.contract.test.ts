@@ -33,10 +33,20 @@ describe("All entries on an iPad", () => {
     expect(list).toContain('aria-current={selected ? "true" : undefined}');
   });
 
-  test("the inspector offers what the phone's swipe and tap offer", () => {
-    expect(insp).toContain("onClick={(ev) => onEdit(e, ev.currentTarget)}");
-    expect(insp).toContain("onClick={() => onRepeat(e)}");
-    expect(insp).toContain("onClick={() => onDelete(e)}");
+  test("the entry is edited in place: amount, what, category, date, then Done", () => {
+    for (const l of ["Amount", "What was it", "Category", "Date"]) expect(insp).toContain(l);
+    expect(insp).toContain('role="radiogroup" aria-label="Category"');
+    expect(insp).toContain("onSave({ category, amount: value");
+    // Done only does something when something changed.
+    expect(insp).toContain("disabled={!valid || !changed}");
+    expect(insp).toContain("Delete entry");
+  });
+
+  test("it runs down the right edge, the full height", () => {
+    const css = readSource("components/paper/paper.css");
+    const block = css.slice(css.indexOf(".es-inspector {"));
+    expect(block).toContain("position: fixed;");
+    expect(block).toContain("right: 0;");
   });
 
   test("the phone keeps opening the form straight from the row", () => {

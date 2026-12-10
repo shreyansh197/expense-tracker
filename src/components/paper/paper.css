@@ -1981,10 +1981,6 @@ button.es-srow {
   .es-sheet {
     max-width: var(--es-col);
   }
-  .es-coming {
-    display: block;
-    margin: 18px 24px 0;
-  }
 }
 
 @media (min-width: 1000px) {
@@ -2105,7 +2101,7 @@ button.es-srow {
   .es-hill-line,
   .es-hill-area { animation: none; }
 }
-@media (min-width: 1000px) {
+@media (min-width: 700px) {
   .es-sheet.es-month {
     max-width: 1080px;
   }
@@ -2292,17 +2288,20 @@ button.es-srow {
   padding: 28px 20px 24px 10px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   position: sticky;
   top: 0;
   border-right: 1px solid var(--rule-2);
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow-y: auto;
 }
 .es-you-nav-row {
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 12px;
   border-radius: 11px;
   color: var(--ink);
@@ -2355,21 +2354,29 @@ button.es-srow {
   align-items: flex-start;
   padding-right: 24px;
 }
+/* Room for the inspector down the right edge: the page's column moves
+   left of it rather than sitting under it. */
+@media (min-width: 1000px) {
+  .es-home:has(.es-inspector) {
+    padding-right: 300px !important;
+  }
+}
 .es-inspector {
-  width: 320px;
-  flex: none;
-  position: sticky;
-  top: 24px;
-  margin-top: 16px;
-  min-height: 420px;
+  /* Down the right edge of the window, the full height, beside the list. */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 300px;
+  z-index: 20;
   box-sizing: border-box;
   background: var(--card);
-  border-radius: 22px;
-  padding: 22px 22px 20px;
+  border-left: 1px solid var(--rule-2);
+  padding: calc(30px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  animation: es-fade-up 0.3s ease-out both;
+  gap: 16px;
 }
 .es-row[data-picked="yes"] {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
@@ -2501,4 +2508,110 @@ button.es-srow {
   .es-auth-letter { transform: none; }
   .es-auth-dig { animation: none; opacity: 1; }
   .es-auth-plane { animation: none; offset-distance: 100%; }
+}
+
+/* ── iPad You: the card runs the full height ───────────────────── */
+.es-stamp-word,
+.es-member-foot {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .es-you-side {
+    min-height: calc(100dvh - 56px);
+  }
+  .es-you-side > section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .es-you .es-member {
+    flex: 1;
+  }
+  .es-you .es-month-stamps {
+    flex: 1;
+    align-content: space-evenly;
+  }
+  .es-you .es-month-stamp {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .es-stamp-word {
+    display: block;
+    font-size: 8.5px;
+    letter-spacing: 0.14em;
+  }
+  .es-member-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-top: 1px dashed var(--rule);
+    padding-top: 12px;
+  }
+}
+
+/* The ledger as one receipt, in the iPad slide-over. */
+.es-ledger-receipt {
+  min-height: 100% !important;
+  background: var(--card) !important;
+  box-sizing: border-box;
+  padding: 18px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.es-slide-panel {
+  background: var(--card) !important;
+}
+
+/* ── iPad lock: night ink, welcome on the left, round keys right ── */
+.es-home.es-lock-desk {
+  --paper: #16150f;
+  --card: #1d1b16;
+  --ink: #ece7dc;
+  --ink-2: #c8c2b4;
+  --ink-3: #b3ac9c;
+  --ink-4: #8f887a;
+  --rule: #332f26;
+  --rule-2: #2a271f;
+  background: #16150f;
+  color: #ece7dc;
+}
+.es-lock-desk [style*="grid-template-columns"] {
+  max-width: 330px !important;
+  gap: 14px !important;
+  justify-items: center;
+}
+.es-lock-desk button.es-display {
+  width: 86px;
+  height: 86px !important;
+  border-radius: 50% !important;
+}
+
+/* ── iPad notice pages: the drawing beside the words ───────────── */
+@media (min-width: 1000px) {
+  .es-notice-page .es-notice-body {
+    max-width: 780px;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    column-gap: 64px;
+    align-items: center;
+    text-align: left;
+  }
+  .es-notice-page .es-notice-body > :first-child {
+    grid-row: 1 / span 6;
+    grid-column: 1;
+  }
+  .es-notice-page .es-notice-body > :not(:first-child) {
+    grid-column: 2;
+  }
+  .es-notice-page .es-art {
+    width: 230px;
+    height: 230px;
+  }
+  .es-notice-page .es-notice-title {
+    font-size: 40px;
+  }
+  .es-notice-page .es-notice-body > div:last-child {
+    justify-content: flex-start !important;
+  }
 }

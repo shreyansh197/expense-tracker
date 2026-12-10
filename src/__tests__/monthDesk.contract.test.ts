@@ -37,8 +37,9 @@ describe("Month on an iPad", () => {
   const desk = readSource("components/month/MonthDesk.tsx");
   const screen = readSource("components/month/MonthScreen.tsx");
 
-  test("from the standing-dock width, the overview is the hill and the strip", () => {
-    expect(screen).toContain('segment === "overview" && standing ?');
+  test("on any iPad, portrait included, the overview is the hill and the strip", () => {
+    expect(screen).toContain('const roomy = useLayoutTier() !== "phone";');
+    expect(screen).toContain('segment === "overview" && roomy ?');
     expect(desk).toContain("<MonthHill");
   });
 

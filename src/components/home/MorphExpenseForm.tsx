@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { getAllowanceAfter } from "@/lib/dayLedger";
 import { getDaysInMonth } from "@/lib/utils";
 import type { CategoryId, CategoryMeta } from "@/types";
+import { useLayoutTier } from "@/hooks/useLayoutTier";
 
 /**
  * Only the parts of a screen's ledger this form actually reads. Home and
@@ -136,6 +137,9 @@ export function MorphExpenseForm({
   const veilRef = useRef<HTMLDivElement>(null);
   const chipRowRef = useRef<HTMLDivElement>(null);
   const [insets, setInsets] = useState<Insets>(CLOSED);
+  /** An iPad (700pt and wider): one wide card, the keypad beside the
+   *  amount instead of under it. */
+  const wide = useLayoutTier() !== "phone";
 
   const [category, setCategory] = useState<CategoryId>(seed?.category ?? "");
   const [amount, setAmount] = useState(seed?.amount ?? "0");
@@ -254,12 +258,31 @@ export function MorphExpenseForm({
     setPop((p) => p + 1);
   }, []);
 
-  // Escape closes, and the keypad accepts the physical keyboard too.
+  const saveRef = useRef<() => void>(() => {});
+
+  // Escape closes, and the keypad accepts the physical keyboard too. On an
+  // iPad with a keyboard, Return logs it and ⌘1–8 picks a category.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
+        return;
+      }
+      // Return logs it — but not on a focused button (Close, a category),
+      // where Return means "press this".
+      const target = e.target as HTMLElement | null;
+      if (e.key === "Enter" && !e.shiftKey && target?.tagName !== "BUTTON") {
+        e.preventDefault();
+        saveRef.current();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && /^[1-8]$/.test(e.key)) {
+        const c = ledger.categories[Number(e.key) - 1];
+        if (c) {
+          e.preventDefault();
+          setCategory(c.id);
+        }
         return;
       }
       const t = e.target as HTMLElement | null;
@@ -270,7 +293,7 @@ export function MorphExpenseForm({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, press]);
+  }, [open, onClose, press, ledger.categories]);
 
   const value = Number.parseFloat(amount) || 0;
   const color = ledger.colors[category] ?? "var(--ink-3)";
@@ -291,6 +314,35 @@ export function MorphExpenseForm({
       : after >= 0
         ? `THEN ${formatCurrency(Math.floor(after))} A DAY FOR ${ledger.daysRemaining} DAYS`
         : "THIS TAKES YOU PAST YOUR MONTH";
+
+  // The iPad card says it as a before-and-after: "Leaves ₹896 a day, down
+  // ₹16 from ₹912", with a ring for how much of the day's figure is left.
+  const before = getAllowanceAfter(ledger.free, ledger.daysRemaining, 0);
+  const impact =
+    ledger.daysRemaining <= 0
+      ? { head: "Last day of the month", sub: "Nothing left to share out", share: 0 }
+      : after < 0
+        ? {
+            head: "Takes you past your month",
+            sub: before > 0 ? `${formatCurrency(Math.floor(before))} a day before this` : "The month is already over its budget",
+            share: 0,
+          }
+        : {
+            head: `Leaves ${formatCurrency(Math.floor(after))} a day`,
+            sub: value > 0 ? `down ${formatCurrency(Math.max(0, Math.floor(before) - Math.floor(after)))} from ${formatCurrency(Math.floor(before))}` : `for the ${ledger.daysRemaining} days left`,
+            share: before > 0 ? Math.max(0, Math.min(1, after / before)) : 0,
+          };
+
+  const save = () => {
+    if (value <= 0) return;
+    onSave({ category, amount: value, remark: remark.trim(), day, month, year }, seed?.editId);
+    // A new spend folds back into the dock's plus, which then shows
+    // a tick for a moment. Edits fold back into their row instead.
+    if (!seed?.editId && seed?.origin === "ADD") window.dispatchEvent(new Event(LOGGED_EVENT));
+  };
+  useEffect(() => {
+    saveRef.current = save;
+  });
 
   const dayOptions = useMemo(() => {
     const now = new Date();
@@ -334,11 +386,24 @@ export function MorphExpenseForm({
         style={{
           position: "fixed",
           left: "50%",
-          transform: "translateX(-50%)",
-          width: "min(100% - 16px, 414px)",
-          top: 96,
-          bottom: `calc(12px + env(safe-area-inset-bottom, 0px))`,
-          borderRadius: 28,
+          ...(wide
+            ? {
+                // The wide card sits in the middle of the window: there is
+                // no thumb reaching up from the bottom edge on an iPad.
+                transform: "translate(-50%, -50%)",
+                top: "50%",
+                width: "min(100% - 48px, 780px)",
+                height: "min(100dvh - 48px, 646px)",
+                borderRadius: "34px 34px 34px 12px",
+                boxShadow: open ? "0 34px 90px rgba(0,0,0,.4)" : "none",
+              }
+            : {
+                transform: "translateX(-50%)",
+                width: "min(100% - 16px, 414px)",
+                top: 96,
+                bottom: `calc(12px + env(safe-area-inset-bottom, 0px))`,
+                borderRadius: 28,
+              }),
           // Always the category colour. Animating the background from paper
           // to colour while the clip grew repainted the whole panel every
           // frame — the + button's morph dropped frames; a chip's, which has
@@ -403,6 +468,236 @@ export function MorphExpenseForm({
           )}
         </div>
 
+        {wide ? (
+        <div
+          style={{
+            height: "100%",
+            boxSizing: "border-box",
+            padding: "24px 28px 22px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+            opacity: open ? 1 : 0,
+            transform: open ? "none" : "scale(.96)",
+            transformOrigin: `${(insets.left + insets.width / 2).toFixed(0)}px ${(insets.top + insets.height / 2).toFixed(0)}px`,
+            transition: open ? `opacity .2s .1s, transform .36s .06s ${EASE_OPEN}` : "opacity .1s, transform .2s",
+            pointerEvents: open ? "auto" : "none",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ flex: 1, fontSize: 22, fontWeight: 700, letterSpacing: "-0.3px" }}>
+              {seed?.editId ? `Edit · ${label}` : label}
+            </span>
+            <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".14em", opacity: 0.82 }}>
+              {new Date(year, month - 1, day).toLocaleDateString("en", { weekday: "short", day: "numeric", month: "short" }).toUpperCase()}
+              {dayOptions[0].d === day && dayOptions[0].m === month && dayOptions[0].y === year ? " · TODAY" : ""}
+            </span>
+            {seed?.editId && (
+              <button
+                type="button"
+                className="es-btn es-press"
+                onClick={() => onDelete(seed.editId as string)}
+                style={{ height: 40, padding: "0 14px", borderRadius: 20, background: "var(--on-cat-strong)", color: "var(--on-cat)", fontSize: 13, fontWeight: 600 }}
+              >
+                Delete
+              </button>
+            )}
+            <button
+              type="button"
+              className="es-btn es-press"
+              onClick={onClose}
+              aria-label="Close"
+              style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--on-cat-strong)", display: "grid", placeItems: "center" }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div role="radiogroup" aria-label="Category" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {ledger.categories.map((c) => {
+              const on = c.id === category;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className="es-btn"
+                  onClick={() => setCategory(c.id)}
+                  style={{
+                    height: 34,
+                    padding: "0 12px",
+                    borderRadius: 17,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 7,
+                    background: on ? "var(--on-cat)" : "var(--on-cat-soft)",
+                    color: on ? color : "var(--on-cat)",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                    transition: "background .25s, color .25s",
+                  }}
+                >
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: on ? color : "var(--on-cat)" }} />
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 26 }}>
+            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <span style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+                  <span className="es-display" style={{ fontSize: 36, marginTop: 22, opacity: 0.85 }}>
+                    {symbol}
+                  </span>
+                  {/* A real field, so Scribble writes straight into it and a
+                      keyboard types into it; the keys beside it do the same. */}
+                  <input
+                    value={amount === "0" ? "" : amountText}
+                    placeholder="0"
+                    inputMode="decimal"
+                    aria-label="Amount"
+                    className="es-display es-on-cat"
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/[^0-9.]/g, "");
+                      const [i = "", ...rest] = raw.split(".");
+                      const dec = rest.length ? `.${rest.join("").slice(0, 2)}` : "";
+                      const next = `${i.replace(/^0+(?=\d)/, "").slice(0, 9)}${dec}`;
+                      setAmount(next === "" || next === "." ? "0" : next);
+                      setPop((n) => n + 1);
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      border: "none",
+                      outline: "none",
+                      background: "transparent",
+                      color: "var(--on-cat)",
+                      fontSize: "clamp(72px, 11vw, 132px)",
+                      lineHeight: 1,
+                      fontStretch: "92%",
+                      letterSpacing: "-3px",
+                      padding: 0,
+                    }}
+                  />
+                </span>
+                <span style={{ fontSize: 12.5, opacity: 0.86 }}>Apple Pencil? Write the amount right here.</span>
+              </label>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--on-cat-soft)" }}>
+                <svg width="40" height="40" viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}>
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="12" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="38"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray={`${(impact.share * 100).toFixed(1)} 100`}
+                    transform="rotate(-90 50 50)"
+                    style={{ transition: "stroke-dasharray .3s" }}
+                  />
+                </svg>
+                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span style={{ fontWeight: 600, fontSize: 15 }}>{impact.head}</span>
+                  <span style={{ fontSize: 12.5, opacity: 0.82 }}>{impact.sub}</span>
+                </span>
+              </div>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".14em", opacity: 0.82 }}>
+                  WHAT WAS IT
+                </span>
+                <input
+                  value={remark}
+                  className="es-on-cat"
+                  onChange={(e) => setRemark(e.target.value)}
+                  placeholder="Optional"
+                  style={{ height: 48, boxSizing: "border-box", padding: "0 14px", borderRadius: 14, border: "none", outline: "none", background: "var(--on-cat-soft)", color: "var(--on-cat)", fontSize: 15 }}
+                />
+              </label>
+
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                {dayOptions.map((o) => {
+                  const on = day === o.d && month === o.m && year === o.y;
+                  return (
+                    <button
+                      key={o.key}
+                      type="button"
+                      className="es-btn"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setDay(o.d);
+                        setMonth(o.m);
+                        setYear(o.y);
+                      }}
+                      style={{ height: 38, padding: "0 14px", borderRadius: 19, background: on ? "var(--on-cat)" : "var(--on-cat-soft)", color: on ? color : "var(--on-cat)", fontSize: 14, fontWeight: on ? 700 : 600 }}
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+                <label style={{ position: "relative", height: 38, padding: "0 14px", borderRadius: 19, background: "var(--on-cat-soft)", display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 600 }}>
+                  Pick a day
+                  <input
+                    type="date"
+                    value={dateValue}
+                    aria-label="Pick a day"
+                    onChange={(e) => {
+                      const [yy, mm, dd] = e.target.value.split("-").map(Number);
+                      if (!yy || !mm || !dd) return;
+                      setYear(yy);
+                      setMonth(mm);
+                      setDay(Math.min(dd, getDaysInMonth(mm, yy)));
+                    }}
+                    style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", colorScheme: "dark" }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div style={{ width: 330, flex: "none", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "1fr", gap: 8 }}>
+              {KEYS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="es-btn es-key"
+                  onClick={() => press(k)}
+                  aria-label={k === "⌫" ? "Delete last digit" : k}
+                  style={{ borderRadius: 16, background: "var(--on-cat-dim)", color: "var(--on-cat)", fontSize: 24, fontWeight: 500, textAlign: "center" }}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <button
+              type="button"
+              className="es-btn es-press"
+              disabled={value <= 0}
+              onClick={save}
+              style={{ flex: 1, height: 58, borderRadius: 18, background: "var(--on-cat)", color, fontSize: 17, fontWeight: 700, textAlign: "center", opacity: value > 0 ? 1 : 0.6, transition: "opacity .2s" }}
+            >
+              {value <= 0 ? "Enter an amount" : seed?.editId ? "Save changes" : `Log ${symbol}${amountText} to ${label}`}
+            </button>
+            <span style={{ fontSize: 12, lineHeight: 1.5, opacity: 0.82 }}>
+              Return logs it · Esc closes
+              <br />
+              ⌘1–8 picks a category
+            </span>
+          </div>
+        </div>
+        ) : (
         <div
           style={{
             height: "100%",
@@ -651,12 +946,7 @@ export function MorphExpenseForm({
             type="button"
             className="es-btn es-press"
             disabled={value <= 0}
-            onClick={() => {
-              onSave({ category, amount: value, remark: remark.trim(), day, month, year }, seed?.editId);
-              // A new spend folds back into the dock's plus, which then shows
-              // a tick for a moment. Edits fold back into their row instead.
-              if (!seed?.editId && seed?.origin === "ADD") window.dispatchEvent(new Event(LOGGED_EVENT));
-            }}
+            onClick={save}
             style={{
               height: 56,
               borderRadius: 17,
@@ -676,6 +966,7 @@ export function MorphExpenseForm({
                 : `Log ${symbol}${amountText}`}
           </button>
         </div>
+        )}
       </div>
     </>
   );
