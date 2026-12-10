@@ -168,4 +168,20 @@ describe("the dock", () => {
     expect(dark).not.toContain("--on-dock");
     expect(css).toContain("--on-dock: #eeeae1");
   });
+
+  describe("icons that answer", () => {
+    test("only the tab you chose moves, never on the page you land on", () => {
+      expect(dock).toContain('data-chosen={active && chosen === l.href ? "yes" : "no"}');
+      expect(dock).toContain("if (pathname === firstPath.current && chosen === null) return;");
+    });
+
+    test("every move sits behind Reduce Motion", () => {
+      const block = css.slice(css.indexOf("Icons that answer"), css.indexOf("@keyframes es-ic-dip"));
+      expect(block).toContain("@media (prefers-reduced-motion: no-preference)");
+      for (const part of ["es-ic-rays", "es-ic-leaf", "es-ic-rings", "es-ic-handle", "es-ic-head"]) {
+        expect(block).toContain(`[data-chosen="yes"] .${part}`);
+        expect(dock).toContain(`className="${part}"`);
+      }
+    });
+  });
 });

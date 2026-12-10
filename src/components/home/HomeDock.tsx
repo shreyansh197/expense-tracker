@@ -60,28 +60,30 @@ function DockIcon({ name }: { name: DockLink["icon"] }) {
     case "today":
       return (
         <svg {...common}>
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1" />
+          <circle className="es-ic-core" cx="12" cy="12" r="4" />
+          <path className="es-ic-rays" d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1" />
         </svg>
       );
     case "month":
       return (
         <svg {...common}>
           <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
-          <path d="M3.5 10h17M8 3v4M16 3v4" />
+          <path className="es-ic-leaf" d="M3.5 10h17" />
+          <path className="es-ic-rings" d="M8 3v4M16 3v4" />
         </svg>
       );
     case "work":
       return (
         <svg {...common}>
-          <rect x="3" y="7.5" width="18" height="12.5" rx="3" />
-          <path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3 13h18" />
+          <rect className="es-ic-case" x="3" y="7.5" width="18" height="12.5" rx="3" />
+          <path className="es-ic-handle" d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5" />
+          <path className="es-ic-case" d="M3 13h18" />
         </svg>
       );
     case "you":
       return (
         <svg {...common}>
-          <circle cx="12" cy="8.5" r="3.8" />
+          <circle className="es-ic-head" cx="12" cy="8.5" r="3.8" />
           <path d="M4.5 20.5c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
         </svg>
       );
@@ -133,6 +135,16 @@ function useScrubOnScroll(navRef: React.RefObject<HTMLElement | null>, pathname:
   useEffect(() => {
     quietUntil.current = performance.now() + ROUTE_QUIET_MS;
   }, [pathname]);
+
+  // A scroll that ends fully tucked (or fully open) leaves the dock in
+  // "scrub", where the selection follows the finger with no transition —
+  // so the next change of page made it jump instead of slide. Before the
+  // paint that moves it, put the dock back to easing. Same frame as the
+  // new --i, so the slide uses it.
+  useIsoLayoutEffect(() => {
+    const nav = navRef.current;
+    if (nav) nav.dataset.motion = "settle";
+  }, [pathname, navRef]);
 
   useEffect(() => {
     const seen = new WeakMap<object, { y: number; max: number }>();
@@ -273,6 +285,16 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
   // resizes — nothing to measure, nothing to chase.
   const activeIndex = links.findIndex((l) => l.href === pathname);
 
+  // The tab you just chose plays its one small move (paper.css, "icons
+  // that answer"). Never on the first page you land on — nothing was
+  // chosen — and never again for a tab you are already on.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const firstPath = useRef(pathname);
+  useEffect(() => {
+    if (pathname === firstPath.current && chosen === null) return;
+    setChosen(pathname);
+  }, [pathname, chosen]);
+
   // The first placement is silent; everything after it slides.
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true));
@@ -384,6 +406,7 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
             aria-label={l.label}
             className="es-press es-dock-tab"
             data-active={active ? "yes" : "no"}
+            data-chosen={active && chosen === l.href ? "yes" : "no"}
             onClick={() => {
               if (!active) buzz();
             }}
