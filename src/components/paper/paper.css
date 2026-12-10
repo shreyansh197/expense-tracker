@@ -2378,3 +2378,127 @@ button.es-srow {
 @media (prefers-reduced-motion: reduce) {
   .es-inspector { animation: none; }
 }
+
+/* ── iPad sign-in: the brand on the left, the receipt on the right ─ */
+.es-auth-brand,
+.es-auth-art {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .es-home.es-auth-split {
+    flex-direction: row !important;
+    align-items: stretch;
+  }
+  .es-auth-brand {
+    flex: 1 1 0;
+    max-width: 600px;
+    box-sizing: border-box;
+    padding: 0 56px 52px 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+  }
+  .es-auth-split > main {
+    flex: 1 1 0;
+    max-width: 560px !important;
+    margin: 40px 56px 40px 0 !important;
+    position: relative;
+    background: var(--card);
+    border-radius: 0 0 20px 20px;
+    padding: 26px 34px 26px !important;
+    box-sizing: border-box;
+  }
+  /* Torn off the roll along the top, like every receipt in the app. */
+  .es-auth-split > main::before {
+    content: "";
+    position: absolute;
+    top: -12px;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background: radial-gradient(circle at 9px 0, var(--paper) 8px, var(--card) 8.5px) 0 0 / 18px 14px repeat-x;
+  }
+  .es-auth-split > main > .es-receipt {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  .es-auth-art {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .es-auth-hide-desk {
+    display: none !important;
+  }
+}
+.es-auth-steps {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px dashed var(--edge);
+}
+.es-auth-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  flex: none;
+}
+.es-auth-badge[data-state="now"] { background: var(--ink); color: var(--paper); }
+.es-auth-badge[data-state="done"] { border: 1.5px solid var(--ink); color: var(--ink); }
+.es-auth-badge[data-state="todo"] { border: 1.5px dashed var(--edge); color: var(--ink-3); }
+
+.es-auth-tear {
+  height: 10px;
+  background:
+    linear-gradient(135deg, var(--paper) 33%, transparent 33%) 0 0 / 14px 10px,
+    linear-gradient(225deg, var(--paper) 33%, transparent 33%) 0 0 / 14px 10px;
+}
+.es-auth-print { animation: es-auth-print 6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.es-auth-flap-up { transform-origin: 95px 70px; animation: es-auth-up 5s infinite; }
+.es-auth-flap-shut { transform-origin: 95px 70px; animation: es-auth-shut 5s infinite; }
+.es-auth-letter { animation: es-auth-letter 5s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.es-auth-dig { opacity: 0; animation: es-auth-dig 5s infinite; }
+.es-auth-shackle { animation: es-auth-shackle 5s infinite; }
+.es-auth-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  offset-path: path("M20 150 C 110 150, 120 40, 210 60 S 320 120, 340 30");
+  offset-rotate: auto;
+  animation: es-auth-fly 4.2s cubic-bezier(0.45, 0.05, 0.4, 1) infinite;
+}
+/* Opacity is set on every stop: left out, the browser fades it from the
+   very start toward the 0 at the end, and the receipt never reads. */
+@keyframes es-auth-print { 0%, 6% { transform: translateY(-100%); opacity: 1; } 34%, 82% { transform: translateY(0); opacity: 1; } 94%, 100% { transform: translateY(0); opacity: 0; } }
+@keyframes es-auth-shut { 0%, 14% { transform: scaleY(1); } 22%, 90% { transform: scaleY(0); } 98%, 100% { transform: scaleY(1); } }
+@keyframes es-auth-up { 0%, 20% { transform: scaleY(0); } 28%, 84% { transform: scaleY(1); } 90%, 100% { transform: scaleY(0); } }
+@keyframes es-auth-letter { 0%, 28% { transform: translateY(58px); } 50%, 72% { transform: translateY(0); } 86%, 100% { transform: translateY(58px); } }
+@keyframes es-auth-dig { 0% { opacity: 0; transform: translateY(8px); } 8%, 80% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
+@keyframes es-auth-shackle { 0%, 55% { transform: translateY(-9px); } 65%, 85% { transform: translateY(0); } 100% { transform: translateY(-9px); } }
+@keyframes es-auth-fly { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 80% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+
+/* Reduce Motion: each drawing rests on its finished frame — the receipt
+   printed, the letter out, the code typed, the plane arrived. */
+@media (prefers-reduced-motion: reduce) {
+  .es-auth-print,
+  .es-auth-letter,
+  .es-auth-shackle,
+  .es-auth-flap-shut { animation: none; }
+  .es-auth-flap-up { animation: none; transform: scaleY(1); }
+  .es-auth-flap-shut { transform: scaleY(0); }
+  .es-auth-letter { transform: none; }
+  .es-auth-dig { animation: none; opacity: 1; }
+  .es-auth-plane { animation: none; offset-distance: 100%; }
+}
