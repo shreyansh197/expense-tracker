@@ -10,7 +10,7 @@ import { Stamp } from "@/components/paper/Stamp";
 import { Odometer } from "./Odometer";
 import { Folder, Envelope } from "./graphics";
 import { AuthArt, AuthBrand, type AuthStage } from "./AuthDesk";
-import { useStandingDock } from "@/hooks/useLayoutTier";
+import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { DEMO, BUDGET_PRESETS } from "./demo";
 import { addMoney, typedAmount } from "@/lib/money";
 import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
@@ -68,7 +68,10 @@ export function SignInScreen() {
 
   const [step, setStep] = useState<Step>(() => (hasLaunched() ? "budget" : "launch"));
   /** An iPad landscape: the brand on the left, the step on a receipt card. */
-  const standing = useStandingDock();
+  const tier = useLayoutTier();
+  const standing = tier === "desk" || tier === "wide";
+  /** Any iPad: the room the step leaves over goes to its drawing. */
+  const artful = tier !== "phone";
   const [sheetOpen, setSheetOpen] = useState(false);
   const [returning, setReturning] = useState(false);
 
@@ -229,8 +232,12 @@ export function SignInScreen() {
   return (
     // The launch beat is the mark alone, centred, the same on every screen;
     // the split starts with the first question.
-    <div className={standing && step !== "launch" ? "es-home es-auth-split" : "es-home"} style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
-      {standing && step !== "launch" && <AuthBrand stage={stage} />}
+    <div
+      className={
+        step === "launch" ? "es-home" : standing ? "es-home es-auth-split" : tier === "tablet" ? "es-home es-auth-stack" : "es-home"
+      } style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+      {/* Landscape iPad: the brand on the left. Portrait: above the card. */}
+      {tier !== "phone" && step !== "launch" && <AuthBrand stage={stage} />}
       <main
         style={{
           flex: 1,
@@ -345,7 +352,7 @@ export function SignInScreen() {
               </div>
             )}
 
-            {standing ? (
+            {artful ? (
               <AuthArt
                 kind="budget"
                 month={`${symbol}${Number(budget || example).toLocaleString(locale)}`}
@@ -445,7 +452,7 @@ export function SignInScreen() {
             style={{ flex: 1, display: "flex", flexDirection: "column" }}
           >
             <Back onClick={() => go("budget")} />
-            {!standing && (
+            {!artful && (
               <div style={{ margin: "26px 0 2px" }}>
                 <Envelope />
               </div>
@@ -485,7 +492,7 @@ export function SignInScreen() {
                 </button>
               )}
             </div>
-            {standing ? <AuthArt kind="email" /> : <div style={{ flex: 1 }} />}
+            {artful ? <AuthArt kind="email" /> : <div style={{ flex: 1 }} />}
             <Legal />
           </form>
         )}
@@ -498,7 +505,7 @@ export function SignInScreen() {
               e.preventDefault();
               void verify();
             }}
-            style={standing ? { flex: 1, display: "flex", flexDirection: "column" } : undefined}
+            style={artful ? { flex: 1, display: "flex", flexDirection: "column" } : undefined}
           >
             <Back onClick={() => go("email")} />
             <h1 className="es-display" style={{ margin: "22px 0 6px", fontSize: 30, letterSpacing: "-0.9px", fontWeight: 600 }}>
@@ -514,7 +521,7 @@ export function SignInScreen() {
                 {busy ? "Checking…" : "Sign in"}
               </Btn>
             </div>
-            {standing && <AuthArt kind="totp" />}
+            {artful && <AuthArt kind="totp" />}
           </form>
         )}
 
@@ -526,7 +533,7 @@ export function SignInScreen() {
               e.preventDefault();
               void sendReset();
             }}
-            style={standing ? { flex: 1, display: "flex", flexDirection: "column" } : undefined}
+            style={artful ? { flex: 1, display: "flex", flexDirection: "column" } : undefined}
           >
             <Back onClick={() => go("email")} />
             <h1 className="es-display" style={{ margin: "22px 0 6px", fontSize: 30, letterSpacing: "-0.9px", fontWeight: 600 }}>
@@ -544,7 +551,7 @@ export function SignInScreen() {
                 </Btn>
               </div>
             )}
-            {standing && <AuthArt kind="forgot" />}
+            {artful && <AuthArt kind="forgot" />}
           </form>
         )}
       </main>

@@ -1951,9 +1951,11 @@ button.es-srow {
    Steps by window width, not by device (useLayoutTier.ts has the same
    numbers; change both together):
      under 700   the phone app, untouched
-     700–999     one wider column, the dock still at the bottom
-     1000+       the dock stands at the left edge; Today goes two-up
-     1300+       room for a third zone
+     700+        one column, the dock still at the bottom: every iPad in
+                 portrait, and narrow landscape windows
+     1000+ wide, in landscape: the dock stands at the left edge; Today
+                 goes two-up
+     1300+ wide, in landscape: room for a third zone
    Split View and Slide Over narrow the window, so an iPad sharing its
    screen falls back a step on its own. */
 
@@ -1976,14 +1978,16 @@ button.es-srow {
 
 @media (min-width: 700px) {
   :root {
-    --es-col: 600px;
+    /* Wide enough to use an iPad's width, narrow enough that a line of
+       the receipt still reads as one line. */
+    --es-col: min(calc(100vw - 96px), 680px);
   }
   .es-sheet {
     max-width: var(--es-col);
   }
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-wide-only {
     display: revert;
   }
@@ -2072,7 +2076,7 @@ button.es-srow {
     padding-inline: 0 !important;
   }
 }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   /* The ring moves to the head of the standing dock. */
   .es-phone-only {
     display: none;
@@ -2193,7 +2197,7 @@ button.es-srow {
 }
 
 /* ── Today at 1300+: the month peek ────────────────────────────── */
-@media (min-width: 1300px) {
+@media (min-width: 1300px) and (orientation: landscape) {
   .es-sheet.es-today {
     max-width: 1240px;
     grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr) 236px;
@@ -2221,7 +2225,7 @@ button.es-srow {
 .es-you-list {
   display: contents;
 }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-you {
     max-width: 1180px !important;
     display: grid !important;
@@ -2270,7 +2274,7 @@ button.es-srow {
 }
 
 /* ── iPad settings: split view ─────────────────────────────────── */
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-home.es-split {
     flex-direction: row;
     align-items: flex-start;
@@ -2356,7 +2360,7 @@ button.es-srow {
 }
 /* Room for the inspector down the right edge: the page's column moves
    left of it rather than sitting under it. */
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-home:has(.es-inspector) {
     padding-right: 300px !important;
   }
@@ -2391,7 +2395,16 @@ button.es-srow {
 .es-auth-art {
   display: none;
 }
-@media (min-width: 1000px) {
+@media (min-width: 700px) {
+  .es-auth-art {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-home.es-auth-split {
     flex-direction: row !important;
     align-items: stretch;
@@ -2515,7 +2528,7 @@ button.es-srow {
 .es-member-foot {
   display: none;
 }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-you-side {
     min-height: calc(100dvh - 56px);
   }
@@ -2588,7 +2601,7 @@ button.es-srow {
 }
 
 /* ── iPad notice pages: the drawing beside the words ───────────── */
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (orientation: landscape) {
   .es-notice-page .es-notice-body {
     max-width: 780px;
     display: grid;
@@ -2613,5 +2626,182 @@ button.es-srow {
   }
   .es-notice-page .es-notice-body > div:last-child {
     justify-content: flex-start !important;
+  }
+}
+
+/* ── iPad portrait: use the width, don't stretch the phone ─────────
+   An iPad in portrait keeps one column and the bottom dock, but a phone
+   screen pulled out to 600–760pt reads as long thin lines with a gap
+   down the middle. So the lists go two-up where there are many short
+   things side by side (Work's slips, You's settings), Today's calendar
+   prints each day's amount, and the receipt is as tall as its lines —
+   on the tallest iPads the bills still to come fill the room below. */
+
+/* The big amount in the iPad log form: an input, so the iOS no-zoom rule
+   (16px on small screens) would otherwise shrink it to body text. */
+.es-amount-input {
+  font-size: clamp(72px, 11vw, 132px) !important;
+}
+
+@media (min-width: 700px) {
+  :root {
+    --es-col-wide: min(calc(100vw - 96px), 760px);
+  }
+  .es-work-list,
+  .es-you-col {
+    max-width: var(--es-col-wide) !important;
+  }
+  .es-work-list .es-stagger {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .es-work-list .es-stagger > * {
+    grid-column: 1 / -1;
+  }
+  .es-work-list .es-stagger > .es-slip-ledger {
+    grid-column: auto;
+  }
+  .es-you-col .es-you-list {
+    display: block;
+    columns: 2;
+    column-gap: 16px;
+  }
+  .es-you-col .es-you-list > * {
+    break-inside: avoid;
+    margin-bottom: 16px;
+  }
+}
+@media (min-width: 700px) and (orientation: portrait) and (min-height: 1250px) {
+  .es-coming {
+    display: block;
+    margin: 18px 24px 0;
+  }
+}
+
+/* ── iPad portrait sign-in: the brand above, the receipt card below ─
+   The phone's column left a narrow strip of form at the top of a tall
+   screen. Here the same card as landscape sits in the middle, with the
+   mark, the name and the three steps in a row above it. */
+.es-home.es-auth-stack {
+  justify-content: center;
+  align-items: center;
+  padding: 40px 24px;
+  box-sizing: border-box;
+}
+.es-auth-stack .es-auth-brand {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 20px;
+  align-items: center;
+  width: min(560px, 100%);
+  margin-bottom: 26px;
+}
+.es-auth-stack .es-auth-ring svg {
+  width: 84px;
+  height: 84px;
+}
+.es-auth-stack .es-auth-brand .es-display {
+  font-size: 40px !important;
+}
+.es-auth-stack .es-auth-steps {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 18px;
+  margin-top: 18px;
+}
+.es-auth-stack .es-auth-steps li {
+  flex: 1;
+}
+.es-auth-stack > main {
+  flex: none !important;
+  width: min(560px, 100%);
+  max-width: none !important;
+  margin: 0 !important;
+  position: relative;
+  background: var(--card);
+  border-radius: 0 0 20px 20px;
+  padding: 26px 30px 24px !important;
+  box-sizing: border-box;
+}
+.es-auth-stack > main::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 0;
+  right: 0;
+  height: 14px;
+  background: radial-gradient(circle at 9px 0, var(--paper) 8px, var(--card) 8.5px) 0 0 / 18px 14px repeat-x;
+}
+.es-auth-stack > main > .es-receipt {
+  background: transparent !important;
+  padding: 0 !important;
+}
+.es-auth-stack .es-auth-hide-desk {
+  display: none !important;
+}
+.es-auth-stack .es-auth-art {
+  flex: none;
+  min-height: 210px;
+}
+
+/* ── Short landscape (iPad mini: 744pt tall) ────────────────────── */
+@media (min-width: 1000px) and (orientation: landscape) and (max-height: 860px) {
+  /* The sign-in card keeps everything on screen: less margin, a smaller
+     drawing, and it scrolls inside itself if a step still runs long. */
+  .es-auth-split > main {
+    margin: 20px 40px 20px 0 !important;
+    padding: 20px 30px 18px !important;
+    overflow-y: auto;
+    max-height: calc(100dvh - 40px);
+  }
+  /* The drawing takes only the room that is left, so the buttons under
+     it always show. */
+  .es-auth-split .es-auth-art {
+    min-height: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .es-auth-split .es-auth-art > * {
+    transform: scale(0.75);
+  }
+  .es-auth-brand {
+    gap: 16px;
+    padding-bottom: 20px;
+  }
+  .es-auth-ring svg {
+    width: 120px;
+    height: 120px;
+  }
+  /* Today: a little less air above the number. */
+  .es-sheet.es-today .es-today-side {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Landscape Today is one screen tall, never more: when the day's receipt
+   and the bills to come run long, the bills scroll inside their own
+   receipt rather than pushing the page past the window. */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-sheet.es-today {
+    /* flex: none, or the sheet's flex: 1 makes the height a suggestion. */
+    flex: none;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .es-today-main,
+  .es-today-side {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .es-coming {
+    min-height: 0;
+  }
+  .es-coming > div:last-child {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }

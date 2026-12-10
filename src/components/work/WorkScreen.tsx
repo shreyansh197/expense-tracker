@@ -76,7 +76,8 @@ export function WorkScreen() {
   const shell = (children: React.ReactNode, board = false) => (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
-        className={enter}
+        // In iPad portrait the slips go two-up (paper.css, es-work-list).
+        className={board ? enter : `${enter} es-work-list`}
         style={{
           width: "100%",
           // 430 on a phone, wider on an iPad (paper.css, --es-col); the

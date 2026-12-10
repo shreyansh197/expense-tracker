@@ -562,7 +562,7 @@ export function MorphExpenseForm({
                     placeholder="0"
                     inputMode="decimal"
                     aria-label="Amount"
-                    className="es-display es-on-cat"
+                    className="es-display es-on-cat es-amount-input"
                     onChange={(e) => {
                       const raw = e.target.value.replace(/[^0-9.]/g, "");
                       const [i = "", ...rest] = raw.split(".");
@@ -664,7 +664,7 @@ export function MorphExpenseForm({
               </div>
             </div>
 
-            <div style={{ width: 330, flex: "none", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "1fr", gap: 8 }}>
+            <div style={{ width: "min(330px, 44%)", flex: "none", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "1fr", gap: 8 }}>
               {KEYS.map((k) => (
                 <button
                   key={k}

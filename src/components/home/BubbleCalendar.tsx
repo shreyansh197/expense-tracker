@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getDotSize } from "@/lib/dayLedger";
+import { useShortWindow } from "@/hooks/useLayoutTier";
 import type { HomeLedger } from "./useHomeLedger";
 
 interface BubbleCalendarProps {
@@ -29,6 +30,9 @@ const DOT_MAX = 38;
 const RING_MIN = 22;
 /** With room: big enough to read from arm's length on a stand. */
 const ROOMY = { dotMin: 30, dotMax: 56, ringMin: 32 };
+/** Roomy, but on a short window (iPad mini in landscape) the month must
+ *  still fit on one screen. */
+const ROOMY_SHORT = { dotMin: 24, dotMax: 38, ringMin: 26 };
 
 /** "₹1,840" → "1,840": the symbol once in the legend, not under every day. */
 const bare = (s: string) => s.replace(/[^\d.,]/g, "");
@@ -44,9 +48,11 @@ const bare = (s: string) => s.replace(/[^\d.,]/g, "");
  * happens. That is the whole legend, and it is printed under the grid.
  */
 export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roomy = false }: BubbleCalendarProps) {
-  const dotMin = roomy ? ROOMY.dotMin : DOT_MIN;
-  const dotMax = roomy ? ROOMY.dotMax : DOT_MAX;
-  const ringMin = roomy ? ROOMY.ringMin : RING_MIN;
+  const short = useShortWindow();
+  const R = short ? ROOMY_SHORT : ROOMY;
+  const dotMin = roomy ? R.dotMin : DOT_MIN;
+  const dotMax = roomy ? R.dotMax : DOT_MAX;
+  const ringMin = roomy ? R.ringMin : RING_MIN;
   const { daysInMonth, today, month, year, summaries, dailyShare } = ledger;
 
   // Dots grow in on first paint, staggered down the month.
@@ -94,7 +100,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
           display: "grid",
           gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
           gap: 4,
-          ...(roomy ? { flex: 1, gridAutoRows: "minmax(84px, 1fr)" } : null),
+          ...(roomy ? { flex: 1, gridAutoRows: short ? "minmax(58px, 1fr)" : "minmax(84px, 1fr)" } : null),
         }}
       >
         {Array.from({ length: lead }, (_, i) => <span key={`lead-${i}`} aria-hidden="true" />)}
@@ -137,7 +143,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
                 display: "grid",
                 placeItems: "center",
                 ...(roomy
-                  ? { gridTemplateRows: `${dotMax}px auto`, rowGap: 5, padding: "6px 4px 6px", alignSelf: "center" }
+                  ? { gridTemplateRows: `${dotMax}px auto`, rowGap: short ? 3 : 5, padding: short ? "4px 4px" : "6px 4px 6px", alignSelf: "center" }
                   : null),
                 background: isSelected ? "var(--card)" : "transparent",
                 boxShadow: isSelected

@@ -84,7 +84,9 @@ export function YouScreen() {
   return (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
-        className={`${enter} es-you`}
+        // Landscape iPad: card left, settings right (es-you). Portrait:
+        // the card on top, the settings two-up under it (es-you-col).
+        className={standing ? `${enter} es-you` : `${enter} es-you es-you-col`}
         style={{
           // width + border-box, not margin auto alone: `margin: 0 auto`
           // on a column flex item turns off the stretch that would have

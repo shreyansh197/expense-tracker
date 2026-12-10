@@ -568,7 +568,7 @@ export function HomeScreen() {
         <BubbleCalendar
           ledger={ledger}
           selected={day}
-          roomy={standing}
+          roomy={tier !== "phone"}
           onSelect={(d) => {
             setSelected(d);
             setSelectNonce((n) => n + 1);
@@ -582,7 +582,7 @@ export function HomeScreen() {
             follow the calendar, as they always have. */}
         <div className="es-today-side">
         <DayReceipt
-          grow={!standing}
+          grow={tier === "phone"}
           ledger={ledger}
           day={day}
           nonce={selectNonce}

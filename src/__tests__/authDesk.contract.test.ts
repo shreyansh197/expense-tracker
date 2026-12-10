@@ -33,8 +33,8 @@ describe("sign-in on an iPad", () => {
   const css = readSource("components/paper/paper.css");
 
   test("from the standing-dock width: the brand on the left, the step on a receipt", () => {
-    expect(signin).toContain('standing && step !== "launch" ? "es-home es-auth-split" : "es-home"');
-    expect(signin).toContain("<AuthBrand stage={stage} />");
+    expect(signin).toContain('step === "launch" ? "es-home" : standing ? "es-home es-auth-split"');
+    expect(signin).toContain('{tier !== "phone" && step !== "launch" && <AuthBrand stage={stage} />}');
   });
 
   test("the mark is the app's own ring, and the step list says where you are", () => {
