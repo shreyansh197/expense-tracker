@@ -20,6 +20,7 @@ import { BubbleCalendar } from "./BubbleCalendar";
 import { DayReceipt } from "./DayReceipt";
 import { QuickLogRow } from "./QuickLogRow";
 import { ComingUp } from "./ComingUp";
+import { MonthPeek } from "./MonthPeek";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { HomeDock } from "./HomeDock";
 import { MonthBadge } from "./MonthBadge";
@@ -622,6 +623,8 @@ export function HomeScreen() {
           formatCurrency={formatCurrency}
         />
         </div>
+
+        {tier === "wide" && <MonthPeek formatCurrency={formatCurrency} />}
       </div>
 
       {toast && (

@@ -18,6 +18,8 @@ import { useQuickAdd } from "@/components/home/useQuickAdd";
 import { Btn, Expand, Said, Sheet, Slip } from "@/components/you/parts";
 import { Stamp } from "@/components/paper/Stamp";
 import { LedgerFormSheet } from "./WorkForms";
+import { WorkBoard } from "./WorkBoard";
+import { useStandingDock } from "@/hooks/useLayoutTier";
 import { usePageEnter } from "@/components/paper/usePageEnter";
 import "@/components/paper/paper.css";
 
@@ -40,6 +42,8 @@ export function WorkScreen() {
   const quick = useQuickAdd();
   const sum = useMemo(() => summarise(ledgers, payments), [ledgers, payments]);
 
+  /** An iPad wide enough for the standing dock: the board. */
+  const standing = useStandingDock();
   const [adding, setAdding] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -69,22 +73,24 @@ export function WorkScreen() {
     return () => cancelAnimationFrame(t);
   }, []);
 
-  const shell = (children: React.ReactNode) => (
+  const shell = (children: React.ReactNode, board = false) => (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
         className={enter}
         style={{
           width: "100%",
-          // 430 on a phone, wider on an iPad (paper.css, --es-col).
-          maxWidth: "var(--es-col, 430px)",
+          // 430 on a phone, wider on an iPad (paper.css, --es-col); the
+          // board takes the whole desk.
+          maxWidth: board ? 1180 : "var(--es-col, 430px)",
           marginInline: "auto",
           boxSizing: "border-box",
-          padding: "24px 20px calc(118px + env(safe-area-inset-bottom, 0px))",
+          padding: board ? "26px 40px 30px 8px" : "24px 20px calc(118px + env(safe-area-inset-bottom, 0px))",
           display: "flex",
           flexDirection: "column",
-          gap: 14,
+          gap: board ? 20 : 14,
         }}
       >
+        {!board && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px", margin: "0 0 -2px" }}>
           <h1 className="es-display" style={{ fontSize: 28, margin: 0, letterSpacing: "-0.6px" }}>
             Work
@@ -100,6 +106,7 @@ export function WorkScreen() {
             </button>
           )}
         </div>
+        )}
         <div className="es-stagger" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {children}
         </div>
@@ -167,6 +174,34 @@ export function WorkScreen() {
     );
   }
 
+  const settle = async (l: Ledger) => {
+    await updateLedger(l.id, { status: "completed" });
+    setSaid(`${l.name} is settled.`);
+  };
+
+  if (standing) {
+    return shell(
+      <>
+        <WorkBoard
+          owed={sum.owed}
+          thisMonth={sum.thisMonth}
+          nextDue={nextDue}
+          late={late}
+          open={open}
+          ready={sum.ready}
+          settled={sum.settled}
+          received={sum.received}
+          formatCurrency={formatCurrency}
+          onNew={() => setAdding(true)}
+          onSettle={(l) => void settle(l)}
+          said={said ? <Said tone="ok">{said}</Said> : null}
+        />
+        {newLedger}
+      </>,
+      true,
+    );
+  }
+
   return shell(
     <>
       <Slip pad="16px 16px 14px">
@@ -228,10 +263,7 @@ export function WorkScreen() {
           key={l.id}
           ledger={l}
           received={sum.received[l.id]}
-          onSettle={async () => {
-            await updateLedger(l.id, { status: "completed" });
-            setSaid(`${l.name} is settled.`);
-          }}
+          onSettle={() => settle(l)}
         />
       ))}
       {open.map((l) => (

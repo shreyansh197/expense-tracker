@@ -2082,3 +2082,140 @@ button.es-srow {
     display: none;
   }
 }
+
+/* ── iPad Month ────────────────────────────────────────────────── */
+.es-month-desk-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 -24px;
+}
+.es-hill-line {
+  stroke-dasharray: 1;
+  animation: es-hill-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+.es-hill-area {
+  animation: es-hill-fade 0.6s ease-out 0.5s backwards;
+}
+@keyframes es-hill-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-hill-line,
+  .es-hill-area { animation: none; }
+}
+@media (min-width: 1000px) {
+  .es-sheet.es-month {
+    max-width: 1080px;
+  }
+}
+@keyframes es-hill-fade {
+  from { opacity: 0; }
+}
+
+/* ── iPad Work: the board ──────────────────────────────────────── */
+.es-board {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  min-height: calc(100dvh - 210px);
+}
+.es-board-col {
+  flex: 1;
+  min-width: 0;
+  border-radius: 26px;
+  padding: 14px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  box-sizing: border-box;
+}
+.es-board-pile {
+  background: transparent;
+  border: 2px dashed var(--hair);
+}
+.es-board-card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 22px 16px 14px;
+  position: relative;
+  box-shadow: 0 1px 0 rgba(22, 21, 15, 0.08), 0 8px 18px rgba(22, 21, 15, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: es-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+:root.dark .es-board-card {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+/* A strip of tape holding the card to the board. */
+.es-board-tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 56px;
+  height: 18px;
+  margin-left: -28px;
+  background: color-mix(in srgb, var(--ink-5) 70%, transparent);
+  transform: rotate(-3deg);
+}
+
+/* The ledger, slid in from the right over the board. Under any sheet it
+   opens (those sit at 80/81). */
+.es-slide-scrim {
+  z-index: 70;
+}
+.es-slide-panel {
+  position: fixed;
+  z-index: 71;
+  top: calc(24px + env(safe-area-inset-top, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: calc(24px + env(safe-area-inset-right, 0px));
+  width: min(540px, calc(100vw - 48px));
+  border-radius: 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.3);
+  outline: none;
+  animation: es-slide-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.es-slide-panel[data-leaving] {
+  animation: es-slide-out 0.24s ease-in both;
+}
+@keyframes es-slide-in {
+  from { transform: translateX(calc(100% + 40px)); }
+}
+@keyframes es-slide-out {
+  to { transform: translateX(calc(100% + 40px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-slide-panel,
+  .es-slide-panel[data-leaving],
+  .es-board-card { animation: none; }
+}
+
+/* ── Today at 1300+: the month peek ────────────────────────────── */
+@media (min-width: 1300px) {
+  .es-sheet.es-today {
+    max-width: 1240px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr) 236px;
+  }
+  .es-today-side {
+    padding-right: 0;
+  }
+  .es-peek {
+    padding: calc(30px + env(safe-area-inset-top, 0px)) 24px 0 0;
+  }
+}
+.es-peek-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--card);
+  border-radius: 24px;
+  padding: 16px 16px 18px;
+  color: inherit;
+  text-decoration: none;
+}

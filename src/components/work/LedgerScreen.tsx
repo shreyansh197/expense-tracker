@@ -24,7 +24,7 @@ type Open = { kind: "pay" } | { kind: "payment"; payment: Payment } | { kind: "e
  * offers to settle the ledger. That is the one moment on this page worth a
  * flourish; the old screen marked it with a green banner and a question.
  */
-export function LedgerScreen({ id }: { id: string }) {
+export function LedgerScreen({ id, onClose, startPay = false }: { id: string; onClose?: () => void; startPay?: boolean }) {
   const router = useRouter();
   const { formatCurrency } = useCurrency();
   const { ledgers, updateLedger, deleteLedger } = useLedgers();
@@ -36,7 +36,7 @@ export function LedgerScreen({ id }: { id: string }) {
   // open, and the flag is dropped from the address so a refresh or Back
   // doesn't open it again.
   const [open, setOpen] = useState<Open | null>(() =>
-    typeof window !== "undefined" && new URL(window.location.href).searchParams.get("pay") === "1" ? { kind: "pay" } : null,
+    startPay || (typeof window !== "undefined" && new URL(window.location.href).searchParams.get("pay") === "1") ? { kind: "pay" } : null,
   );
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -53,7 +53,7 @@ export function LedgerScreen({ id }: { id: string }) {
 
   if (!ledger) {
     return (
-      <SubScreen title="Work" back="/business" backLabel="Back to Work">
+      <SubScreen title="Work" back="/business" backLabel="Back to Work" onClose={onClose}>
         <Note style={{ padding: "0 4px" }}>{ledgers.length ? "This ledger is not here any more." : "Loading…"}</Note>
       </SubScreen>
     );
@@ -74,7 +74,7 @@ export function LedgerScreen({ id }: { id: string }) {
   const status = active ? (late ? dueLabel(due, ledger.dueDate) : paidUp ? "Paid in full" : dueLabel(due, ledger.dueDate)) : ledger.status === "completed" ? "Settled" : "Called off";
 
   return (
-    <SubScreen title={ledger.name} back="/business" backLabel="Back to Work">
+    <SubScreen title={ledger.name} back="/business" backLabel="Back to Work" onClose={onClose}>
       <Slip pad="16px 16px 18px">
         <div style={{ position: "relative" }}>
           <p className="es-grp" style={{ margin: 0, color: late ? "var(--over)" : undefined }}>
@@ -212,7 +212,10 @@ export function LedgerScreen({ id }: { id: string }) {
       <Sheet open={open?.kind === "pay" || open?.kind === "payment"} onClose={() => setOpen(null)} title={open?.kind === "payment" ? "Payment" : "Log a payment"}>
         {(open?.kind === "pay" || open?.kind === "payment") && (
           <PaymentFormSheet
-            key={open.kind === "payment" ? open.payment.id : "new"}
+            // A new payment starts at what is left. Opened straight from a
+            // slip (?pay=1, or the iPad board), the payments may still be
+            // reading; keyed on the total, it re-seeds the moment they land.
+            key={open.kind === "payment" ? open.payment.id : `new-${totalReceived}`}
             ledger={ledger}
             received={open.kind === "payment" ? subMoney(totalReceived, open.payment.amount) : totalReceived}
             payment={open.kind === "payment" ? open.payment : null}
@@ -266,7 +269,8 @@ export function LedgerScreen({ id }: { id: string }) {
               // phone and on the server.
               for (const p of payments) await deletePayment(p.id);
               await deleteLedger(ledger.id);
-              router.push("/business");
+              if (onClose) onClose();
+              else router.push("/business");
             }}
           >
             Delete

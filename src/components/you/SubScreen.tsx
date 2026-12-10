@@ -15,13 +15,42 @@ export function SubScreen({
   children,
   back = "/settings",
   backLabel = "Back to settings",
+  onClose,
 }: {
   title: string;
   children: ReactNode;
   back?: string;
   backLabel?: string;
+  /** Opened over another page (an iPad slide-over) rather than as a page
+   *  of its own: the way out closes it instead of going back. */
+  onClose?: () => void;
 }) {
   const enter = usePageEnter();
+  if (onClose) {
+    return (
+      <div className="es-home" style={{ minHeight: "100%", background: "var(--paper)" }}>
+        <div style={{ padding: "20px 24px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}>
+            <h1 className="es-display" style={{ flex: 1, minWidth: 0, fontSize: 30, margin: 0, letterSpacing: "-0.6px", lineHeight: 1.05 }}>
+              {title}
+            </h1>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="es-btn es-press"
+              style={{ width: 38, height: 38, borderRadius: 19, background: "var(--card)", display: "grid", placeItems: "center", flex: "none", fontSize: 15 }}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="es-stagger" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {children}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
