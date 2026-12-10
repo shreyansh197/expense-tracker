@@ -54,11 +54,18 @@ describe("iPad log form on a short landscape window", () => {
   test("the amount scales with the window's height as well as its width", () => {
     expect(css).toContain("font-size: clamp(56px, min(11vw, 15vh), 132px) !important;");
   });
-  test("the left side scrolls inside the card rather than running under the Log button", () => {
-    expect(form).toContain('className="es-log-left"');
-    expect(css).toMatch(/\.es-log-left \{\s*min-height: 0;\s*overflow-y: auto;/);
+  test("the day buttons sit in the bottom row beside the Log button, not in the left side", () => {
+    const left = form.slice(form.indexOf('className="es-log-left"'), form.indexOf('width: "min(330px, 44%)"'));
+    expect(left).not.toContain("dayOptions.map");
+    const days = form.indexOf('className="es-log-days"');
+    expect(days).toBeGreaterThan(form.indexOf('width: "min(330px, 44%)"'));
+    expect(days).toBeLessThan(form.indexOf("onClick={save}"));
   });
-  test("very short windows drop the hint and slim the before-and-after box", () => {
-    expect(css).toMatch(/@media \(max-height: 660px\) \{\s*\.es-log-hint \{\s*display: none;/);
+  test("the left side never scrolls", () => {
+    expect(css).toMatch(/\.es-log-left \{\s*min-height: 0;\s*overflow: hidden;/);
+  });
+  test("the before-and-after box is one compact line", () => {
+    expect(form).toMatch(/className="es-log-impact"[^>]*padding: "8px 12px"/);
+    expect(form).toContain("<span style={{ opacity: 0.82 }}> · {impact.sub}</span>");
   });
 });
