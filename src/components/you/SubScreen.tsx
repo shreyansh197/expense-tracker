@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { markBack, usePageEnter } from "@/components/paper/usePageEnter";
 import type { ReactNode } from "react";
+import { useStandingDock } from "@/hooks/useLayoutTier";
+import { YouNav } from "./YouNav";
 import "@/components/paper/paper.css";
 
 /**
@@ -26,6 +28,8 @@ export function SubScreen({
   onClose?: () => void;
 }) {
   const enter = usePageEnter();
+  // A setting on an iPad: the You list stays on the left (split view).
+  const split = useStandingDock() && back === "/settings" && !onClose;
   if (onClose) {
     return (
       <div className="es-home" style={{ minHeight: "100%", background: "var(--paper)" }}>
@@ -52,7 +56,8 @@ export function SubScreen({
     );
   }
   return (
-    <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+    <div className={split ? "es-home es-split" : "es-home"} style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+      {split && <YouNav />}
       <div
         className={enter}
         style={{
@@ -72,6 +77,7 @@ export function SubScreen({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}>
+          {!split && (
           <Link
             href={back}
             onClick={markBack}
@@ -101,6 +107,7 @@ export function SubScreen({
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </Link>
+          )}
           <h1 className="es-display" style={{ fontSize: 24, margin: 0, letterSpacing: "-0.5px" }}>
             {title}
           </h1>

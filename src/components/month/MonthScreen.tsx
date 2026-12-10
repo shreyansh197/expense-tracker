@@ -20,6 +20,7 @@ import { MonthRidge } from "./MonthRidge";
 import { MonthReceipt } from "./MonthReceipt";
 import { MonthSkeleton } from "./MonthSkeleton";
 import { MonthDesk } from "./MonthDesk";
+import { EntryInspector } from "./EntryInspector";
 import { useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
 
@@ -49,6 +50,8 @@ export function MonthScreen() {
   const [segment, setSegment] = useState<Segment>("overview");
   /** An iPad wide enough for the standing dock: the hill and the strip. */
   const standing = useStandingDock();
+  /** All entries on an iPad: the entry shown in the inspector. */
+  const [inspect, setInspect] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -410,15 +413,39 @@ export function MonthScreen() {
             <div style={{ height: 24 }} />
           </>
         ) : (
-          <div style={standing ? { width: "100%", maxWidth: 640, margin: "0 auto" } : undefined}>
-          <MonthReceipt
-            ledger={ledger}
-            formatCurrency={formatCurrency}
-            onPick={handleEdit}
-            onRepeat={handleRepeat}
-            onDelete={handleSwipeDelete}
-          />
-          </div>
+          standing ? (
+            <div className="es-entries-desk">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <MonthReceipt
+                  ledger={ledger}
+                  formatCurrency={formatCurrency}
+                  onPick={(e) => setInspect(e.id)}
+                  onRepeat={handleRepeat}
+                  onDelete={handleSwipeDelete}
+                  selectedId={inspect}
+                />
+              </div>
+              <EntryInspector
+                ledger={ledger}
+                expense={ledger.expenses.find((e) => e.id === inspect && !e.deletedAt) ?? null}
+                formatCurrency={formatCurrency}
+                onEdit={handleEdit}
+                onRepeat={handleRepeat}
+                onDelete={(e) => {
+                  setInspect(null);
+                  void handleSwipeDelete(e);
+                }}
+              />
+            </div>
+          ) : (
+            <MonthReceipt
+              ledger={ledger}
+              formatCurrency={formatCurrency}
+              onPick={handleEdit}
+              onRepeat={handleRepeat}
+              onDelete={handleSwipeDelete}
+            />
+          )
         )}
       </div>
 

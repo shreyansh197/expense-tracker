@@ -19,6 +19,7 @@ import { useEveningNudge } from "./useEveningNudge";
 import { saveLine, useSaveStatus } from "@/hooks/useSaveStatus";
 import { Btn, Group, Row, Switch } from "./parts";
 import { PhotoMount } from "./PhotoMount";
+import { useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
 
 /**
@@ -42,6 +43,8 @@ const now0 = new Date();
 const thisMonthKey = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, "0")}`;
 
 export function YouScreen() {
+  /** An iPad wide enough for the standing dock: card left, settings right. */
+  const standing = useStandingDock();
   const { settings, updateSettings } = useSettings();
   const { formatCurrency } = useCurrency();
   const { theme, setTheme } = useTheme();
@@ -81,7 +84,7 @@ export function YouScreen() {
   return (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
-        className={enter}
+        className={`${enter} es-you`}
         style={{
           // width + border-box, not margin auto alone: `margin: 0 auto`
           // on a column flex item turns off the stretch that would have
@@ -98,6 +101,8 @@ export function YouScreen() {
           gap: 16,
         }}
       >
+        {/* The card and its heading: the left-hand side on an iPad. */}
+        <div className="es-you-side">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px", margin: "0 0 -3px" }}>
           <h1 className="es-display" style={{ fontSize: 28, margin: 0, letterSpacing: "-0.6px" }}>
             You
@@ -118,7 +123,7 @@ export function YouScreen() {
           <Link href="/settings/account" className="es-member" aria-label={`${user?.name ?? "Your account"}, account`}>
             <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <span className="es-polaroid" aria-hidden="true">
-                <PhotoMount src={user?.avatarUrl} size={60} />
+                <PhotoMount src={user?.avatarUrl} size={standing ? 104 : 60} />
               </span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span className="es-display" style={{ display: "block", fontSize: 21, lineHeight: 1.05 }}>
@@ -154,7 +159,11 @@ export function YouScreen() {
             )}
           </Link>
         </section>
+        </div>
 
+        {/* On an iPad this is the right-hand side, in two columns; on a
+            phone the wrapper draws no box. */}
+        <div className="es-you-list">
         <Group label="Money" delay=".1s">
           <Row href="/settings/budget" label="Monthly budget" value={formatCurrency(you.budget)} figure />
           <Row
@@ -298,6 +307,7 @@ export function YouScreen() {
             </Link>
           </div>
         </footer>
+        </div>
       </div>
 
       {quick.toast && <HomeToast text={quick.toast.text} color={quick.toast.color} />}

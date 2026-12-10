@@ -2219,3 +2219,162 @@ button.es-srow {
   color: inherit;
   text-decoration: none;
 }
+
+/* ── iPad You: the card on the left, the settings on the right ─── */
+.es-you-side,
+.es-you-list {
+  display: contents;
+}
+@media (min-width: 1000px) {
+  .es-you {
+    max-width: 1180px !important;
+    display: grid !important;
+    grid-template-columns: 400px minmax(0, 1fr);
+    column-gap: 34px;
+    align-items: start;
+    padding: 26px 40px 30px 10px !important;
+  }
+  .es-you-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 26px;
+  }
+  .es-you-list {
+    display: block;
+    columns: 2;
+    column-gap: 18px;
+    padding-top: 58px;
+  }
+  .es-you-list > * {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+  .es-you .es-member {
+    padding: 16px 24px 22px;
+    gap: 18px;
+  }
+  .es-you .es-polaroid {
+    padding: 7px 7px 20px;
+  }
+  .es-you .es-month-stamps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    place-items: center;
+    padding: 6px 0 4px;
+  }
+  .es-you .es-month-stamp {
+    width: 68px;
+    height: 68px;
+    font-size: 12px;
+    border-width: 2px;
+  }
+}
+
+/* ── iPad settings: split view ─────────────────────────────────── */
+@media (min-width: 1000px) {
+  .es-home.es-split {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .es-split > :last-child {
+    max-width: 720px !important;
+    margin-inline: 0 !important;
+    padding: 30px 32px 30px !important;
+  }
+}
+.es-you-nav {
+  width: 340px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 28px 20px 24px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  border-right: 1px solid var(--rule-2);
+  min-height: 100dvh;
+}
+.es-you-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14.5px;
+}
+.es-you-nav-row[data-on="yes"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ── iPad forms: a centred sheet, not a drawer ─────────────────────
+   From 700 wide there is no thumb reaching up from the bottom edge, and a
+   430-wide drawer pinned to the bottom of a 13" screen reads as a phone
+   left on a desk. The same sheet, torn along the top the same way, comes
+   up in the middle. */
+@media (min-width: 700px) {
+  .es-sheet-panel {
+    top: 50%;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    width: min(560px, calc(100vw - 48px));
+    max-width: none;
+    margin: 0;
+    max-height: min(86dvh, 780px);
+    border-radius: 0 0 24px 24px;
+    padding: 12px 26px 24px;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.28);
+    animation-name: es-sheet-pop;
+  }
+  .es-sheet-panel[data-leaving] {
+    animation-name: es-sheet-unpop;
+  }
+}
+@keyframes es-sheet-pop {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes es-sheet-unpop {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-50%, -48%) scale(0.98); }
+}
+
+/* ── iPad All entries: the list and the entry beside it ────────── */
+.es-entries-desk {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  padding-right: 24px;
+}
+.es-inspector {
+  width: 320px;
+  flex: none;
+  position: sticky;
+  top: 24px;
+  margin-top: 16px;
+  min-height: 420px;
+  box-sizing: border-box;
+  background: var(--card);
+  border-radius: 22px;
+  padding: 22px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: es-fade-up 0.3s ease-out both;
+}
+.es-row[data-picked="yes"] {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-inspector { animation: none; }
+}

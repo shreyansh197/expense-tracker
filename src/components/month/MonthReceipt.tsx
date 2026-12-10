@@ -15,6 +15,8 @@ interface MonthReceiptProps {
   onPick: (expense: Expense, el: HTMLElement) => void;
   onRepeat: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
+  /** The entry open in the iPad inspector, marked in the list. */
+  selectedId?: string | null;
 }
 
 type Sort = "recent" | "largest";
@@ -42,7 +44,9 @@ function Row({
   onDelete,
   hint,
   onHinted,
+  selected = false,
 }: {
+  selected?: boolean;
   hint?: boolean;
   onHinted?: () => void;
   expense: Expense;
@@ -70,6 +74,8 @@ function Row({
         type="button"
         className="es-btn es-row"
         data-es-origin={`ROW-${e.id}`}
+        data-picked={selected ? "yes" : undefined}
+        aria-current={selected ? "true" : undefined}
         onClick={(ev) => onPick(e, ev.currentTarget)}
         aria-label={`Edit ${name}, ${formatCurrency(e.amount)}`}
         style={{
@@ -119,7 +125,7 @@ function Row({
   );
 }
 
-export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelete }: MonthReceiptProps) {
+export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelete, selectedId = null }: MonthReceiptProps) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<CategoryId>>(new Set());
   const [sort, setSort] = useState<Sort>("recent");
@@ -357,6 +363,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
               <Row
                 key={e.id}
                 expense={e}
+                selected={e.id === selectedId}
                 first={i === 0}
                 withDate={`${new Date(ledger.year, ledger.month - 1, e.day).toLocaleString("en", { weekday: "short" }).toUpperCase()} ${e.day}`}
                 ledger={ledger}
@@ -434,6 +441,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
                     <Row
                       key={e.id}
                       expense={e}
+                      selected={e.id === selectedId}
                       first={ri === 0}
                       ledger={ledger}
                       formatCurrency={formatCurrency}
