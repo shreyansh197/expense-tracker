@@ -47,3 +47,18 @@ describe("iPad: Log again and the wide log form", () => {
     expect(form).toContain("(e.metaKey || e.ctrlKey) && /^[1-8]$/.test(e.key)");
   });
 });
+
+describe("iPad log form on a short landscape window", () => {
+  const css = readSource("components/paper/paper.css");
+  const form = readSource("components/home/MorphExpenseForm.tsx");
+  test("the amount scales with the window's height as well as its width", () => {
+    expect(css).toContain("font-size: clamp(56px, min(11vw, 15vh), 132px) !important;");
+  });
+  test("the left side scrolls inside the card rather than running under the Log button", () => {
+    expect(form).toContain('className="es-log-left"');
+    expect(css).toMatch(/\.es-log-left \{\s*min-height: 0;\s*overflow-y: auto;/);
+  });
+  test("very short windows drop the hint and slim the before-and-after box", () => {
+    expect(css).toMatch(/@media \(max-height: 660px\) \{\s*\.es-log-hint \{\s*display: none;/);
+  });
+});

@@ -88,7 +88,8 @@ describe("iPad portrait uses the width without stretching the phone", () => {
     expect(css).toContain(".es-auth-stack > main {");
   });
   test("the big amount in the log form is not shrunk by the iOS no-zoom rule", () => {
-    expect(css).toMatch(/\.es-amount-input \{\s*font-size: clamp\(72px, 11vw, 132px\) !important;/);
+    // Still !important over the iOS rule; sized by width and height now.
+    expect(css).toMatch(/\.es-amount-input \{[^}]*font-size: clamp\(56px, min\(11vw, 15vh\), 132px\) !important;/);
   });
 });
 
