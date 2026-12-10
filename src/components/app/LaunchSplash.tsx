@@ -64,7 +64,11 @@ export function LaunchSplash() {
     }, reduce ? 0 : 60);
 
     const tryFly = (tries: number) => {
-      const target = document.querySelector<HTMLElement>("[data-es-mark-target]");
+      // The first mark actually on screen: Today's header on a phone, the
+      // head of the standing dock on an iPad (the header's is hidden there).
+      const target = Array.from(document.querySelectorAll<HTMLElement>("[data-es-mark-target]")).find(
+        (el) => el.getBoundingClientRect().width > 0,
+      );
       const ring = ringBox.current;
       if (target && ring && !reduce) {
         const t = target.getBoundingClientRect();

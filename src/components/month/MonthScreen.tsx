@@ -19,6 +19,9 @@ import { StoodOut } from "./StoodOut";
 import { MonthRidge } from "./MonthRidge";
 import { MonthReceipt } from "./MonthReceipt";
 import { MonthSkeleton } from "./MonthSkeleton";
+import { MonthDesk } from "./MonthDesk";
+import { EntryInspector } from "./EntryInspector";
+import { useLayoutTier, useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
 
 /** Sections lift in one after another, so the page assembles rather than
@@ -45,6 +48,13 @@ export function MonthScreen() {
   const { updateExpense, deleteExpense, addExpense } = useExpenses(currentMonth, currentYear);
 
   const [segment, setSegment] = useState<Segment>("overview");
+  /** An iPad wide enough for the standing dock: the hill and the strip. */
+  const standing = useStandingDock();
+  // The hill reads at any iPad width, portrait included; the entry
+  // inspector needs the standing dock's room.
+  const roomy = useLayoutTier() !== "phone";
+  /** All entries on an iPad: the entry shown in the inspector. */
+  const [inspect, setInspect] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -276,7 +286,46 @@ export function MonthScreen() {
 
   return (
     <div className="es-home">
-      <div className="es-sheet">
+      <div className={roomy ? "es-sheet es-month" : "es-sheet"}>
+        {roomy ? (
+          <header
+            className="es-pad"
+            style={{
+              paddingTop: `calc(26px + env(safe-area-inset-top, 0px))`,
+              display: "flex",
+              alignItems: "flex-end",
+              gap: 14,
+              animation: "es-fade-up .5s ease-out backwards",
+            }}
+          >
+            <h1 className="es-display" style={{ margin: 0, fontSize: 56, lineHeight: 0.9, letterSpacing: "-1.2px" }}>
+              {new Date(ledger.year, ledger.month - 1, 1).toLocaleString("en", { month: "long" })}
+            </h1>
+            <span className="es-display" style={{ fontSize: 26, color: "var(--edge)", paddingBottom: 3 }}>
+              {ledger.year}
+            </span>
+            <span style={{ flex: 1 }} />
+            <SegmentTabs segment={segment} onChange={setSegment} compact />
+            <button
+              type="button"
+              className="es-btn es-press"
+              onClick={() => shiftMonth(-1)}
+              aria-label="Previous month"
+              style={{ width: 44, height: 44, borderRadius: 14, background: "var(--card)", display: "grid", placeItems: "center", fontSize: 18, flex: "none" }}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="es-btn es-press"
+              onClick={() => shiftMonth(1)}
+              aria-label="Next month"
+              style={{ width: 44, height: 44, borderRadius: 14, background: "var(--card)", display: "grid", placeItems: "center", fontSize: 18, flex: "none" }}
+            >
+              ›
+            </button>
+          </header>
+        ) : (
         <header
           className="es-pad"
           style={{
@@ -316,42 +365,14 @@ export function MonthScreen() {
           </button>
         </header>
 
+        )}
+
         {/* Two readings of the same month: its shape, or every line of it. */}
+        {!roomy && (
         <div className="es-pad" style={{ marginTop: 16 }}>
-          <div
-            role="tablist"
-            aria-label="Month view"
-            style={{ display: "flex", gap: 4, padding: 4, borderRadius: 14, background: "var(--card)" }}
-          >
-            {([["overview", "Overview"], ["all", "All entries"]] as const).map(([key, label]) => {
-              const on = segment === key;
-              return (
-                <button
-                  key={key}
-                  role="tab"
-                  type="button"
-                  aria-selected={on}
-                  className="es-btn es-press"
-                  onClick={() => setSegment(key)}
-                  style={{
-                    flex: 1,
-                    height: 38,
-                    borderRadius: 10,
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 14,
-                    fontWeight: 650,
-                    background: on ? "var(--ink)" : "transparent",
-                    color: on ? "var(--paper)" : "var(--ink-3)",
-                    transition: "background .2s, color .2s",
-                  }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentTabs segment={segment} onChange={setSegment} />
         </div>
+        )}
 
         {!mounted || ledger.loading ? (
           // Not "no expenses" — "not read yet". Changing month re-runs the
@@ -372,6 +393,8 @@ export function MonthScreen() {
               compares, and where the month is heading.
             </p>
           </div>
+        ) : segment === "overview" && roomy ? (
+          <MonthDesk ledger={ledger} formatCurrency={formatCurrency} onPick={handleEdit} onPickMonth={setMonth} />
         ) : segment === "overview" ? (
           <>
             <Arrive at={0}>
@@ -393,13 +416,38 @@ export function MonthScreen() {
             <div style={{ height: 24 }} />
           </>
         ) : (
-          <MonthReceipt
-            ledger={ledger}
-            formatCurrency={formatCurrency}
-            onPick={handleEdit}
-            onRepeat={handleRepeat}
-            onDelete={handleSwipeDelete}
-          />
+          standing ? (
+            <div className="es-entries-desk">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <MonthReceipt
+                  ledger={ledger}
+                  formatCurrency={formatCurrency}
+                  onPick={(e) => setInspect(e.id)}
+                  onRepeat={handleRepeat}
+                  onDelete={handleSwipeDelete}
+                  selectedId={inspect}
+                />
+              </div>
+              <EntryInspector
+                ledger={ledger}
+                expense={ledger.expenses.find((e) => e.id === inspect && !e.deletedAt) ?? null}
+                symbol={symbol}
+                onSave={(draft, id) => void handleSave(draft, id)}
+                onDelete={(e) => {
+                  setInspect(null);
+                  void handleSwipeDelete(e);
+                }}
+              />
+            </div>
+          ) : (
+            <MonthReceipt
+              ledger={ledger}
+              formatCurrency={formatCurrency}
+              onPick={handleEdit}
+              onRepeat={handleRepeat}
+              onDelete={handleSwipeDelete}
+            />
+          )
         )}
       </div>
 
@@ -419,6 +467,43 @@ export function MonthScreen() {
         onSave={handleSave}
         onDelete={handleDelete}
       />
+    </div>
+  );
+}
+
+/** Overview or every entry: the same two tabs on a phone (full width,
+ *  under the title) and an iPad (beside the month arrows). */
+function SegmentTabs({ segment, onChange, compact = false }: { segment: Segment; onChange: (s: Segment) => void; compact?: boolean }) {
+  return (
+    <div role="tablist" aria-label="Month view" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 14, background: "var(--card)" }}>
+      {([["overview", "Overview"], ["all", "All entries"]] as const).map(([key, label]) => {
+        const on = segment === key;
+        return (
+          <button
+            key={key}
+            role="tab"
+            type="button"
+            aria-selected={on}
+            className="es-btn es-press"
+            onClick={() => onChange(key)}
+            style={{
+              flex: compact ? "none" : 1,
+              height: compact ? 36 : 38,
+              padding: compact ? "0 18px" : undefined,
+              borderRadius: 10,
+              display: "grid",
+              placeItems: "center",
+              fontSize: 14,
+              fontWeight: 650,
+              background: on ? "var(--ink)" : "transparent",
+              color: on ? "var(--paper)" : "var(--ink-3)",
+              transition: "background .2s, color .2s",
+            }}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

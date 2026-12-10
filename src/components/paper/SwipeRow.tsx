@@ -297,6 +297,11 @@ export function SwipeRow({
           transform: `translateX(${(Math.max(0, TRAY_W + dx) + p * TRAY_W * 0.55).toFixed(1)}px)`,
           transition: settling ? "transform .32s cubic-bezier(.22,1,.36,1), opacity .18s" : "opacity .18s",
           zIndex: 2,
+          // Shut, the tray is parked off to the right but still spans the
+          // row from its left edge plus the tray's width — so without this
+          // it caught every tap on the right of the row (the name's end,
+          // the amount), and only the first 136px opened the entry.
+          pointerEvents: dx === 0 ? "none" : "auto",
         }}
       >
         <button

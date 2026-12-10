@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { bridgeFindMany } from "./helpers/prismaBatchMocks";
 
 /**
  * Settling a ledger sends one field: { status: "completed" }. Prisma checks
@@ -41,6 +42,7 @@ const mockPrisma = {
 jest.mock("@/lib/server/prisma", () => ({
   prisma: mockPrisma,
 }));
+bridgeFindMany(mockPrisma as never, "11111111-1111-4111-8111-111111111111");
 
 jest.mock("@/lib/server/guards", () => ({
   requireAuth: jest.fn(async () => ({
@@ -142,5 +144,32 @@ describe("a partial edit to something the server never had is refused plainly", 
     mockPrisma.businessLedger.create.mockResolvedValue({ id: ID });
     const r = await status(await POST(commit("business_ledgers", { name: "Tareya & Co", expectedAmount: 100000 })));
     expect(r.status).toBe("applied");
+  });
+});
+
+describe("the upload reads what exists once per table, not once per change", () => {
+  test("a batch of edits makes one lookup per table", async () => {
+    mockPrisma.expense.findUnique.mockResolvedValue({ workspaceId: WORKSPACE });
+    mockPrisma.expense.update.mockResolvedValue({ id: ID });
+    const many = (mockPrisma.expense as unknown as { findMany: jest.Mock }).findMany;
+    many.mockClear();
+    const mutations = Array.from({ length: 20 }, (_, i) => ({
+      table: "expenses",
+      operation: "upsert",
+      id: ID,
+      idempotencyKey: `batch-${i}`,
+      data: { amount: 100 + i },
+    }));
+    const res = await POST(
+      new NextRequest("http://localhost/api/sync/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", authorization: "Bearer x" },
+        body: JSON.stringify({ workspaceId: WORKSPACE, mutations }),
+      }),
+    );
+    const body = (await res.json()) as { results: { status: string }[] };
+    expect(body.results.every((r) => r.status === "applied")).toBe(true);
+    expect(many).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.expense.findUnique).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: ID }, select: expect.anything() }));
   });
 });

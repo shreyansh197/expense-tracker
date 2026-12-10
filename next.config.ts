@@ -25,17 +25,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Memoises components and values automatically, so a screen re-renders
+  // only what actually changed. babel-plugin-react-compiler was installed
+  // but never switched on.
+  reactCompiler: true,
   experimental: {
-    optimizePackageImports: [
-      "lucide-react",
-      "@visx/curve",
-      "@visx/gradient",
-      "@visx/group",
-      "@visx/responsive",
-      "@visx/scale",
-      "@visx/shape",
-      "date-fns",
-    ],
+    optimizePackageImports: ["date-fns"],
   },
   images: {
     remotePatterns: [

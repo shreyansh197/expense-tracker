@@ -9,14 +9,17 @@ import { useSettings } from "@/hooks/useSettings";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useUIStore } from "@/stores/uiStore";
 import { subMoney } from "@/lib/money";
-import { byUrgency, dueLabel, dueState, summarise } from "@/lib/work";
+import { byUrgency, dueLabel, dueState, shortDay, summarise } from "@/lib/work";
 import type { Ledger } from "@/types";
 import { HomeDock } from "@/components/home/HomeDock";
 import { HomeToast } from "@/components/home/HomeToast";
 import { MorphExpenseForm } from "@/components/home/MorphExpenseForm";
 import { useQuickAdd } from "@/components/home/useQuickAdd";
-import { ActionRow, Btn, Expand, Group, Said, Sheet, Slip } from "@/components/you/parts";
+import { Btn, Expand, Said, Sheet, Slip } from "@/components/you/parts";
+import { Stamp } from "@/components/paper/Stamp";
 import { LedgerFormSheet } from "./WorkForms";
+import { WorkBoard } from "./WorkBoard";
+import { useStandingDock } from "@/hooks/useLayoutTier";
 import { usePageEnter } from "@/components/paper/usePageEnter";
 import "@/components/paper/paper.css";
 
@@ -39,6 +42,8 @@ export function WorkScreen() {
   const quick = useQuickAdd();
   const sum = useMemo(() => summarise(ledgers, payments), [ledgers, payments]);
 
+  /** An iPad wide enough for the standing dock: the board. */
+  const standing = useStandingDock();
   const [adding, setAdding] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -54,6 +59,13 @@ export function WorkScreen() {
 
   const late = byUrgency(sum.late);
   const open = byUrgency(sum.open);
+  const nextDue = (() => {
+    for (const l of open) {
+      const d = dueState(l, sum.received[l.id] ?? 0);
+      if (d.kind === "today" || d.kind === "soon" || d.kind === "later") return `next ${dueLabel(d, l.dueDate).toLowerCase()}`;
+    }
+    return null;
+  })();
   const peak = Math.max(1, ...sum.months.map((m) => m.total));
   const [grown, setGrown] = useState(false);
   useEffect(() => {
@@ -61,24 +73,41 @@ export function WorkScreen() {
     return () => cancelAnimationFrame(t);
   }, []);
 
-  const shell = (children: React.ReactNode) => (
+  const shell = (children: React.ReactNode, board = false) => (
     <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div
-        className={enter}
+        // In iPad portrait the slips go two-up (paper.css, es-work-list).
+        className={board ? enter : `${enter} es-work-list`}
         style={{
           width: "100%",
-          maxWidth: 430,
+          // 430 on a phone, wider on an iPad (paper.css, --es-col); the
+          // board takes the whole desk.
+          maxWidth: board ? 1180 : "var(--es-col, 430px)",
           marginInline: "auto",
           boxSizing: "border-box",
-          padding: "24px 20px calc(118px + env(safe-area-inset-bottom, 0px))",
+          padding: board ? "26px 40px 30px 8px" : "24px 20px calc(118px + env(safe-area-inset-bottom, 0px))",
           display: "flex",
           flexDirection: "column",
-          gap: 14,
+          gap: board ? 20 : 14,
         }}
       >
-        <h1 className="es-display" style={{ fontSize: 28, margin: "0 0 -2px", padding: "0 4px", letterSpacing: "-0.6px" }}>
-          Work
-        </h1>
+        {!board && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px", margin: "0 0 -2px" }}>
+          <h1 className="es-display" style={{ fontSize: 28, margin: 0, letterSpacing: "-0.6px" }}>
+            Work
+          </h1>
+          {settings.businessMode && ledgers.length > 0 && (
+            <button
+              type="button"
+              className="es-btn es-press"
+              onClick={() => setAdding(true)}
+              style={{ height: 36, padding: "0 14px", borderRadius: 11, border: "1.5px solid var(--ink)", fontSize: 13.5, fontWeight: 600 }}
+            >
+              + New ledger
+            </button>
+          )}
+        </div>
+        )}
         <div className="es-stagger" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {children}
         </div>
@@ -146,6 +175,34 @@ export function WorkScreen() {
     );
   }
 
+  const settle = async (l: Ledger) => {
+    await updateLedger(l.id, { status: "completed" });
+    setSaid(`${l.name} is settled.`);
+  };
+
+  if (standing) {
+    return shell(
+      <>
+        <WorkBoard
+          owed={sum.owed}
+          thisMonth={sum.thisMonth}
+          nextDue={nextDue}
+          late={late}
+          open={open}
+          ready={sum.ready}
+          settled={sum.settled}
+          received={sum.received}
+          formatCurrency={formatCurrency}
+          onNew={() => setAdding(true)}
+          onSettle={(l) => void settle(l)}
+          said={said ? <Said tone="ok">{said}</Said> : null}
+        />
+        {newLedger}
+      </>,
+      true,
+    );
+  }
+
   return shell(
     <>
       <Slip pad="16px 16px 14px">
@@ -191,63 +248,49 @@ export function WorkScreen() {
             {formatCurrency(sum.thisMonth)}
           </span>{" "}
           came in this month
+          {nextDue ? ` · ${nextDue}` : ""}
         </p>
       </Slip>
 
-      {sum.ready.length > 0 && (
-        <Group label="Paid in full" aside={String(sum.ready.length)}>
-          {sum.ready.map((l) => (
-            <LedgerRow key={l.id} ledger={l} received={sum.received[l.id]} />
-          ))}
-          {/* Everything came in; closing them is the only thing left to do,
-              so it is one tap here rather than one per ledger. */}
-          <ActionRow
-            arrow={false}
-            label={sum.ready.length === 1 ? "Mark it settled" : `Settle all ${sum.ready.length}`}
-            sub="Moves to Settled"
-            onClick={async () => {
-              for (const l of sum.ready) await updateLedger(l.id, { status: "completed" });
-              setSaid(sum.ready.length === 1 ? `${sum.ready[0].name} is settled.` : `${sum.ready.length} ledgers settled.`);
-            }}
-          />
-        </Group>
-      )}
-
-      {late.length > 0 && (
-        <Group label="Late" aside={String(late.length)}>
-          {late.map((l) => (
-            <LedgerRow key={l.id} ledger={l} received={sum.received[l.id]} />
-          ))}
-        </Group>
-      )}
-
-      <Group label="Open" aside={open.length ? String(open.length) : undefined}>
-        {open.map((l) => (
-          <LedgerRow key={l.id} ledger={l} received={sum.received[l.id]} />
-        ))}
-        <button type="button" className="es-srow" onClick={() => setAdding(true)} style={{ gap: 11 }}>
-          <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 7, border: "1.5px dashed var(--ink-4)", display: "grid", placeItems: "center", flex: "none" }}>
-            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 1.5v9M1.5 6h9" />
-            </svg>
-          </span>
-          <span style={{ flex: 1, fontSize: 14.5, fontWeight: 600 }}>New ledger</span>
-        </button>
-      </Group>
+      {/* Every ledger is a slip, most urgent first: what is late, then
+          what only needs closing, then what is still to come. Its state is
+          stamped on it and its next step is on the slip, so the common
+          thing needs no second page. */}
+      {late.map((l) => (
+        <LedgerSlip key={l.id} ledger={l} received={sum.received[l.id]} />
+      ))}
+      {sum.ready.map((l) => (
+        <LedgerSlip
+          key={l.id}
+          ledger={l}
+          received={sum.received[l.id]}
+          onSettle={() => settle(l)}
+        />
+      ))}
+      {open.map((l) => (
+        <LedgerSlip key={l.id} ledger={l} received={sum.received[l.id]} />
+      ))}
 
       {said && <Said tone="ok">{said}</Said>}
 
       {sum.settled.length > 0 && (
         <section>
-          <div className="es-set">
-            <ActionRow
-              label="Settled"
-              sub="Paid, or called off"
-              value={String(sum.settled.length)}
-              expanded={showSettled}
-              onClick={() => setShowSettled((v) => !v)}
-            />
-          </div>
+          <button
+            type="button"
+            className="es-btn es-settled-pile"
+            aria-expanded={showSettled}
+            onClick={() => setShowSettled((v) => !v)}
+          >
+            <span style={{ flex: 1, textAlign: "left" }}>
+              <span style={{ display: "block", fontSize: 14.5, fontWeight: 600 }}>Settled</span>
+              <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 }}>
+                {sum.settled.length} · paid, or called off
+              </span>
+            </span>
+            <span className="es-arr" aria-hidden="true" style={{ transform: showSettled ? "rotate(90deg)" : undefined }}>
+              →
+            </span>
+          </button>
           <Expand open={showSettled}>
             <div className="es-set" style={{ marginTop: 8 }}>
               {sum.settled.map((l) => (
@@ -297,6 +340,68 @@ function LedgerRow({ ledger, received = 0, settled }: { ledger: Ledger; received
         </span>
       )}
     </Link>
+  );
+}
+
+/**
+ * One ledger as a receipt slip: what state it is in (kicker and stamp),
+ * what is still to come, and the one thing to do next, right on it.
+ */
+function LedgerSlip({ ledger, received = 0, onSettle }: { ledger: Ledger; received?: number; onSettle?: () => void }) {
+  const { formatCurrency } = useCurrency();
+  const due = dueState(ledger, received);
+  const left = Math.max(0, subMoney(ledger.expectedAmount, received));
+  const paid = due.kind === "paid";
+  const late = due.kind === "late";
+  const pct = ledger.expectedAmount > 0 ? Math.min(100, (100 * received) / ledger.expectedAmount) : 0;
+  const state = late ? "Late" : paid ? "Paid in full" : "Open";
+  const when = late && ledger.dueDate ? `was due ${shortDay(ledger.dueDate)}` : dueLabel(due, ledger.dueDate).toLowerCase();
+  return (
+    <section className="es-slip-ledger" aria-label={`${ledger.name}, ${state.toLowerCase()}`}>
+      <div className="es-perf" />
+      <div style={{ background: "var(--card)", padding: "8px 16px 12px", borderRadius: "0 0 6px 6px", display: "flex", flexDirection: "column", gap: 7 }}>
+        <Link href={`/business/${ledger.id}`} className="es-btn" style={{ display: "flex", flexDirection: "column", gap: 7, color: "inherit", textDecoration: "none" }}>
+          <span className="es-grp" style={{ margin: 0, color: late ? "var(--over)" : "var(--ink-3)" }}>
+            {paid ? `${state}` : `${state} · ${when}`}
+          </span>
+          <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ledger.name}</span>
+            <span className="es-mono" style={{ fontSize: 15.5, color: late ? "var(--over)" : "var(--ink)" }}>
+              {formatCurrency(paid ? received : left)}
+            </span>
+          </span>
+          <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span aria-hidden="true" style={{ flex: 1, height: 3, background: "var(--rule-2)", borderRadius: 1 }}>
+              <span style={{ display: "block", height: 3, width: `${pct}%`, borderRadius: 1, background: late ? "var(--over)" : paid ? "var(--ok)" : "var(--ink-2)", transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
+            </span>
+            <span className="es-mono" style={{ fontSize: 11, color: "var(--ink-4)" }}>
+              {paid ? "all received" : received > 0 ? `${formatCurrency(received)} of ${formatCurrency(ledger.expectedAmount)} in` : "nothing in yet"}
+            </span>
+          </span>
+        </Link>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 8, marginTop: 2, borderTop: "1px dashed var(--rule)" }}>
+          {paid && onSettle ? (
+            <button type="button" className="es-btn es-slip-act" onClick={onSettle}>
+              Mark it settled
+            </button>
+          ) : (
+            <Link href={`/business/${ledger.id}?pay=1`} className="es-btn es-slip-act">
+              Log a payment
+            </Link>
+          )}
+          {late && due.kind === "late" && (
+            <Stamp kind="box" tilt={-5} size={11} style={{ color: "var(--over)" }}>
+              {due.days === 1 ? "1 DAY LATE" : `${due.days} DAYS LATE`}
+            </Stamp>
+          )}
+          {paid && (
+            <Stamp kind="box" tilt={-5} size={11} style={{ color: "var(--ok)" }}>
+              PAID
+            </Stamp>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 

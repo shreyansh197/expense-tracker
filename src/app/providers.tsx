@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -94,10 +93,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // SSR/client hydration mismatch caused by reading localStorage at module init time.
   useEffect(() => { rehydrateAppMode(); }, []);
   return (
-    <LazyMotion features={domAnimation} strict>
-      {/* Honour prefers-reduced-motion app-wide: transform/layout animation is
-          disabled, opacity cross-fades remain as the state-change signal. */}
-      <MotionConfig reducedMotion="user">
+    // Reduced motion is honoured in paper.css: every animation has a
+    // prefers-reduced-motion rule; no JS animation library is loaded.
       <ThemeProvider>
         <AuthProvider>
           <SyncProvider>
@@ -120,7 +117,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
         </AuthProvider>
         <OfflineScreen />
       </ThemeProvider>
-      </MotionConfig>
-    </LazyMotion>
   );
 }

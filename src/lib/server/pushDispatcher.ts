@@ -271,7 +271,9 @@ const defaultSender: PushSender = (target, payload) =>
   webpush.sendNotification(
     { endpoint: target.endpoint, keys: target.keys },
     payload,
-    { TTL: 3600 },
+    // A push service that hangs must not stall the whole dispatch run; a
+    // timeout is retried on the usual backoff like any other failure.
+    { TTL: 3600, timeout: 10_000 },
   );
 
 function statusCodeOf(err: unknown): number | undefined {

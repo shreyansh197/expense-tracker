@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { Btn } from "@/components/you/parts";
 import { Padlock, PinPad } from "@/components/you/PinPad";
+import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
 
 /**
@@ -21,6 +24,10 @@ export function PinUnlock({
   const [error, setError] = useState<string | null>(null);
   const [lockedOut, setLockedOut] = useState(false);
   const [opening, setOpening] = useState(false);
+  /** An iPad landscape: the night-ink lock, the welcome on the left and
+   *  big round keys on the right. */
+  const desk = useStandingDock();
+  const { user } = useAuth();
 
   const check = async (pin: string) => {
     const result = await onVerify(pin);
@@ -34,6 +41,34 @@ export function PinUnlock({
       setOpening(true);
     }
   };
+
+  if (desk && !lockedOut) {
+    const first = user?.name?.split(" ")[0];
+    return (
+      <div className="es-home es-lock-desk" role="dialog" aria-modal="true" aria-label="ExpenStream is locked" style={{ position: "fixed", inset: 0, zIndex: 999, minHeight: 0 }}>
+        <div className="es-page-in" style={{ minHeight: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 120 }}>
+          <section style={{ display: "flex", flexDirection: "column", gap: 18, width: 360 }}>
+            <MonthRing p={monthProgress().p} size={64} />
+            <h1 className="es-display" style={{ margin: 0, fontSize: 44, lineHeight: 1.02, letterSpacing: "-1px" }}>
+              {first ? `Welcome back, ${first}` : "Welcome back"}
+            </h1>
+            <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: "var(--ink-3)" }}>Enter your PIN — or just type it on your keyboard.</p>
+            <button
+              type="button"
+              className="es-btn"
+              onClick={onSignOut}
+              style={{ alignSelf: "flex-start", marginTop: 18, padding: "8px 0", fontSize: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}
+            >
+              Forgot it? Sign in again
+            </button>
+          </section>
+          <div style={{ width: 330 }}>
+            <PinPad onDone={(p) => void check(p)} error={error} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

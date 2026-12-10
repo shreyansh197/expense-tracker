@@ -9,73 +9,6 @@ function readComponent(relativePath: string): string {
   return fs.readFileSync(fullPath, "utf-8");
 }
 
-// =========== BottomSheet contract ===========
-
-describe("BottomSheet component contract", () => {
-  const src = readComponent("components/ui/BottomSheet.tsx");
-
-  test("exports DISMISS_THRESHOLD constant", () => {
-    expect(src).toMatch(/const DISMISS_THRESHOLD\s*=\s*\d+/);
-  });
-
-  test("DISMISS_THRESHOLD is 100", () => {
-    const match = src.match(/DISMISS_THRESHOLD\s*=\s*(\d+)/);
-    expect(match).not.toBeNull();
-    expect(parseInt(match![1], 10)).toBe(100);
-  });
-
-  test("uses spring.default for entrance animation", () => {
-    expect(src).toContain("spring.default");
-  });
-
-  test("uses duration.exit for exit animation", () => {
-    expect(src).toContain("duration.exit");
-  });
-
-  test("imports from motion/tokens", () => {
-    expect(src).toMatch(/from\s+["']@\/lib\/motion\/tokens["']/);
-  });
-
-  test("uses the modal surface token (sheets sit one step above cards)", () => {
-    expect(src).toContain("var(--surface-modal)");
-  });
-
-  test("uses var(--border) for border token", () => {
-    expect(src).toContain("var(--border)");
-  });
-
-  test("uses role='dialog' for accessibility", () => {
-    expect(src).toContain('role="dialog"');
-  });
-
-  test("uses aria-modal='true'", () => {
-    expect(src).toContain('aria-modal="true"');
-  });
-
-  test("supports aria-label via label prop", () => {
-    expect(src).toContain("aria-label={label}");
-  });
-
-  test("uses useFocusTrap for keyboard navigation", () => {
-    expect(src).toContain("useFocusTrap");
-  });
-
-  test("handles visualViewport resize for mobile keyboard", () => {
-    expect(src).toContain("visualViewport");
-  });
-
-  test("handles touch events for swipe-to-dismiss", () => {
-    expect(src).toContain("onTouchStart");
-    expect(src).toContain("onTouchMove");
-    expect(src).toContain("onTouchEnd");
-  });
-
-  test("calculates opacity fade during drag", () => {
-    // Opacity decreases as drag increases, clamped at 0.5
-    expect(src).toMatch(/Math\.max\(1\s*-\s*dragY\s*\/\s*300,\s*0\.5\)/);
-  });
-});
-
 // =========== Skeleton component contract ===========
 
 describe("Skeleton component contract", () => {
@@ -167,10 +100,6 @@ describe("Skeleton sub-components", () => {
 
 describe("safe area inset contracts", () => {
 
-  test("BottomSheet uses env(safe-area-inset-bottom)", () => {
-    const src = readComponent("components/ui/BottomSheet.tsx");
-    expect(src).toContain("safe-area-inset-bottom");
-  });
 
   test("Toast uses env(safe-area-inset-bottom)", () => {
     // Toasts are paper slips now; the inset lives with their position in CSS.

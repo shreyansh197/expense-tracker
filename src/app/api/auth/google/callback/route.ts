@@ -14,6 +14,9 @@ import { audit } from "@/lib/server/audit";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import { setRefreshTokenCookie } from "@/lib/server/cookies";
 
+/** Google answers in well under a second; past this, give up and say so. */
+const GOOGLE_TIMEOUT_MS = 10_000;
+
 
 function getJwtSecret(): Uint8Array {
   const raw = process.env.JWT_SECRET;
@@ -83,6 +86,8 @@ export async function GET(req: NextRequest) {
         grant_type: "authorization_code",
         redirect_uri: redirectUri,
       }).toString(),
+      // A provider that never answers must not hold the sign-in open.
+      signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
     });
 
     const tokenData = (await tokenRes.json()) as GoogleTokenResponse;
@@ -94,6 +99,7 @@ export async function GET(req: NextRequest) {
     // Fetch Google user profile
     const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
     });
     const googleUser = (await userRes.json()) as GoogleUserInfo;
     if (!userRes.ok || !googleUser.email) {

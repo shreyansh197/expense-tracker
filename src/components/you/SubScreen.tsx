@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { markBack, usePageEnter } from "@/components/paper/usePageEnter";
 import type { ReactNode } from "react";
+import { useStandingDock } from "@/hooks/useLayoutTier";
+import { YouNav } from "./YouNav";
 import "@/components/paper/paper.css";
 
 /**
@@ -15,15 +17,47 @@ export function SubScreen({
   children,
   back = "/settings",
   backLabel = "Back to settings",
+  onClose,
 }: {
   title: string;
   children: ReactNode;
   back?: string;
   backLabel?: string;
+  /** Opened over another page (an iPad slide-over) rather than as a page
+   *  of its own: the way out closes it instead of going back. */
+  onClose?: () => void;
 }) {
   const enter = usePageEnter();
+  // A setting on an iPad: the You list stays on the left (split view).
+  const split = useStandingDock() && back === "/settings" && !onClose;
+  if (onClose) {
+    return (
+      <div className="es-home" style={{ minHeight: "100%", background: "var(--paper)" }}>
+        <div style={{ padding: "20px 24px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}>
+            <h1 className="es-display" style={{ flex: 1, minWidth: 0, fontSize: 30, margin: 0, letterSpacing: "-0.6px", lineHeight: 1.05 }}>
+              {title}
+            </h1>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="es-btn es-press"
+              style={{ width: 38, height: 38, borderRadius: 19, background: "var(--card)", display: "grid", placeItems: "center", flex: "none", fontSize: 15 }}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="es-stagger" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {children}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+    <div className={split ? "es-home es-split" : "es-home"} style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+      {split && <YouNav />}
       <div
         className={enter}
         style={{
@@ -32,7 +66,8 @@ export function SubScreen({
           // sized it to the screen, and it takes its max-content width
           // instead — 430 on a 390 phone, clipped by the shell.
           width: "100%",
-          maxWidth: 430,
+          // 430 on a phone, wider on an iPad (paper.css, --es-col).
+          maxWidth: "var(--es-col, 430px)",
           marginInline: "auto",
           boxSizing: "border-box",
           padding: "22px 20px calc(28px + env(safe-area-inset-bottom, 0px))",
@@ -42,6 +77,7 @@ export function SubScreen({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}>
+          {!split && (
           <Link
             href={back}
             onClick={markBack}
@@ -71,6 +107,7 @@ export function SubScreen({
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </Link>
+          )}
           <h1 className="es-display" style={{ fontSize: 24, margin: 0, letterSpacing: "-0.5px" }}>
             {title}
           </h1>

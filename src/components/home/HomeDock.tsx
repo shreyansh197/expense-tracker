@@ -6,6 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useSettings } from "@/hooks/useSettings";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { LOGGED_EVENT, MORPH_CLOSE_MS } from "@/components/home/MorphExpenseForm";
+import { MonthBadge } from "@/components/home/MonthBadge";
+import { useStandingDock } from "@/hooks/useLayoutTier";
 
 interface HomeDockProps {
   /** Hidden while the Add form has morphed out of it. */
@@ -276,6 +278,7 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
   );
 
   const navRef = useRef<HTMLElement>(null);
+  const now = new Date();
   const [ready, setReady] = useState(false);
   const [tick, setTick] = useState(false);
   useScrubOnScroll(navRef, pathname);
@@ -283,7 +286,7 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
   // Every tab is the same width, so the mark's place is arithmetic in CSS
   // (index × tab width) and follows the tabs exactly while the dock
   // resizes — nothing to measure, nothing to chase.
-  const activeIndex = links.findIndex((l) => l.href === pathname);
+  const activeIndex = links.findIndex((l) => l.href === pathname || (l.href === "/settings" && pathname.startsWith("/settings/")));
 
   // The tab you just chose plays its one small move (paper.css, "icons
   // that answer"). Never on the first page you land on — nothing was
@@ -396,8 +399,14 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
         <span className="es-dock-mark" aria-hidden="true" data-ready={ready ? "yes" : "no"} />
       )}
 
+      {/* The mark, at the head of the dock when it stands at the left
+          edge of an iPad. On a phone the ring is in Today's header. */}
+      <span className="es-dock-ring">
+        <MonthBadge month={now.getMonth() + 1} year={now.getFullYear()} today={now.getDate()} daysInMonth={new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()} size={34} />
+      </span>
+
       {links.map((l) => {
-        const active = pathname === l.href;
+        const active = pathname === l.href || (l.href === "/settings" && pathname.startsWith("/settings/"));
         return (
           <Link
             key={l.href}
@@ -496,7 +505,11 @@ export function DockProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({ host, setHost }), [host, setHost]);
   const pathname = usePathname();
   const { isAuthenticated } = useAuth();
-  const show = isAuthenticated && (DOCK_ROUTES as readonly string[]).includes(pathname);
+  // On an iPad the dock stands beside a setting too: the split view keeps
+  // the You list on the left, and leaving it is a tap on the dock.
+  const standing = useStandingDock();
+  const show =
+    isAuthenticated && ((DOCK_ROUTES as readonly string[]).includes(pathname) || (standing && pathname.startsWith("/settings/")));
   // What the plus opens belongs to the screen on show; until that screen
   // has said, a tap does nothing rather than opening the last one's form.
   const onAdd = useCallback((el: HTMLElement) => host?.onAdd(el), [host]);

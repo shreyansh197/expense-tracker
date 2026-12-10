@@ -22,7 +22,7 @@ export function PhotoMount({ src, size = 60 }: { src?: string | null; size?: num
         // A data URL or a Google photo; next/image would need a loader for
         // the one and a remote pattern for the other, at 60px.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" width={size} height={size} style={{ display: "block", width: size, height: size, objectFit: "cover", borderRadius: 3 }} />
+        <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" style={{ display: "block", width: size, height: size, objectFit: "cover", borderRadius: 3 }} />
       ) : (
         <div style={{ width: size, height: size, borderRadius: 3, background: "var(--rule-2)" }} />
       )}

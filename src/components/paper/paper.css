@@ -1873,3 +1873,935 @@ button.es-srow {
   .es-launch-ring, .es-launch::before { transition: none; }
   .es-month-badge[data-shown] { animation: none; }
 }
+
+/* ── Work: ledger slips ────────────────────────────────────────── */
+.es-slip-act {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.es-settled-pile {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: var(--card);
+  /* Two sheets under the top one: a pile, not a row. */
+  box-shadow: 0 -5px 0 -1px color-mix(in srgb, var(--card) 80%, var(--paper)), 0 -10px 0 -2px color-mix(in srgb, var(--card) 55%, var(--paper));
+  margin-top: 10px;
+}
+
+/* ── You: the member card ──────────────────────────────────────── */
+.es-member {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--card);
+  padding: 12px 16px 16px;
+  border-radius: 0 0 6px 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.es-polaroid {
+  display: inline-block;
+  padding: 5px 5px 14px;
+  background: #fff;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 6px rgba(22, 21, 15, 0.18);
+  flex: none;
+}
+.dark .es-polaroid { background: #f1ede4; }
+.es-month-stamps {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.es-month-stamp {
+  width: 31px;
+  height: 31px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  color: var(--ink);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  transform: rotate(var(--tilt));
+  animation: es-stamp-land 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+.es-month-stamp:nth-child(even) { border-radius: 50%; }
+.es-month-stamp[data-state="over"] { border-color: var(--over); color: var(--over); }
+.es-month-stamp[data-state="going"] { border-style: dashed; border-color: var(--ink-4); color: var(--ink-4); }
+@keyframes es-stamp-land {
+  from { opacity: 0; transform: rotate(var(--tilt)) scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-month-stamp { animation: none; }
+}
+
+/* ── iPad: the same paper, given the room ─────────────────────────
+
+   Steps by window width, not by device (useLayoutTier.ts has the same
+   numbers; change both together):
+     under 700   the phone app, untouched
+     700+        one column, the dock still at the bottom: every iPad in
+                 portrait, and narrow landscape windows
+     1000+ wide, in landscape: the dock stands at the left edge; Today
+                 goes two-up
+     1300+ wide, in landscape: room for a third zone
+   Split View and Slide Over narrow the window, so an iPad sharing its
+   screen falls back a step on its own. */
+
+:root {
+  --es-col: 430px;
+}
+.es-dock-ring,
+.es-wide-only {
+  display: none;
+}
+/* The two halves of Today are one column on a phone: the wrappers are
+   there only for the iPad, so on a phone they draw no box at all. */
+.es-today-main,
+.es-today-side {
+  display: contents;
+}
+.es-coming {
+  display: none;
+}
+
+@media (min-width: 700px) {
+  :root {
+    /* Wide enough to use an iPad's width, narrow enough that a line of
+       the receipt still reads as one line. */
+    --es-col: min(calc(100vw - 96px), 680px);
+  }
+  .es-sheet {
+    max-width: var(--es-col);
+  }
+}
+
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-wide-only {
+    display: revert;
+  }
+
+  /* Room on the left for the standing dock, on the screens that have it. */
+  body:has(.es-dock) .es-desk-main > .es-home {
+    padding-left: calc(140px + env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+  }
+
+  /* The dock stands up: a tall pill at the left edge, centred on the
+     height, the ring at its head and the plus at its foot. It no longer
+     tucks in as you scroll — there is no thumb to clear on a desk. */
+  .es-dock {
+    --p: 0 !important;
+    --tab-w: 72px;
+    --tab-h: 64px;
+    --add: 72px;
+    --r: 22px;
+    left: calc(24px + env(safe-area-inset-left, 0px));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 92px !important;
+    height: auto;
+    max-width: none;
+    flex-direction: column;
+    padding: 10px;
+    gap: 6px;
+    border-radius: 34px;
+    box-shadow: 0 18px 50px rgba(22, 21, 15, 0.3);
+  }
+  .es-dock-ring {
+    display: block;
+    margin: 8px 0 6px;
+    --ink: var(--on-dock);
+    --ink-4: var(--dock-dim);
+    --paper: var(--dock);
+  }
+  /* 10 padding + 8 + 34 ring + 6 + 6 gap = where the first tab starts. */
+  .es-dock-mark {
+    left: 10px;
+    top: 64px;
+    transform: translateY(calc(var(--i, 0) * (64px + 6px)));
+  }
+  .es-dock .es-dock-add {
+    margin: 18px 0 0;
+    border-radius: 24px;
+  }
+
+  /* Today, two-up: the number and the month on the left, the paper you
+     are holding on the right — the day's receipt, the quick log, and
+     what is coming. Both run the full height of the window. */
+  .es-sheet.es-today {
+    max-width: 1080px;
+    min-height: 100dvh;
+    padding-bottom: 26px;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+    column-gap: 22px;
+    align-items: stretch;
+  }
+  .es-today-main,
+  .es-today-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .es-today-side {
+    padding: calc(30px + env(safe-area-inset-top, 0px)) 24px 0 0;
+    gap: 16px;
+  }
+  .es-today-side .es-pad {
+    padding-inline: 0;
+  }
+  .es-coming {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+  /* The quick log lines up with the receipts above and below it, and
+     scrolls sideways inside the column as it does on a phone. */
+  .es-today-side .es-scroll {
+    padding-inline: 0 !important;
+  }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  /* The ring moves to the head of the standing dock. */
+  .es-phone-only {
+    display: none;
+  }
+}
+
+/* ── iPad Month ────────────────────────────────────────────────── */
+.es-month-desk-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 -24px;
+}
+.es-hill-line {
+  stroke-dasharray: 1;
+  animation: es-hill-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+.es-hill-area {
+  animation: es-hill-fade 0.6s ease-out 0.5s backwards;
+}
+@keyframes es-hill-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-hill-line,
+  .es-hill-area { animation: none; }
+}
+@media (min-width: 700px) {
+  .es-sheet.es-month {
+    max-width: 1080px;
+  }
+}
+@keyframes es-hill-fade {
+  from { opacity: 0; }
+}
+
+/* ── iPad Work: the board ──────────────────────────────────────── */
+.es-board {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  min-height: calc(100dvh - 210px);
+}
+.es-board-col {
+  flex: 1;
+  min-width: 0;
+  border-radius: 26px;
+  padding: 14px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  box-sizing: border-box;
+}
+.es-board-pile {
+  background: transparent;
+  border: 2px dashed var(--hair);
+}
+.es-board-card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 22px 16px 14px;
+  position: relative;
+  box-shadow: 0 1px 0 rgba(22, 21, 15, 0.08), 0 8px 18px rgba(22, 21, 15, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: es-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+:root.dark .es-board-card {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+/* A strip of tape holding the card to the board. */
+.es-board-tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 56px;
+  height: 18px;
+  margin-left: -28px;
+  background: color-mix(in srgb, var(--ink-5) 70%, transparent);
+  transform: rotate(-3deg);
+}
+
+/* The ledger, slid in from the right over the board. Under any sheet it
+   opens (those sit at 80/81). */
+.es-slide-scrim {
+  z-index: 70;
+}
+.es-slide-panel {
+  position: fixed;
+  z-index: 71;
+  top: calc(24px + env(safe-area-inset-top, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: calc(24px + env(safe-area-inset-right, 0px));
+  width: min(540px, calc(100vw - 48px));
+  border-radius: 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.3);
+  outline: none;
+  animation: es-slide-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.es-slide-panel[data-leaving] {
+  animation: es-slide-out 0.24s ease-in both;
+}
+@keyframes es-slide-in {
+  from { transform: translateX(calc(100% + 40px)); }
+}
+@keyframes es-slide-out {
+  to { transform: translateX(calc(100% + 40px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-slide-panel,
+  .es-slide-panel[data-leaving],
+  .es-board-card { animation: none; }
+}
+
+/* ── Today at 1300+: the month peek ────────────────────────────── */
+@media (min-width: 1300px) and (orientation: landscape) {
+  .es-sheet.es-today {
+    max-width: 1240px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr) 236px;
+  }
+  .es-today-side {
+    padding-right: 0;
+  }
+  .es-peek {
+    padding: calc(30px + env(safe-area-inset-top, 0px)) 24px 0 0;
+  }
+}
+.es-peek-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--card);
+  border-radius: 24px;
+  padding: 16px 16px 18px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ── iPad You: the card on the left, the settings on the right ─── */
+.es-you-side,
+.es-you-list {
+  display: contents;
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-you {
+    max-width: 1180px !important;
+    display: grid !important;
+    grid-template-columns: 400px minmax(0, 1fr);
+    column-gap: 34px;
+    align-items: start;
+    padding: 26px 40px 30px 10px !important;
+  }
+  .es-you-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 26px;
+  }
+  .es-you-list {
+    display: block;
+    columns: 2;
+    column-gap: 18px;
+    padding-top: 58px;
+  }
+  .es-you-list > * {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+  .es-you .es-member {
+    padding: 16px 24px 22px;
+    gap: 18px;
+  }
+  .es-you .es-polaroid {
+    padding: 7px 7px 20px;
+  }
+  .es-you .es-month-stamps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    place-items: center;
+    padding: 6px 0 4px;
+  }
+  .es-you .es-month-stamp {
+    width: 68px;
+    height: 68px;
+    font-size: 12px;
+    border-width: 2px;
+  }
+}
+
+/* ── iPad settings: split view ─────────────────────────────────── */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-home.es-split {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .es-split > :last-child {
+    max-width: 720px !important;
+    margin-inline: 0 !important;
+    padding: 30px 32px 30px !important;
+  }
+}
+.es-you-nav {
+  width: 340px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 28px 20px 24px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  border-right: 1px solid var(--rule-2);
+  height: 100dvh;
+  overflow-y: auto;
+}
+.es-you-nav-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14.5px;
+}
+.es-you-nav-row[data-on="yes"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ── iPad forms: a centred sheet, not a drawer ─────────────────────
+   From 700 wide there is no thumb reaching up from the bottom edge, and a
+   430-wide drawer pinned to the bottom of a 13" screen reads as a phone
+   left on a desk. The same sheet, torn along the top the same way, comes
+   up in the middle. */
+@media (min-width: 700px) {
+  .es-sheet-panel {
+    top: 50%;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    width: min(560px, calc(100vw - 48px));
+    max-width: none;
+    margin: 0;
+    max-height: min(86dvh, 780px);
+    border-radius: 0 0 24px 24px;
+    padding: 12px 26px 24px;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.28);
+    animation-name: es-sheet-pop;
+  }
+  .es-sheet-panel[data-leaving] {
+    animation-name: es-sheet-unpop;
+  }
+}
+@keyframes es-sheet-pop {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes es-sheet-unpop {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-50%, -48%) scale(0.98); }
+}
+
+/* ── iPad All entries: the list and the entry beside it ────────── */
+.es-entries-desk {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  padding-right: 24px;
+}
+/* Room for the inspector down the right edge: the page's column moves
+   left of it rather than sitting under it. */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-home:has(.es-inspector) {
+    padding-right: 300px !important;
+  }
+}
+.es-inspector {
+  /* Down the right edge of the window, the full height, beside the list. */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 300px;
+  z-index: 20;
+  box-sizing: border-box;
+  background: var(--card);
+  border-left: 1px solid var(--rule-2);
+  padding: calc(30px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.es-row[data-picked="yes"] {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-inspector { animation: none; }
+}
+
+/* ── iPad sign-in: the brand on the left, the receipt on the right ─ */
+.es-auth-brand,
+.es-auth-art {
+  display: none;
+}
+@media (min-width: 700px) {
+  .es-auth-art {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-home.es-auth-split {
+    flex-direction: row !important;
+    align-items: stretch;
+  }
+  .es-auth-brand {
+    flex: 1 1 0;
+    max-width: 600px;
+    box-sizing: border-box;
+    padding: 0 56px 52px 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+  }
+  .es-auth-split > main {
+    flex: 1 1 0;
+    max-width: 560px !important;
+    margin: 40px 56px 40px 0 !important;
+    position: relative;
+    background: var(--card);
+    border-radius: 0 0 20px 20px;
+    padding: 26px 34px 26px !important;
+    box-sizing: border-box;
+  }
+  /* Torn off the roll along the top, like every receipt in the app. */
+  .es-auth-split > main::before {
+    content: "";
+    position: absolute;
+    top: -12px;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background: radial-gradient(circle at 9px 0, var(--paper) 8px, var(--card) 8.5px) 0 0 / 18px 14px repeat-x;
+  }
+  .es-auth-split > main > .es-receipt {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  .es-auth-art {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .es-auth-hide-desk {
+    display: none !important;
+  }
+}
+.es-auth-steps {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px dashed var(--edge);
+}
+.es-auth-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  flex: none;
+}
+.es-auth-badge[data-state="now"] { background: var(--ink); color: var(--paper); }
+.es-auth-badge[data-state="done"] { border: 1.5px solid var(--ink); color: var(--ink); }
+.es-auth-badge[data-state="todo"] { border: 1.5px dashed var(--edge); color: var(--ink-3); }
+
+.es-auth-tear {
+  height: 10px;
+  background:
+    linear-gradient(135deg, var(--paper) 33%, transparent 33%) 0 0 / 14px 10px,
+    linear-gradient(225deg, var(--paper) 33%, transparent 33%) 0 0 / 14px 10px;
+}
+.es-auth-print { animation: es-auth-print 6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.es-auth-flap-up { transform-origin: 95px 70px; animation: es-auth-up 5s infinite; }
+.es-auth-flap-shut { transform-origin: 95px 70px; animation: es-auth-shut 5s infinite; }
+.es-auth-letter { animation: es-auth-letter 5s cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+.es-auth-dig { opacity: 0; animation: es-auth-dig 5s infinite; }
+.es-auth-shackle { animation: es-auth-shackle 5s infinite; }
+.es-auth-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  offset-path: path("M20 150 C 110 150, 120 40, 210 60 S 320 120, 340 30");
+  offset-rotate: auto;
+  animation: es-auth-fly 4.2s cubic-bezier(0.45, 0.05, 0.4, 1) infinite;
+}
+/* Opacity is set on every stop: left out, the browser fades it from the
+   very start toward the 0 at the end, and the receipt never reads. */
+@keyframes es-auth-print { 0%, 6% { transform: translateY(-100%); opacity: 1; } 34%, 82% { transform: translateY(0); opacity: 1; } 94%, 100% { transform: translateY(0); opacity: 0; } }
+@keyframes es-auth-shut { 0%, 14% { transform: scaleY(1); } 22%, 90% { transform: scaleY(0); } 98%, 100% { transform: scaleY(1); } }
+@keyframes es-auth-up { 0%, 20% { transform: scaleY(0); } 28%, 84% { transform: scaleY(1); } 90%, 100% { transform: scaleY(0); } }
+@keyframes es-auth-letter { 0%, 28% { transform: translateY(58px); } 50%, 72% { transform: translateY(0); } 86%, 100% { transform: translateY(58px); } }
+@keyframes es-auth-dig { 0% { opacity: 0; transform: translateY(8px); } 8%, 80% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; } }
+@keyframes es-auth-shackle { 0%, 55% { transform: translateY(-9px); } 65%, 85% { transform: translateY(0); } 100% { transform: translateY(-9px); } }
+@keyframes es-auth-fly { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 80% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+
+/* Reduce Motion: each drawing rests on its finished frame — the receipt
+   printed, the letter out, the code typed, the plane arrived. */
+@media (prefers-reduced-motion: reduce) {
+  .es-auth-print,
+  .es-auth-letter,
+  .es-auth-shackle,
+  .es-auth-flap-shut { animation: none; }
+  .es-auth-flap-up { animation: none; transform: scaleY(1); }
+  .es-auth-flap-shut { transform: scaleY(0); }
+  .es-auth-letter { transform: none; }
+  .es-auth-dig { animation: none; opacity: 1; }
+  .es-auth-plane { animation: none; offset-distance: 100%; }
+}
+
+/* ── iPad You: the card runs the full height ───────────────────── */
+.es-stamp-word,
+.es-member-foot {
+  display: none;
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-you-side {
+    min-height: calc(100dvh - 56px);
+  }
+  .es-you-side > section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .es-you .es-member {
+    flex: 1;
+  }
+  .es-you .es-month-stamps {
+    flex: 1;
+    align-content: space-evenly;
+  }
+  .es-you .es-month-stamp {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .es-stamp-word {
+    display: block;
+    font-size: 8.5px;
+    letter-spacing: 0.14em;
+  }
+  .es-member-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-top: 1px dashed var(--rule);
+    padding-top: 12px;
+  }
+}
+
+/* The ledger as one receipt, in the iPad slide-over. */
+.es-ledger-receipt {
+  min-height: 100% !important;
+  background: var(--card) !important;
+  box-sizing: border-box;
+  padding: 18px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.es-slide-panel {
+  background: var(--card) !important;
+}
+
+/* ── iPad lock: night ink, welcome on the left, round keys right ── */
+.es-home.es-lock-desk {
+  --paper: #16150f;
+  --card: #1d1b16;
+  --ink: #ece7dc;
+  --ink-2: #c8c2b4;
+  --ink-3: #b3ac9c;
+  --ink-4: #8f887a;
+  --rule: #332f26;
+  --rule-2: #2a271f;
+  background: #16150f;
+  color: #ece7dc;
+}
+.es-lock-desk [style*="grid-template-columns"] {
+  max-width: 330px !important;
+  gap: 14px !important;
+  justify-items: center;
+}
+.es-lock-desk button.es-display {
+  width: 86px;
+  height: 86px !important;
+  border-radius: 50% !important;
+}
+
+/* ── iPad notice pages: the drawing beside the words ───────────── */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-notice-page .es-notice-body {
+    max-width: 780px;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    column-gap: 64px;
+    align-items: center;
+    text-align: left;
+  }
+  .es-notice-page .es-notice-body > :first-child {
+    grid-row: 1 / span 6;
+    grid-column: 1;
+  }
+  .es-notice-page .es-notice-body > :not(:first-child) {
+    grid-column: 2;
+  }
+  .es-notice-page .es-art {
+    width: 230px;
+    height: 230px;
+  }
+  .es-notice-page .es-notice-title {
+    font-size: 40px;
+  }
+  .es-notice-page .es-notice-body > div:last-child {
+    justify-content: flex-start !important;
+  }
+}
+
+/* ── iPad portrait: use the width, don't stretch the phone ─────────
+   An iPad in portrait keeps one column and the bottom dock, but a phone
+   screen pulled out to 600–760pt reads as long thin lines with a gap
+   down the middle. So the lists go two-up where there are many short
+   things side by side (Work's slips, You's settings), Today's calendar
+   prints each day's amount, and the receipt is as tall as its lines —
+   on the tallest iPads the bills still to come fill the room below. */
+
+/* The big amount in the iPad log form: an input, so the iOS no-zoom rule
+   (16px on small screens) would otherwise shrink it to body text. */
+.es-amount-input {
+  font-size: clamp(72px, 11vw, 132px) !important;
+}
+
+@media (min-width: 700px) {
+  :root {
+    --es-col-wide: min(calc(100vw - 96px), 760px);
+  }
+  .es-work-list,
+  .es-you-col {
+    max-width: var(--es-col-wide) !important;
+  }
+  .es-work-list .es-stagger {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .es-work-list .es-stagger > * {
+    grid-column: 1 / -1;
+  }
+  .es-work-list .es-stagger > .es-slip-ledger {
+    grid-column: auto;
+  }
+  .es-you-col .es-you-list {
+    display: block;
+    columns: 2;
+    column-gap: 16px;
+  }
+  .es-you-col .es-you-list > * {
+    break-inside: avoid;
+    margin-bottom: 16px;
+  }
+}
+@media (min-width: 700px) and (orientation: portrait) and (min-height: 1250px) {
+  .es-coming {
+    display: block;
+    margin: 18px 24px 0;
+  }
+}
+
+/* ── iPad portrait sign-in: the brand above, the receipt card below ─
+   The phone's column left a narrow strip of form at the top of a tall
+   screen. Here the same card as landscape sits in the middle, with the
+   mark, the name and the three steps in a row above it. */
+.es-home.es-auth-stack {
+  justify-content: center;
+  align-items: center;
+  padding: 40px 24px;
+  box-sizing: border-box;
+}
+.es-auth-stack .es-auth-brand {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 20px;
+  align-items: center;
+  width: min(560px, 100%);
+  margin-bottom: 26px;
+}
+.es-auth-stack .es-auth-ring svg {
+  width: 84px;
+  height: 84px;
+}
+.es-auth-stack .es-auth-brand .es-display {
+  font-size: 40px !important;
+}
+.es-auth-stack .es-auth-steps {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 18px;
+  margin-top: 18px;
+}
+.es-auth-stack .es-auth-steps li {
+  flex: 1;
+}
+.es-auth-stack > main {
+  flex: none !important;
+  width: min(560px, 100%);
+  max-width: none !important;
+  margin: 0 !important;
+  position: relative;
+  background: var(--card);
+  border-radius: 0 0 20px 20px;
+  padding: 26px 30px 24px !important;
+  box-sizing: border-box;
+}
+.es-auth-stack > main::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 0;
+  right: 0;
+  height: 14px;
+  background: radial-gradient(circle at 9px 0, var(--paper) 8px, var(--card) 8.5px) 0 0 / 18px 14px repeat-x;
+}
+.es-auth-stack > main > .es-receipt {
+  background: transparent !important;
+  padding: 0 !important;
+}
+.es-auth-stack .es-auth-hide-desk {
+  display: none !important;
+}
+.es-auth-stack .es-auth-art {
+  flex: none;
+  min-height: 210px;
+}
+
+/* ── Short landscape (iPad mini: 744pt tall) ────────────────────── */
+@media (min-width: 1000px) and (orientation: landscape) and (max-height: 860px) {
+  /* The sign-in card keeps everything on screen: less margin, a smaller
+     drawing, and it scrolls inside itself if a step still runs long. */
+  .es-auth-split > main {
+    margin: 20px 40px 20px 0 !important;
+    padding: 20px 30px 18px !important;
+    overflow-y: auto;
+    max-height: calc(100dvh - 40px);
+  }
+  /* The drawing takes only the room that is left, so the buttons under
+     it always show. */
+  .es-auth-split .es-auth-art {
+    min-height: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .es-auth-split .es-auth-art > * {
+    transform: scale(0.75);
+  }
+  .es-auth-brand {
+    gap: 16px;
+    padding-bottom: 20px;
+  }
+  .es-auth-ring svg {
+    width: 120px;
+    height: 120px;
+  }
+  /* Today: a little less air above the number. */
+  .es-sheet.es-today .es-today-side {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Landscape Today is one screen tall, never more: when the day's receipt
+   and the bills to come run long, the bills scroll inside their own
+   receipt rather than pushing the page past the window. */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-sheet.es-today {
+    /* flex: none, or the sheet's flex: 1 makes the height a suggestion. */
+    flex: none;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .es-today-main,
+  .es-today-side {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .es-coming {
+    min-height: 0;
+  }
+  .es-coming > div:last-child {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

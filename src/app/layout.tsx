@@ -1,25 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Sora, Plus_Jakarta_Sans, Archivo, Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "./providers";
 import launchImages from "../../public/splash/launch.json";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
-
-const sora = Sora({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-sora",
-  weight: ["400", "600", "700"],
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-jakarta",
-  weight: ["300", "400", "500", "600", "700"],
-});
 
 /* The Home screen's three faces. Archivo carries the big numbers, Geist the
    interface, Geist Mono the small ledger labels. They are loaded here so the
@@ -104,12 +90,11 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${sora.variable} ${jakarta.variable} ${archivo.variable} ${geist.variable} ${geistMono.variable}`}
+      className={`${archivo.variable} ${geist.variable} ${geistMono.variable}`}
     >
       <head>
-        {/* Preconnect to font and Supabase origins to cut TTFB */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Fonts are served from this site by next/font, so there is no
+            font host to warm up; Supabase is, for the live sync channel. */}
         {process.env.NEXT_PUBLIC_SUPABASE_URL && (
           <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
         )}

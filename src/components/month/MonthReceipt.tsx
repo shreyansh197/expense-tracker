@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useDeferredValue } from "react";
 import { subMoney, sumMoney } from "@/lib/money";
 import { ticketStub, TICKET_SMALL } from "@/components/paper/ticket";
 import { SwipeRow } from "@/components/paper/SwipeRow";
@@ -15,6 +15,8 @@ interface MonthReceiptProps {
   onPick: (expense: Expense, el: HTMLElement) => void;
   onRepeat: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
+  /** The entry open in the iPad inspector, marked in the list. */
+  selectedId?: string | null;
 }
 
 type Sort = "recent" | "largest";
@@ -42,7 +44,9 @@ function Row({
   onDelete,
   hint,
   onHinted,
+  selected = false,
 }: {
+  selected?: boolean;
   hint?: boolean;
   onHinted?: () => void;
   expense: Expense;
@@ -70,6 +74,8 @@ function Row({
         type="button"
         className="es-btn es-row"
         data-es-origin={`ROW-${e.id}`}
+        data-picked={selected ? "yes" : undefined}
+        aria-current={selected ? "true" : undefined}
         onClick={(ev) => onPick(e, ev.currentTarget)}
         aria-label={`Edit ${name}, ${formatCurrency(e.amount)}`}
         style={{
@@ -119,8 +125,11 @@ function Row({
   );
 }
 
-export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelete }: MonthReceiptProps) {
+export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelete, selectedId = null }: MonthReceiptProps) {
   const [query, setQuery] = useState("");
+  // The field updates on every key; the list catches up when the phone is
+  // free. On a long month the letters never wait for the filter.
+  const deferredQuery = useDeferredValue(query);
   const [picked, setPicked] = useState<Set<CategoryId>>(new Set());
   const [sort, setSort] = useState<Sort>("recent");
   const [shown, setShown] = useState(PAGE);
@@ -137,7 +146,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
     });
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return ledger.expenses.filter((e) => {
       if (e.deletedAt) return false;
       if (picked.size > 0 && !picked.has(e.category)) return false;
@@ -146,7 +155,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
       const cat = ledger.categoryName(e.category).toLowerCase();
       return name.includes(q) || cat.includes(q) || String(e.amount).includes(q);
     });
-  }, [ledger, query, picked]);
+  }, [ledger, deferredQuery, picked]);
 
   const ordered = useMemo(() => {
     const list = [...filtered];
@@ -357,6 +366,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
               <Row
                 key={e.id}
                 expense={e}
+                selected={e.id === selectedId}
                 first={i === 0}
                 withDate={`${new Date(ledger.year, ledger.month - 1, e.day).toLocaleString("en", { weekday: "short" }).toUpperCase()} ${e.day}`}
                 ledger={ledger}
@@ -434,6 +444,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
                     <Row
                       key={e.id}
                       expense={e}
+                      selected={e.id === selectedId}
                       first={ri === 0}
                       ledger={ledger}
                       formatCurrency={formatCurrency}
