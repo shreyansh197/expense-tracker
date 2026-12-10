@@ -549,7 +549,7 @@ export function MorphExpenseForm({
           </div>
 
           <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 26 }}>
-            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="es-log-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
                   <span className="es-display" style={{ fontSize: 36, marginTop: 22, opacity: 0.85 }}>
@@ -578,7 +578,7 @@ export function MorphExpenseForm({
                       outline: "none",
                       background: "transparent",
                       color: "var(--on-cat)",
-                      fontSize: "clamp(72px, 11vw, 132px)",
+                      fontSize: "clamp(56px, min(11vw, 15vh), 132px)",
                       lineHeight: 1,
                       fontStretch: "92%",
                       letterSpacing: "-3px",
@@ -586,10 +586,10 @@ export function MorphExpenseForm({
                     }}
                   />
                 </span>
-                <span style={{ fontSize: 12.5, opacity: 0.86 }}>Apple Pencil? Write the amount right here.</span>
+                <span className="es-log-hint" style={{ fontSize: 12.5, opacity: 0.86 }}>Apple Pencil? Write the amount right here.</span>
               </label>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--on-cat-soft)" }}>
+              <div className="es-log-impact" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--on-cat-soft)" }}>
                 <svg width="40" height="40" viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}>
                   <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="12" />
                   <circle

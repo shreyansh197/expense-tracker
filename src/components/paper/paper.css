@@ -2640,7 +2640,38 @@ button.es-srow {
 /* The big amount in the iPad log form: an input, so the iOS no-zoom rule
    (16px on small screens) would otherwise shrink it to body text. */
 .es-amount-input {
-  font-size: clamp(72px, 11vw, 132px) !important;
+  /* Scaled by the window's height as well as its width: in landscape,
+     with Safari's bars taking their share, a width-only size left the day
+     buttons nowhere to go but under the Log button. */
+  font-size: clamp(56px, min(11vw, 15vh), 132px) !important;
+}
+/* The left side of the iPad log form never runs under the Log button: on
+   a very short window it scrolls inside the card instead. */
+.es-log-left {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+@media (max-height: 760px) {
+  .es-log-left {
+    gap: 10px !important;
+  }
+}
+/* Shorter still (Split View, or Safari with every bar showing): the hint
+   line goes and the before-and-after box slims, so the day buttons stay
+   on screen above the Log button. */
+@media (max-height: 660px) {
+  .es-log-hint {
+    display: none;
+  }
+  .es-log-impact {
+    padding: 8px 12px !important;
+  }
+  .es-log-impact svg {
+    width: 30px;
+    height: 30px;
+  }
 }
 
 @media (min-width: 700px) {
