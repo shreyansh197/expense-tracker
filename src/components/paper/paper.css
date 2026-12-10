@@ -2645,32 +2645,26 @@ button.es-srow {
      buttons nowhere to go but under the Log button. */
   font-size: clamp(56px, min(11vw, 15vh), 132px) !important;
 }
-/* The left side of the iPad log form never runs under the Log button: on
-   a very short window it scrolls inside the card instead. */
+/* The left side of the iPad log form: amount, before-and-after line and
+   note. The day buttons live in the bottom row beside the Log button, so
+   nothing here can end up under it. */
 .es-log-left {
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  overflow: hidden;
 }
+/* Shorter windows: tighter gaps, and the Pencil hint goes. */
 @media (max-height: 760px) {
   .es-log-left {
     gap: 10px !important;
   }
-}
-/* Shorter still (Split View, or Safari with every bar showing): the hint
-   line goes and the before-and-after box slims, so the day buttons stay
-   on screen above the Log button. */
-@media (max-height: 660px) {
   .es-log-hint {
     display: none;
   }
-  .es-log-impact {
-    padding: 8px 12px !important;
-  }
-  .es-log-impact svg {
-    width: 30px;
-    height: 30px;
+}
+/* The keyboard hints beside the Log button only where there is width. */
+@media (max-width: 1299px) {
+  .es-log-keys {
+    display: none;
   }
 }
 

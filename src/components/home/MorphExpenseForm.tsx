@@ -589,16 +589,16 @@ export function MorphExpenseForm({
                 <span className="es-log-hint" style={{ fontSize: 12.5, opacity: 0.86 }}>Apple Pencil? Write the amount right here.</span>
               </label>
 
-              <div className="es-log-impact" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: "var(--on-cat-soft)" }}>
-                <svg width="40" height="40" viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}>
-                  <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="12" />
+              <div className="es-log-impact" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 14, background: "var(--on-cat-soft)" }}>
+                <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}>
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="14" />
                   <circle
                     cx="50"
                     cy="50"
                     r="38"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="12"
+                    strokeWidth="14"
                     strokeLinecap="round"
                     pathLength={100}
                     strokeDasharray={`${(impact.share * 100).toFixed(1)} 100`}
@@ -606,9 +606,9 @@ export function MorphExpenseForm({
                     style={{ transition: "stroke-dasharray .3s" }}
                   />
                 </svg>
-                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={{ fontWeight: 600, fontSize: 15 }}>{impact.head}</span>
-                  <span style={{ fontSize: 12.5, opacity: 0.82 }}>{impact.sub}</span>
+                <span style={{ fontSize: 13.5, lineHeight: 1.35 }}>
+                  <span style={{ fontWeight: 600 }}>{impact.head}</span>
+                  <span style={{ opacity: 0.82 }}> · {impact.sub}</span>
                 </span>
               </div>
 
@@ -625,43 +625,6 @@ export function MorphExpenseForm({
                 />
               </label>
 
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                {dayOptions.map((o) => {
-                  const on = day === o.d && month === o.m && year === o.y;
-                  return (
-                    <button
-                      key={o.key}
-                      type="button"
-                      className="es-btn"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setDay(o.d);
-                        setMonth(o.m);
-                        setYear(o.y);
-                      }}
-                      style={{ height: 38, padding: "0 14px", borderRadius: 19, background: on ? "var(--on-cat)" : "var(--on-cat-soft)", color: on ? color : "var(--on-cat)", fontSize: 14, fontWeight: on ? 700 : 600 }}
-                    >
-                      {o.label}
-                    </button>
-                  );
-                })}
-                <label style={{ position: "relative", height: 38, padding: "0 14px", borderRadius: 19, background: "var(--on-cat-soft)", display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 600 }}>
-                  Pick a day
-                  <input
-                    type="date"
-                    value={dateValue}
-                    aria-label="Pick a day"
-                    onChange={(e) => {
-                      const [yy, mm, dd] = e.target.value.split("-").map(Number);
-                      if (!yy || !mm || !dd) return;
-                      setYear(yy);
-                      setMonth(mm);
-                      setDay(Math.min(dd, getDaysInMonth(mm, yy)));
-                    }}
-                    style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", colorScheme: "dark" }}
-                  />
-                </label>
-              </div>
             </div>
 
             <div style={{ width: "min(330px, 44%)", flex: "none", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gridAutoRows: "1fr", gap: 8 }}>
@@ -680,17 +643,56 @@ export function MorphExpenseForm({
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {/* The day sits beside the Log button: on a short landscape
+              window the left side has no room to spare, this row always does. */}
+          <div role="group" aria-label="Day" className="es-log-days" style={{ display: "flex", gap: 8, alignItems: "center", flex: "none" }}>
+              {dayOptions.map((o) => {
+                const on = day === o.d && month === o.m && year === o.y;
+                return (
+                  <button
+                    key={o.key}
+                    type="button"
+                    className="es-btn"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setDay(o.d);
+                      setMonth(o.m);
+                      setYear(o.y);
+                    }}
+                    style={{ height: 58, padding: "0 16px", borderRadius: 18, background: on ? "var(--on-cat)" : "var(--on-cat-soft)", color: on ? color : "var(--on-cat)", fontSize: 14, fontWeight: on ? 700 : 600 }}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+              <label style={{ position: "relative", height: 58, padding: "0 16px", borderRadius: 18, background: "var(--on-cat-soft)", display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 600 }}>
+                Pick a day
+                <input
+                  type="date"
+                  value={dateValue}
+                  aria-label="Pick a day"
+                  onChange={(e) => {
+                    const [yy, mm, dd] = e.target.value.split("-").map(Number);
+                    if (!yy || !mm || !dd) return;
+                    setYear(yy);
+                    setMonth(mm);
+                    setDay(Math.min(dd, getDaysInMonth(mm, yy)));
+                  }}
+                  style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", colorScheme: "dark" }}
+                />
+              </label>
+            </div>
             <button
               type="button"
               className="es-btn es-press"
               disabled={value <= 0}
               onClick={save}
-              style={{ flex: 1, height: 58, borderRadius: 18, background: "var(--on-cat)", color, fontSize: 17, fontWeight: 700, textAlign: "center", opacity: value > 0 ? 1 : 0.6, transition: "opacity .2s" }}
+              style={{ flex: 1, minWidth: 0, height: 58, padding: "0 16px", borderRadius: 18, background: "var(--on-cat)", color, fontSize: 17, fontWeight: 700, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: value > 0 ? 1 : 0.6, transition: "opacity .2s" }}
             >
               {value <= 0 ? "Enter an amount" : seed?.editId ? "Save changes" : `Log ${symbol}${amountText} to ${label}`}
             </button>
-            <span style={{ fontSize: 12, lineHeight: 1.5, opacity: 0.82 }}>
+            <span className="es-log-keys" style={{ fontSize: 12, lineHeight: 1.5, opacity: 0.82 }}>
               Return logs it · Esc closes
               <br />
               ⌘1–8 picks a category
