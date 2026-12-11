@@ -1,5 +1,3 @@
-
-
 /**
  * Neutralise spreadsheet formula injection in an exported text cell.
  * Excel / Sheets / LibreOffice evaluate cells beginning with = + - @ (or a

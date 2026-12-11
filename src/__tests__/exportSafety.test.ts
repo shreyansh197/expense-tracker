@@ -1,7 +1,6 @@
 /// <reference types="jest" />
 
 import { csvTextField, neutralizeFormula } from "@/lib/exportSafety";
-import { unzipSync, strFromU8 } from "fflate";
 
 describe("spreadsheet formula injection", () => {
   test.each(["=HYPERLINK(\"http://evil\")", "+1+1", "-2+3", "@SUM(A1)", "\t=1", "\r=1"])(
