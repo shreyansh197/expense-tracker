@@ -180,7 +180,7 @@ export function onSyncCountersChange(fn: (c: SyncCounters) => void): () => void 
   return () => { _countersListeners.delete(fn); };
 }
 
-/** Reset all counters and last-error to their initial values. */
+/** Reset all counters and last-error to their initial values. (Used by the sync tests.) */
 export function resetSyncCounters(): void {
   _counters = _emptyCounters();
   _emitCounters();
@@ -524,15 +524,6 @@ export function generateUUID(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-// ── Enqueue a mutation to IDB ──
-
-/**
- * After this many consecutive push failures a mutation is considered
- * "dead-lettered" — it stays in the queue but is skipped by the drain
- * until the user takes an explicit action (retry / discard).
- */
-export const MAX_MUTATION_ATTEMPTS = 8;
-
 /**
  * When a change is put in front of the user — rarely, and only when the
  * app cannot fix it itself and it might otherwise never reach the account.
@@ -613,6 +604,16 @@ export async function prepareMutation<T extends NewMutation>(mutation: T): Promi
   return { ...mutation, data: { __enc: await encryptJSON(mutation.data) } };
 }
 
+// ── Enqueue a mutation to IDB ──
+
+/**
+ * After this many consecutive push failures a mutation is considered
+ * "dead-lettered" — it stays in the queue but is skipped by the drain
+ * until the user takes an explicit action (retry / discard).
+ * (No longer stops retries; kept as the threshold the sync tests use.)
+ */
+export const MAX_MUTATION_ATTEMPTS = 8;
+
 /**
  * Queue a mutation. Inside a Dexie transaction, pass a mutation that already went
  * through `prepareMutation`: the queue write is then the only thing awaited, and
@@ -653,7 +654,6 @@ export function enqueueMutation(
   }
   return prepareMutation(mutation).then((prepared) => write(prepared.data));
 }
-
 
 // ── Pull changes from server into IDB ──
 
@@ -832,23 +832,12 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
               hiddenDefaults: s.hiddenDefaults || [],
               categoryBudgets: s.categoryBudgets ?? {},
               recurringExpenses: s.recurringExpenses ?? [],
-              savedFilters: s.savedFilters ?? [],
-              goals: s.goals ?? [],
               rolloverEnabled: s.rolloverEnabled ?? false,
-              rolloverCap: s.rolloverCap ?? 0,
               rolloverHistory: s.rolloverHistory ?? {},
               monthlyBudgets: s.monthlyBudgets ?? {},
               businessMode: s.businessMode ?? false,
-              revenueExpectations: s.revenueExpectations ?? [],
-              businessTags: s.businessTags ?? [],
-              dashboardLayout: s.dashboardLayout ?? undefined,
               multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
               dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
-              autoRules: s.autoRules ?? [],
-              achievements: s.achievements ?? [],
-              activeChallenges: s.activeChallenges ?? [],
-              accentColor: s.accentColor ?? undefined,
-              sunsetTheme: s.sunsetTheme ?? false,
               notificationPrefs: s.notificationPrefs ?? undefined,
               updatedAt: new Date(s.updatedAt as string).getTime(),
             };
@@ -864,15 +853,10 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
               || JSON.stringify(existingSettings.categories) !== JSON.stringify(incoming.categories)
               || JSON.stringify(existingSettings.categoryBudgets) !== JSON.stringify(incoming.categoryBudgets)
               || JSON.stringify(existingSettings.recurringExpenses) !== JSON.stringify(incoming.recurringExpenses)
-              || JSON.stringify(existingSettings.autoRules) !== JSON.stringify(incoming.autoRules)
-              || JSON.stringify(existingSettings.achievements) !== JSON.stringify(incoming.achievements)
-              || JSON.stringify(existingSettings.activeChallenges) !== JSON.stringify(incoming.activeChallenges)
               || JSON.stringify(existingSettings.monthlyBudgets) !== JSON.stringify(incoming.monthlyBudgets)
-              || existingSettings.accentColor !== incoming.accentColor
               || existingSettings.rolloverEnabled !== incoming.rolloverEnabled
               || existingSettings.businessMode !== incoming.businessMode
               || existingSettings.multiCurrencyEnabled !== incoming.multiCurrencyEnabled
-              || existingSettings.sunsetTheme !== incoming.sunsetTheme
               || JSON.stringify(existingSettings.notificationPrefs) !== JSON.stringify(incoming.notificationPrefs);
             if (hasPendingSettingsMutation) {
               // Local settings mutations are queued but not yet pushed — do not
@@ -884,10 +868,7 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
               syncLog("pull", `Skipping settings write — IDB is newer (IDB=${existingSettings.updatedAt}, server=${incoming.updatedAt})`);
             } else if (settingsChanged) {
               syncLog("pull", "Settings changed — writing to IDB");
-              // Preserve local-only fields the server may not store yet
-              const merged = existingSettings
-                ? { ...existingSettings, ...incoming, sunsetTheme: incoming.sunsetTheme || existingSettings.sunsetTheme || false }
-                : incoming;
+              const merged = existingSettings ? { ...existingSettings, ...incoming } : incoming;
               await db.settings.put(merged);
               didWrite = true;
             } else {
@@ -1250,12 +1231,6 @@ export function trySyncPush(workspaceId?: string, showSpinner = false) {
     syncErr("push", "trySyncPush error:", err);
     _setSyncPhase("error");
   });
-}
-
-// ── Pending mutation count ──
-
-export async function getPendingMutationCount(): Promise<number> {
-  return db.mutations.count();
 }
 
 // ── Dead-letter queue (Sprint 2.2 / T-2.2.4) ──

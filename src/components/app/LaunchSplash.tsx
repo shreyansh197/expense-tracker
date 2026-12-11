@@ -38,6 +38,9 @@ type Phase = "boot" | "draw" | "fly" | "fade" | "gone";
  * The mark on screen stays hidden until SPLASH_LANDED, so at the moment
  * of landing there is only ever one ring.
  */
+/** Set once the full launch animation has played on this device. */
+const SPLASH_SEEN_KEY = "expenstream-splash-seen";
+
 export function LaunchSplash() {
   const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>(() => (LAUNCH_ROUTES.has(pathname) ? "boot" : "gone"));
@@ -56,7 +59,17 @@ export function LaunchSplash() {
       land();
       return;
     }
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // The full draw-in plays the first time the app is ever opened. After
+    // that the launch is a short fade: Apple asks apps to launch at once,
+    // and not to turn every launch into a branding moment.
+    let seen = false;
+    try {
+      seen = localStorage.getItem(SPLASH_SEEN_KEY) === "1";
+      localStorage.setItem(SPLASH_SEEN_KEY, "1");
+    } catch {
+      /* private mode: play it */
+    }
+    const reduce = seen || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
     later(() => {
       setMonth(monthProgress());
@@ -101,7 +114,20 @@ export function LaunchSplash() {
     // can still be reading the ledger); after that it simply fades.
     later(() => tryFly(12), reduce ? 250 : 1350);
 
-    return () => timers.forEach(clearTimeout);
+    // Nobody has to sit through it: a tap or a key ends the splash at once.
+    const skip = () => {
+      timers.forEach(clearTimeout);
+      land();
+      setPhase("gone");
+    };
+    window.addEventListener("pointerdown", skip, { once: true });
+    window.addEventListener("keydown", skip, { once: true });
+
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", skip);
+    };
     // Runs once per page load: the splash is for a launch, not a navigation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

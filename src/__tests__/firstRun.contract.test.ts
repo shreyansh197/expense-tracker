@@ -31,14 +31,6 @@ describe("app shell", () => {
     expect(shell).toContain("!(settings.salary && settings.salary > 0)");
   });
 
-  test("an invite opened while signed out survives the sign-in", () => {
-    expect(shell).toContain("takeReturn()");
-    expect(readSource("app/invite/[token]/page.tsx")).toContain("rememberReturn(`/invite/${token}`)");
-    expect(readSource("app/device-link/[token]/page.tsx")).toContain("rememberReturn(`/device-link/${token}`)");
-    // Only those two paths ever come back — never an arbitrary stored URL.
-    expect(readSource("lib/returnTo.ts")).toContain("/^\\/(invite|device-link)\\/[A-Za-z0-9_-]+$/");
-  });
-
   test("the old screens are gone and their addresses redirect", () => {
     for (const gone of ["app/expenses/page.tsx", "app/category/[slug]/page.tsx", "app/settings/advanced/page.tsx", "app/landing/page.tsx", "app/login/page.tsx"]) {
       expect(exists(gone)).toBe(false);

@@ -54,11 +54,6 @@ describe("the Work page", () => {
     expect(ledger).toContain("<Stamp");
   });
 
-  test("the sidebar's New ledger still opens the sheet", () => {
-    expect(work).toContain("useUIStore((s) => s.showLedgerForm)");
-    expect(work).toContain("closeLedgerForm()");
-  });
-
   test("with Work off, the page offers to turn it on rather than sending you away", () => {
     expect(work).toContain("updateSettings({ businessMode: true })");
   });

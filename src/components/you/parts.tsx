@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { typedAmount } from "@/lib/money";
 import { createPortal } from "react-dom";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /**
  * The pieces every settings screen is built from.
@@ -390,6 +391,7 @@ export function Field({
         placeholder={placeholder}
         maxLength={maxLength}
         autoFocus={autoFocus}
+        enterKeyHint={onEnter ? "done" : "next"}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && onEnter) onEnter();
@@ -450,7 +452,7 @@ export function AmountField({
             if (e.key === "Enter" && onEnter) onEnter();
           }}
           placeholder={placeholder}
-          className="es-display es-bare"
+          className="es-display es-bare es-fs-30"
           style={{ flex: 1, minWidth: 0, fontSize: 30 }}
         />
       </span>
@@ -468,6 +470,9 @@ export function Expand({ open, children }: { open: boolean; children: ReactNode 
     </div>
   );
 }
+
+/** How far down a sheet has to be dragged before letting go closes it. */
+const SHEET_SWIPE_CLOSE = 80;
 
 /**
  * A slip torn off the bottom of the roll, over the page.
@@ -493,10 +498,58 @@ export function Sheet({
   const [mounted, setMounted] = useState(open);
   const [leaving, setLeaving] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const { confirm } = useConfirm();
+  /** Something was typed into the sheet since it opened. */
+  const dirty = useRef(false);
+  const asking = useRef(false);
   const close = useRef(onClose);
   useEffect(() => {
-    close.current = dismissible ? onClose : () => {};
+    // Tap-away, Escape and swipe all come through here. If something was
+    // typed, they ask first; the sheet's own buttons close it directly.
+    close.current = !dismissible
+      ? () => {}
+      : async () => {
+          if (asking.current) return;
+          if (dirty.current) {
+            asking.current = true;
+            const ok = await confirm({
+              title: "Discard what you typed?",
+              message: "It hasn't been saved.",
+              confirmLabel: "Discard",
+              cancelLabel: "Keep Editing",
+              variant: "danger",
+            });
+            asking.current = false;
+            if (!ok) return;
+          }
+          onClose();
+        };
   });
+  useEffect(() => {
+    if (open) dirty.current = false;
+  }, [open]);
+
+  // Swipe down on the top of the sheet to close it.
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const onGrabDown = (e: React.PointerEvent) => {
+    if (!dismissible) return;
+    drag.current = { y: e.clientY, dy: 0 };
+  };
+  const onGrabMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || !panel.current) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    panel.current.style.transition = "none";
+    panel.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onGrabUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !panel.current) return;
+    panel.current.style.transition = "transform .22s cubic-bezier(.22,1,.36,1)";
+    panel.current.style.transform = "";
+    if (d.dy > SHEET_SWIPE_CLOSE) close.current();
+  };
 
   useEffect(() => {
     if (open) {
@@ -549,7 +602,20 @@ export function Sheet({
         className="es-sheet-panel"
         data-leaving={leaving ? "" : undefined}
         style={{ pointerEvents: "auto" }}
+        onInput={(e) => {
+          // Typing counts; flipping a switch or picking from a list does not.
+          const t = e.target as HTMLInputElement;
+          const typed = t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(checkbox|radio|range|color|file)$/.test(t.type));
+          if (typed && t.value !== "") dirty.current = true;
+        }}
       >
+        <div
+          className="es-sheet-grab"
+          onPointerDown={onGrabDown}
+          onPointerMove={onGrabMove}
+          onPointerUp={onGrabUp}
+          onPointerCancel={onGrabUp}
+        >
         <div aria-hidden="true" style={{ width: 36, height: 4, borderRadius: 2, background: "var(--edge)", margin: "2px auto 10px" }} />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <h2 className="es-display" style={{ fontSize: 21, margin: 0, letterSpacing: "-0.3px" }}>
@@ -568,6 +634,7 @@ export function Sheet({
             </svg>
           </button>
           )}
+        </div>
         </div>
         {children}
       </div>

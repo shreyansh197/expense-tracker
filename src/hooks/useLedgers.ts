@@ -130,10 +130,6 @@ export function useLedgers() {
     trySyncPush(workspace, true);
   }, []);
 
-  const completeLedger = useCallback(async (id: string) => {
-    return updateLedger(id, { status: "completed" });
-  }, [updateLedger]);
-
   return {
     ledgers,
     loading,
@@ -141,6 +137,5 @@ export function useLedgers() {
     addLedger,
     updateLedger,
     deleteLedger,
-    completeLedger,
   };
 }

@@ -108,7 +108,7 @@ export function RecurringScreen() {
           const m = meta(r.category);
           const lost = r.active && isFloating(r);
           return (
-            <button key={r.id} type="button" className="es-srow" onClick={() => open(r)} style={{ gap: 11, padding: "10px 0", opacity: r.active ? 1 : 0.5 }}>
+            <button key={r.id} type="button" className="es-srow" onClick={() => open(r)} style={{ gap: 11, padding: "10px 0", color: r.active ? undefined : "var(--ink-4)" }}>
               <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flex: "none", background: r.active ? homeColor(r.category, m) : "transparent", boxShadow: r.active ? "none" : "inset 0 0 0 1.5px var(--ink-4)" }} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.remark || m?.label}</span>

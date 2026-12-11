@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getAllowanceAfter } from "@/lib/dayLedger";
 import { getDaysInMonth } from "@/lib/utils";
@@ -10,6 +11,7 @@ import { useLayoutTier } from "@/hooks/useLayoutTier";
  * Only the parts of a screen's ledger this form actually reads. Home and
  * Month both satisfy it structurally, so neither has to be cast.
  */
+
 export interface FormLedger {
   month: number;
   year: number;
@@ -260,13 +262,41 @@ export function MorphExpenseForm({
 
   const saveRef = useRef<() => void>(() => {});
 
+  // Closing without saving asks first when a note was typed: an amount is
+  // three taps to redo, a sentence is not.
+  const { confirm } = useConfirm();
+  const asking = useRef(false);
+  const noteRef = useRef({ now: remark, was: seed?.remark ?? "" });
+  useEffect(() => {
+    noteRef.current = { now: remark, was: seed?.remark ?? "" };
+  });
+  const requestClose = useCallback(async () => {
+    if (asking.current) return;
+    const { now, was } = noteRef.current;
+    if (now.trim() !== "" && now.trim() !== was.trim()) {
+      asking.current = true;
+      const ok = await confirm({
+        title: "Discard this entry?",
+        message: "The note you typed hasn't been saved.",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep Editing",
+        variant: "danger",
+      });
+      asking.current = false;
+      if (!ok) return;
+    }
+    onClose();
+  }, [confirm, onClose]);
+
   // Escape closes, and the keypad accepts the physical keyboard too. On an
   // iPad with a keyboard, Return logs it and ⌘1–8 picks a category.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      // The discard question is up: the keyboard is its, not the form's.
+      if (asking.current) return;
       if (e.key === "Escape") {
-        onClose();
+        void requestClose();
         return;
       }
       // Return logs it — but not on a focused button (Close, a category),
@@ -293,7 +323,7 @@ export function MorphExpenseForm({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, press, ledger.categories]);
+  }, [open, requestClose, press, ledger.categories]);
 
   const value = Number.parseFloat(amount) || 0;
   const color = ledger.colors[category] ?? "var(--ink-3)";
@@ -364,7 +394,7 @@ export function MorphExpenseForm({
     <>
       <div
         aria-hidden="true"
-        onClick={onClose}
+        onClick={requestClose}
         style={{
           position: "fixed",
           inset: 0,
@@ -460,7 +490,7 @@ export function MorphExpenseForm({
           }}
         >
           {seed?.origin === "ADD" ? (
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
             </svg>
           ) : (
@@ -488,7 +518,7 @@ export function MorphExpenseForm({
             <span style={{ flex: 1, fontSize: 22, fontWeight: 700, letterSpacing: "-0.3px" }}>
               {seed?.editId ? `Edit · ${label}` : label}
             </span>
-            <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".14em", opacity: 0.82 }}>
+            <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".14em", opacity: 0.92 }}>
               {new Date(year, month - 1, day).toLocaleDateString("en", { weekday: "short", day: "numeric", month: "short" }).toUpperCase()}
               {dayOptions[0].d === day && dayOptions[0].m === month && dayOptions[0].y === year ? " · TODAY" : ""}
             </span>
@@ -505,11 +535,11 @@ export function MorphExpenseForm({
             <button
               type="button"
               className="es-btn es-press"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close"
               style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--on-cat-strong)", display: "grid", placeItems: "center" }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
@@ -586,7 +616,7 @@ export function MorphExpenseForm({
                     }}
                   />
                 </span>
-                <span className="es-log-hint" style={{ fontSize: 12.5, opacity: 0.86 }}>Apple Pencil? Write the amount right here.</span>
+                <span className="es-log-hint" style={{ fontSize: 12.5, opacity: 0.92 }}>Apple Pencil? Write the amount right here.</span>
               </label>
 
               <div className="es-log-impact" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 14, background: "var(--on-cat-soft)" }}>
@@ -608,16 +638,17 @@ export function MorphExpenseForm({
                 </svg>
                 <span style={{ fontSize: 13.5, lineHeight: 1.35 }}>
                   <span style={{ fontWeight: 600 }}>{impact.head}</span>
-                  <span style={{ opacity: 0.82 }}> · {impact.sub}</span>
+                  <span> · {impact.sub}</span>
                 </span>
               </div>
 
               <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".14em", opacity: 0.82 }}>
+                <span className="es-mono" style={{ fontSize: 11, letterSpacing: ".14em", opacity: 0.92 }}>
                   WHAT WAS IT
                 </span>
                 <input
                   value={remark}
+                  enterKeyHint="done"
                   className="es-on-cat"
                   onChange={(e) => setRemark(e.target.value)}
                   placeholder="Optional"
@@ -692,7 +723,7 @@ export function MorphExpenseForm({
             >
               {value <= 0 ? "Enter an amount" : seed?.editId ? "Save changes" : `Log ${symbol}${amountText} to ${label}`}
             </button>
-            <span className="es-log-keys" style={{ fontSize: 12, lineHeight: 1.5, opacity: 0.82 }}>
+            <span className="es-log-keys" style={{ fontSize: 12, lineHeight: 1.5, opacity: 0.92 }}>
               Return logs it · Esc closes
               <br />
               ⌘1–8 picks a category
@@ -743,7 +774,7 @@ export function MorphExpenseForm({
             <button
               type="button"
               className="es-btn es-press"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close"
               style={{
                 width: 38,
@@ -760,7 +791,7 @@ export function MorphExpenseForm({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.4"
+                strokeWidth="2.7"
                 strokeLinecap="round"
                 aria-hidden="true"
               >
@@ -840,13 +871,14 @@ export function MorphExpenseForm({
             </span>
             <span
               className="es-mono"
-              style={{ fontSize: 11, letterSpacing: "1.2px", opacity: 0.85, textAlign: "center" }}
+              style={{ fontSize: 11, letterSpacing: "1.2px", opacity: 0.92, textAlign: "center" }}
             >
               {afterLine}
             </span>
           </div>
 
           <input
+            enterKeyHint="done"
             value={remark}
             className="es-on-cat"
             onChange={(e) => setRemark(e.target.value)}
@@ -907,10 +939,15 @@ export function MorphExpenseForm({
                 setDay(Math.min(dd, getDaysInMonth(mm, yy)));
               }}
               style={{
-                height: 34,
-                padding: "0 10px",
+                // Drawn 34 tall like the chips beside it, but 44 to the
+                // finger: a clear 5pt border carries the difference.
+                height: 44,
+                boxSizing: "border-box",
+                margin: "-5px",
+                padding: "0 5px",
                 borderRadius: 999,
-                border: "none",
+                border: "5px solid transparent",
+                backgroundClip: "padding-box",
                 outline: "none",
                 background: "var(--on-cat-soft)",
                 color: "var(--on-cat)",

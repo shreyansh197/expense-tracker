@@ -13,7 +13,7 @@
  */
 import type { CategoryId, Expense } from "@/types";
 import { roundCurrency } from "@/lib/calculations";
-import { addMoney, subMoney, sumMoney } from "@/lib/money";
+import { subMoney, sumMoney } from "@/lib/money";
 import { median } from "@/lib/monthModel";
 import type { MonthForecast, MonthSpine, MonthDelta, CategoryRow } from "@/lib/monthModel";
 
@@ -288,9 +288,4 @@ export function buildTips(input: TipInput, limit = 4): Tip[] {
     if (tip) out.push(tip);
   }
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit);
-}
-
-/** Total of a set of amounts — exported for the tests' convenience. */
-export function totalOf(expenses: readonly Expense[]): number {
-  return expenses.reduce((s, e) => addMoney(s, e.amount), 0);
 }

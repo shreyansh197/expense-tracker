@@ -68,7 +68,7 @@ function Editor({ ledger, expense: e, symbol, onSave, onDelete }: { ledger: Mont
       </div>
 
       <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="es-grp" style={{ fontSize: 10 }}>
+        <span className="es-grp" style={{ fontSize: 11 }}>
           Amount
         </span>
         <span style={{ display: "flex", alignItems: "baseline", gap: 6, borderBottom: "2px solid var(--ink)", paddingBottom: 6 }}>
@@ -78,14 +78,14 @@ function Editor({ ledger, expense: e, symbol, onSave, onDelete }: { ledger: Mont
             inputMode="decimal"
             onChange={(ev) => setAmount(ev.target.value.replace(/[^0-9.]/g, ""))}
             onKeyDown={(ev) => ev.key === "Enter" && done()}
-            className="es-display"
+            className="es-display es-fs-30"
             style={{ flex: 1, minWidth: 0, border: "none", background: "transparent", fontSize: 30, color: "var(--ink)", padding: 0 }}
           />
         </span>
       </label>
 
       <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="es-grp" style={{ fontSize: 10 }}>
+        <span className="es-grp" style={{ fontSize: 11 }}>
           What was it
         </span>
         <input
@@ -98,7 +98,7 @@ function Editor({ ledger, expense: e, symbol, onSave, onDelete }: { ledger: Mont
       </label>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <span className="es-grp" style={{ fontSize: 10 }}>
+        <span className="es-grp" style={{ fontSize: 11 }}>
           Category
         </span>
         <div role="radiogroup" aria-label="Category" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -131,7 +131,7 @@ function Editor({ ledger, expense: e, symbol, onSave, onDelete }: { ledger: Mont
       </div>
 
       <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="es-grp" style={{ fontSize: 10 }}>
+        <span className="es-grp" style={{ fontSize: 11 }}>
           Date
         </span>
         <input

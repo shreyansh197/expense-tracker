@@ -1,17 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type {
-  CategoryId,
-  CategoryMeta,
-  RecurringExpense,
-  SavedFilter,
-  Goal,
-  RevenueExpectation,
-  LedgerStatus,
-  PaymentMethod,
-  DashboardLayout,
-  ExpenseTemplate,
-  Challenge,
-} from "@/types";
+import type { CategoryId, CategoryMeta, RecurringExpense, LedgerStatus, PaymentMethod } from "@/types";
 
 // ── IDB record types ──
 
@@ -41,28 +29,16 @@ export interface IDBSettings {
   hiddenDefaults: CategoryId[];
   categoryBudgets: Record<CategoryId, number>;
   recurringExpenses: RecurringExpense[];
-  savedFilters: SavedFilter[];
-  goals: Goal[];
   rolloverEnabled: boolean;
-  rolloverCap: number; // 0 = unlimited
   rolloverHistory: Record<string, number>;
   monthlyBudgets?: Record<string, number>;
   businessMode: boolean;
-  revenueExpectations: RevenueExpectation[];
-  businessTags: string[];
-  dashboardLayout?: DashboardLayout;
   multiCurrencyEnabled?: boolean;
   dismissedRecurringSuggestions?: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  autoRules?: any[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  achievements?: any[];
-  activeChallenges?: Challenge[];
-  accentColor?: string;
-  sunsetTheme?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   notificationPrefs?: any;
-  quickTemplates?: ExpenseTemplate[];
   updatedAt: number;
 }
 

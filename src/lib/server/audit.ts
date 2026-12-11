@@ -7,8 +7,6 @@ type AuditAction =
   | "user.logout"
   | "user.2fa_enable"
   | "user.2fa_disable"
-  | "user.passkey_add"
-  | "user.passkey_remove"
   | "workspace.create"
   | "workspace.update"
   | "invite.create"

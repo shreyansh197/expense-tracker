@@ -24,12 +24,9 @@ export interface NotificationPrefs {
   timezone?: string; // IANA timezone, e.g. "Asia/Kolkata"
   weeklyDigest: boolean;
   budgetAlerts: boolean;
-  smartNudges?: boolean; // context-aware tips based on spending patterns
-  // Quiet hours (Sprint 3.2): suppress push delivery during this local window.
-  quietHoursEnabled?: boolean;
-  quietHoursStart?: string; // "HH:MM" local start of the quiet window
-  quietHoursEnd?: string; // "HH:MM" local end; may be < start (overnight wrap, e.g. 22:00–07:00)
-  quietHoursTimezone?: string; // IANA timezone the window is evaluated in; defaults to `timezone`
+  smartNudges?: boolean; // the 9 am "what a day can hold" figure
+  billReminders?: boolean; // "due tomorrow" for recurring payments; on unless false
+  hideAmounts?: boolean; // keep figures out of notifications (Lock Screen privacy)
 }
 
 export interface UserSettings {
@@ -40,43 +37,15 @@ export interface UserSettings {
   hiddenDefaults: CategoryId[];
   categoryBudgets: Record<CategoryId, number>;
   recurringExpenses: RecurringExpense[];
-  savedFilters: SavedFilter[];
-  goals?: Goal[];
   rolloverEnabled?: boolean;
-  rolloverCap?: number; // max amount that can roll over (0 or undefined = unlimited)
   rolloverHistory?: Record<string, number>; // key: "YYYY-MM", value: unspent amount
   monthlyBudgets?: Record<string, number>; // key: "YYYY-MM", value: budget override for that month
   businessMode?: boolean;
-  revenueExpectations?: RevenueExpectation[];
-  businessTags?: string[];
-  dashboardLayout?: DashboardLayout;
   multiCurrencyEnabled?: boolean;
   dismissedRecurringSuggestions?: string[];
-  autoRules?: AutoRule[];
-  achievements?: Achievement[];
-  activeChallenges?: Challenge[];
-  accentColor?: string;
-  sunsetTheme?: boolean;
   notificationPrefs?: NotificationPrefs;
-  quickTemplates?: ExpenseTemplate[];
   createdAt: number;
   updatedAt: number;
-}
-
-export interface AutoRule {
-  id: string;
-  name: string;
-  condition: {
-    field: "remark" | "amount" | "category" | "day_of_month" | "is_recurring";
-    operator: "contains" | "equals" | "greater_than" | "less_than" | "starts_with" | "ends_with" | "between";
-    value: string;
-  };
-  action: {
-    type: "set_category" | "add_tag" | "flag";
-    value: string;
-  };
-  enabled: boolean;
-  createdAt: number;
 }
 
 export type CategoryId = string;
@@ -100,49 +69,6 @@ export interface RecurringExpense {
   frequency: RecurringFrequency;
   active: boolean;
   createdAt: number;
-}
-
-/** A single funding/withdrawal event against a goal, dated to the month it happened in. */
-export interface GoalContribution {
-  amount: number; // signed: positive = funds added, negative = funds withdrawn
-  month: number;
-  year: number;
-  createdAt: number;
-}
-
-export interface Goal {
-  id: string;
-  name: string;
-  targetAmount: number;
-  savedAmount: number;
-  deadline?: string; // "YYYY-MM" format
-  monthlyContribution?: number;
-  color: string;
-  createdAt: number;
-  /** History of funding/withdrawal events, used to deduct/restore the month's budget. */
-  contributions?: GoalContribution[];
-}
-
-export interface SavedFilter {
-  id: string;
-  name: string;
-  categories: CategoryId[];
-  searchQuery: string;
-  amountMin?: number;
-  amountMax?: number;
-}
-
-export interface ExpenseTemplate {
-  id: string;
-  label: string;
-  amount: number;
-  category: CategoryId;
-  remark?: string;
-}
-
-export interface MonthYear {
-  month: number;
-  year: number;
 }
 
 export interface DailyTotal {
@@ -215,37 +141,3 @@ export interface Payment {
 }
 
 export type PaymentInput = Omit<Payment, "id" | "createdAt" | "updatedAt" | "deletedAt" | "deviceId">;
-
-export interface RevenueExpectation {
-  month: string; // "YYYY-MM"
-  expectedRevenue: number;
-}
-
-// ── Dashboard Customization ──
-
-export type DashboardSectionId = "kpi" | "alerts" | "subscriptions" | "goals" | "charts" | "heatmap" | "recent" | "achievements" | "insights";
-
-export interface DashboardSectionConfig {
-  id: DashboardSectionId;
-  visible: boolean;
-  order: number;
-}
-
-export interface DashboardLayout {
-  sections: DashboardSectionConfig[];
-}
-
-export interface Achievement {
-  id: string;
-  unlockedAt: number;
-}
-
-export interface Challenge {
-  id: string;
-  templateId: string;
-  startDate: string;  // "YYYY-MM-DD"
-  endDate: string;    // "YYYY-MM-DD"
-  status: "active" | "completed" | "failed" | "abandoned";
-  progress: number;   // 0-100
-  completedAt?: number;
-}

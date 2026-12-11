@@ -6,7 +6,6 @@ import {
   subMoney,
   mulMoney,
   sumMoney,
-  formatMoney,
   MINOR_UNITS_PER_MAJOR,
   type Money,
 } from "../lib/money";
@@ -97,17 +96,6 @@ describe("money helpers — decimal-safe arithmetic (T-2.3.4)", () => {
     test("long series stays exact", () => {
       const cents = Array.from({ length: 1000 }, () => 0.01);
       expect(sumMoney(cents)).toBe(10);
-    });
-  });
-
-  describe("formatMoney", () => {
-    test("formats using the given currency", () => {
-      expect(typeof formatMoney(1234.5, "USD")).toBe("string");
-      expect(formatMoney(1234.5, "USD")).toContain("1,234.5");
-    });
-
-    test("defaults to INR when no currency is supplied", () => {
-      expect(formatMoney(1000)).toContain("1,000");
     });
   });
 });

@@ -1,7 +1,6 @@
 /// <reference types="jest" />
 import type { Expense, RecurringExpense } from "@/types";
 import {
-  quantile,
   winsorize,
   mean,
   stdev,
@@ -15,7 +14,6 @@ import {
   blendRate,
   forecastMonth,
   getMonthSpine,
-  getRateBuckets,
   detectOutliers,
   getUnderShareStreak,
   getCategoryLedger,
@@ -59,13 +57,6 @@ function rec(id: string, day: number, amount: number, extra: Partial<RecurringEx
 }
 
 describe("statistics helpers", () => {
-  test("quantile interpolates between neighbours", () => {
-    expect(quantile([0, 10], 0.5)).toBe(5);
-    expect(quantile([0, 10, 20, 30], 0)).toBe(0);
-    expect(quantile([0, 10, 20, 30], 1)).toBe(30);
-    expect(quantile([], 0.5)).toBe(0);
-    expect(quantile([7], 0.9)).toBe(7);
-  });
 
   test("winsorize pulls the top down to its nearest kept neighbour", () => {
     const v = [10, 10, 10, 10, 10, 10, 10, 10, 10, 1000];
@@ -466,48 +457,6 @@ describe("getMonthSpine", () => {
 
   test("the last day divides by nothing", () => {
     expect(getMonthSpine(1000, 400, 0, 0).freePerDay).toBe(600);
-  });
-});
-
-describe("getRateBuckets", () => {
-  const now = new Date(Y, M - 1, 31, 23);
-
-  test("a short final bucket is judged per day, not per week", () => {
-    // ₹1,000 every day of December. Every bucket is on pace, including the
-    // three-day one — which the old budget/5 comparison could never show.
-    const expenses = Array.from({ length: 31 }, (_, i) => ex(i + 1, 1000));
-    const buckets = getRateBuckets(expenses, M, Y, 1000, now);
-    expect(buckets).toHaveLength(5);
-    expect(buckets[4].fromDay).toBe(29);
-    expect(buckets[4].toDay).toBe(31);
-    expect(buckets[4].days).toBe(3);
-    for (const b of buckets) {
-      expect(b.perDay).toBeCloseTo(1000, 5);
-      expect(b.vsShare).toBeCloseTo(1, 5);
-      expect(b.over).toBe(false);
-    }
-  });
-
-  test("an in-progress bucket divides by the days lived, not its full length", () => {
-    const expenses = [ex(15, 2000), ex(16, 2000)];
-    const buckets = getRateBuckets(expenses, M, Y, 1000, new Date(Y, M - 1, 16, 12));
-    const current = buckets[2]; // days 15–21
-    expect(current.days).toBe(2);
-    expect(current.perDay).toBe(2000);
-    expect(current.complete).toBe(false);
-    expect(current.over).toBe(true);
-  });
-
-  test("buckets that have not started yet have no rate", () => {
-    const buckets = getRateBuckets([], M, Y, 1000, new Date(Y, M - 1, 3, 9));
-    expect(buckets[1].days).toBe(0);
-    expect(buckets[1].perDay).toBe(0);
-    expect(Number.isFinite(buckets[1].vsShare)).toBe(true);
-  });
-
-  test("a month with no budget yields no pace judgement", () => {
-    const buckets = getRateBuckets([ex(1, 500)], M, Y, 0, now);
-    expect(buckets.every((b) => !b.over)).toBe(true);
   });
 });
 

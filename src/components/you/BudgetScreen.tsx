@@ -106,7 +106,7 @@ export function BudgetScreen() {
             onBlur={saveDefault}
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
             aria-label="Default monthly budget"
-            className="es-display"
+            className={`es-display ${draft.length > 9 ? "es-fs-30" : "es-fs-38"}`}
             style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: draft.length > 9 ? 30 : 38, color: "var(--ink)", padding: 0 }}
           />
         </div>

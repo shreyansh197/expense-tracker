@@ -77,6 +77,19 @@ export function DataScreen() {
     if (rows.length === 0) return setCopied("Nothing has been logged yet.");
     const csv = toCopyCSV(rows, label, base);
     const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    // On a phone or iPad, hand the file to the system share sheet (Files,
+    // Mail, AirDrop…). Anywhere without one, save it as a download.
+    try {
+      const file = new File([csv], `expenstream-${stamp}.csv`, { type: "text/csv" });
+      if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: `ExpenStream ${stamp}` });
+        return setCopied(`Shared expenstream-${stamp}.csv — ${rows.length.toLocaleString()} entries.`);
+      }
+    } catch (err) {
+      // Closing the share sheet is not an error; anything else falls
+      // through to a plain download.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+    }
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;

@@ -147,7 +147,7 @@ export function AccountScreen() {
             aria-hidden="true"
             style={{ position: "absolute", right: -8, bottom: -8, width: 30, height: 30, borderRadius: 15, background: "var(--ink)", color: "var(--paper)", display: "grid", placeItems: "center", boxShadow: "0 0 0 3px var(--paper)" }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
               <circle cx="12" cy="13" r="3.5" />
             </svg>

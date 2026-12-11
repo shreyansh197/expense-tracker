@@ -228,14 +228,6 @@ describe("fluid typography tokens", () => {
 describe("keyframes", () => {
   const requiredKeyframes = [
     "shimmer",
-    "btn-ripple",
-    "btn-spin",
-    "fadeIn",
-    "dash-enter",
-    "float-gentle",
-    "icon-pulse",
-    "icon-bounce",
-    "icon-shake",
   ];
 
   test.each(requiredKeyframes)("@keyframes %s exists", (name) => {
@@ -280,80 +272,13 @@ describe("CSS motion tokens mirror JS values", () => {
 
 describe("utility classes", () => {
   const utilityClasses = [
-    ".form-input",
-    ".form-select",
-    ".form-label",
-    ".btn-primary",
-    ".btn-secondary",
-    ".btn-danger",
-    ".btn-ghost",
-    ".btn-loading",
-    ".btn-sm",
-    ".btn-md",
-    ".btn-lg",
     ".card",
-    ".card-interactive",
-    ".card-sm",
-    ".card-hero",
-    ".card-glass",
-    ".card-gradient",
-    ".card-accent-moss",
-    ".card-accent-sage",
-    ".card-accent-coral",
-    ".segmented-control",
-    ".text-display",
-    ".text-page-title",
-    ".text-section-title",
-    ".text-card-title",
-    ".text-body",
-    ".text-body-sm",
-    ".text-meta",
-    ".text-caption",
-    ".text-label",
-    ".text-overline",
-    ".text-amount",
-    ".text-hero-amount",
-    ".text-amount-lg",
-    ".text-amount-md",
   ];
 
   test.each(utilityClasses)("%s is defined", (cls) => {
     const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const regex = new RegExp(`${escaped}\\s*[{,]`);
     expect(cssContent).toMatch(regex);
-  });
-});
-
-// =========== btn-primary uses token-based border-radius ===========
-
-describe("btn-primary token usage", () => {
-  test("uses var(--radius-md) for border-radius", () => {
-    // Extract the btn-primary block
-    const btnBlock = cssContent.match(/\.btn-primary\s*\{([^}]+)\}/);
-    expect(btnBlock).not.toBeNull();
-    expect(btnBlock![1]).toContain("var(--radius-md)");
-  });
-
-  test("has overflow: hidden for ripple containment", () => {
-    const btnBlock = cssContent.match(/\.btn-primary\s*\{([^}]+)\}/);
-    expect(btnBlock).not.toBeNull();
-    expect(btnBlock![1]).toContain("overflow: hidden");
-  });
-
-  test("has position: relative for ripple positioning", () => {
-    const btnBlock = cssContent.match(/\.btn-primary\s*\{([^}]+)\}/);
-    expect(btnBlock).not.toBeNull();
-    expect(btnBlock![1]).toContain("position: relative");
-  });
-});
-
-// =========== form-input uses token-based border-radius ===========
-
-describe("form-input token usage", () => {
-  test("uses var(--radius-md) for border-radius", () => {
-    const formBlock = cssContent.match(/\.form-input\s*\{([^}]+)\}/);
-    expect(formBlock).not.toBeNull();
-    expect(formBlock![1]).toContain("var(--radius-md)");
   });
 });
 
@@ -428,14 +353,6 @@ describe("security: no sensitive data in CSS", () => {
 describe("performance: transition durations", () => {
   test("shimmer keyframe animation exists", () => {
     expect(cssContent).toMatch(/@keyframes shimmer/);
-  });
-
-  test("btn-ripple keyframe has correct scale end", () => {
-    // The ripple should scale up significantly before fading
-    const rippleBlock = cssContent.match(/@keyframes btn-ripple\s*\{([^}]+\{[^}]+\}[^}]*)\}/);
-    expect(rippleBlock).not.toBeNull();
-    expect(rippleBlock![1]).toContain("scale(4)");
-    expect(rippleBlock![1]).toContain("opacity: 0");
   });
 });
 
@@ -548,24 +465,6 @@ describe("typography tokens — minimum font size", () => {
       const minValue = parseFloat(m[1]);
       expect(minValue).toBeGreaterThanOrEqual(0.625);
     }
-  });
-});
-
-// =========== Radius tokens: no drift values ===========
-
-describe("radius tokens — no drift values in utilities", () => {
-  test("segmented-control uses var(--radius-md) not hardcoded", () => {
-    const segmented = cssContent.match(/\.segmented-control\s*\{[^}]*\}/);
-    expect(segmented).not.toBeNull();
-    expect(segmented![0]).toContain("var(--radius-md)");
-    expect(segmented![0]).not.toContain("0.625rem");
-  });
-
-  test("btn-ghost uses var(--radius-md) not hardcoded", () => {
-    const btnGhost = cssContent.match(/\.btn-ghost\s*\{[^}]*\}/);
-    expect(btnGhost).not.toBeNull();
-    expect(btnGhost![0]).toContain("var(--radius-md)");
-    expect(btnGhost![0]).not.toContain("0.625rem");
   });
 });
 

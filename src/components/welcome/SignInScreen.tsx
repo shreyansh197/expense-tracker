@@ -651,7 +651,7 @@ function AmountFieldLite({
         onKeyDown={(e) => {
           if (e.key === "Enter") onEnter();
         }}
-        className="es-display es-bare"
+        className="es-display es-bare es-fs-44"
         style={{ flex: 1, minWidth: 0, fontSize: 44, letterSpacing: "-1.4px" }}
       />
     </div>

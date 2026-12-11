@@ -18,8 +18,6 @@ describe("no old theme left on the screens people can still reach", () => {
     "components/pwa/AppReviewPrompt.tsx",
     "app/auth/reset-password/page.tsx",
     "app/auth/complete/page.tsx",
-    "app/invite/[token]/page.tsx",
-    "app/device-link/[token]/page.tsx",
     "app/privacy/page.tsx",
     "app/terms/page.tsx",
     "app/analytics/loading.tsx",
@@ -91,7 +89,7 @@ describe("the share prompt", () => {
 });
 
 describe("pages reached from an email", () => {
-  test.each(["app/auth/reset-password/page.tsx", "app/auth/complete/page.tsx", "app/invite/[token]/page.tsx", "app/device-link/[token]/page.tsx"])(
+  test.each(["app/auth/reset-password/page.tsx", "app/auth/complete/page.tsx"])(
     "%s is a NoticePage",
     (rel) => {
       expect(readSource(rel)).toContain("<NoticePage");

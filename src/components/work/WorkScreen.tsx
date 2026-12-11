@@ -7,7 +7,6 @@ import { useAllPayments } from "@/hooks/useAllPayments";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSettings } from "@/hooks/useSettings";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { useUIStore } from "@/stores/uiStore";
 import { subMoney } from "@/lib/money";
 import { byUrgency, dueLabel, dueState, shortDay, summarise } from "@/lib/work";
 import type { Ledger } from "@/types";
@@ -47,15 +46,6 @@ export function WorkScreen() {
   const [adding, setAdding] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-
-  // The desktop sidebar's "New ledger" still asks through the store.
-  const wantsForm = useUIStore((s) => s.showLedgerForm);
-  const closeLedgerForm = useUIStore((s) => s.closeLedgerForm);
-  useEffect(() => {
-    if (!wantsForm) return;
-    setAdding(true);
-    closeLedgerForm();
-  }, [wantsForm, closeLedgerForm]);
 
   const late = byUrgency(sum.late);
   const open = byUrgency(sum.open);

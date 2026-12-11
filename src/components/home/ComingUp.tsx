@@ -102,7 +102,7 @@ export function ComingUp({ ledger, perDay, onPick, formatCurrency }: ComingUpPro
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 10,
+                  fontSize: 11,
                   color: "var(--ink-2)",
                 }}
               >

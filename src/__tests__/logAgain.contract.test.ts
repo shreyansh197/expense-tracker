@@ -66,6 +66,6 @@ describe("iPad log form on a short landscape window", () => {
   });
   test("the before-and-after box is one compact line", () => {
     expect(form).toMatch(/className="es-log-impact"[^>]*padding: "8px 12px"/);
-    expect(form).toContain("<span style={{ opacity: 0.82 }}> · {impact.sub}</span>");
+    expect(form).toContain("<span> · {impact.sub}</span>");
   });
 });

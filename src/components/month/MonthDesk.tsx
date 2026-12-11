@@ -110,7 +110,7 @@ export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth }: Month
                     role="radio"
                     aria-checked={on}
                     aria-label={`${categoryName(c.category)}, ${formatCurrency(c.total)}`}
-                    className="es-btn es-press"
+                    className="es-btn es-press es-nopad"
                     onClick={() => setPick(i)}
                     style={{
                       flex: `${Math.max(c.share, 0.025)} 1 0`,

@@ -66,50 +66,11 @@ export const DEFAULT_CATEGORIES_META: CategoryMeta[] = [
   },
 ];
 
-export const CATEGORIES = DEFAULT_CATEGORIES_META;
-
-export const CATEGORY_MAP: Record<string, CategoryMeta> = Object.fromEntries(
-  DEFAULT_CATEGORIES_META.map((c) => [c.id, c])
-);
-
 export const DEFAULT_CATEGORIES: CategoryId[] = DEFAULT_CATEGORIES_META.map((c) => c.id);
-
-export const QUICK_CATEGORY_COLORS = [
-  "#6366F1", "#8B5CF6", "#EC4899", "#EF4444",
-  "#F59E0B", "#10B981", "#06B6D4", "#3B82F6",
-];
-
-export const GOAL_COLORS = ["#F59E0B", "#10B981", "#6366F1", "#EC4899", "#3B82F6", "#EF4444"];
-
-export const PRESET_COLORS = [
-  // Purples & Violets
-  "#7C3AED", "#8B5CF6", "#A78BFA", "#C4B5FD", "#6366F1", "#818CF8",
-  // Blues
-  "#1D4ED8", "#3B82F6", "#60A5FA", "#93C5FD", "#0EA5E9", "#38BDF8",
-  // Cyans & Teals
-  "#0891B2", "#06B6D4", "#22D3EE", "#0D9488", "#14B8A6", "#2DD4BF",
-  // Greens
-  "#059669", "#10B981", "#34D399", "#4ADE80", "#84CC16", "#A3E635",
-  // Yellows & Ambers
-  "#D97706", "#F59E0B", "#FBBF24", "#FCD34D", "#CA8A04",
-  // Oranges
-  "#EA580C", "#F97316", "#FB923C",
-  // Reds & Roses
-  "#DC2626", "#EF4444", "#F87171", "#E11D48", "#FB7185",
-  // Pinks & Fuchsias
-  "#BE185D", "#EC4899", "#F472B6", "#A21CAF", "#D946EF", "#E879F9",
-  // Neutrals
-  "#374151", "#6B7280", "#9CA3AF",
-];
 
 export function getAllCategories(customCategories: CategoryMeta[] = [], hiddenDefaults: string[] = []): CategoryMeta[] {
   const defaults = hiddenDefaults.length > 0
     ? DEFAULT_CATEGORIES_META.filter((c) => !hiddenDefaults.includes(c.id))
     : DEFAULT_CATEGORIES_META;
   return [...defaults, ...customCategories];
-}
-
-export function buildCategoryMap(customCategories: CategoryMeta[] = [], hiddenDefaults: string[] = []): Record<string, CategoryMeta> {
-  const all = getAllCategories(customCategories, hiddenDefaults);
-  return Object.fromEntries(all.map((c) => [c.id, c]));
 }

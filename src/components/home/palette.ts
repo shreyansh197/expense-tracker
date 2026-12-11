@@ -15,7 +15,7 @@ import type { CategoryId, CategoryMeta } from "@/types";
 export const TINTS: Record<string, string> = {
   // Ochre, not red: red is reserved for "over", and Eat Out used to be the
   // exact same colour, so a day of meals out read as a day over budget.
-  "eat-out": "#8F7100",
+  "eat-out": "#7D6300",
   transport: "#2A50C0",
   groceries: "#23744F",
   shopping: "#A8306F",
@@ -37,23 +37,40 @@ function parseHex(hex: string): [number, number, number] | null {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
 
-/** Perceived brightness, 0–255 (ITU-R BT.601). */
-function luminance([r, g, b]: [number, number, number]): number {
-  return 0.299 * r + 0.587 * g + 0.114 * b;
+/** WCAG relative luminance, 0–1. */
+function luminance(rgb: [number, number, number]): number {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/** Contrast of white text on a colour (WCAG). */
+export function whiteOn(rgb: [number, number, number]): number {
+  return 1.05 / (luminance(rgb) + 0.05);
+}
+
+/**
+ * White on the colour itself has to clear 4.5:1, and so does white on the
+ * faint chips drawn over it in the Add form — which takes about 5.5:1 on
+ * the colour underneath.
+ */
+const MIN_WHITE = 5.5;
 
 /**
  * Darken a colour until white text on it is comfortable. Anything already
  * dark enough is returned untouched, so a user's deliberate dark red stays
  * exactly as they set it.
  */
-function deepen(hex: string, target = 140): string {
+function deepen(hex: string): string {
   const rgb = parseHex(hex);
   if (!rgb) return FALLBACK;
-  const lum = luminance(rgb);
-  if (lum <= target) return hex.startsWith("#") ? hex : `#${hex}`;
-  const k = target / lum;
-  const out = rgb.map((v) => Math.round(v * k)) as [number, number, number];
+  if (whiteOn(rgb) >= MIN_WHITE) return hex.startsWith("#") ? hex : `#${hex}`;
+  let out = rgb;
+  for (let k = 0.98; k > 0.2 && whiteOn(out) < MIN_WHITE; k -= 0.02) {
+    out = rgb.map((v) => Math.round(v * k)) as [number, number, number];
+  }
   return `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 

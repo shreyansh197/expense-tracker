@@ -151,42 +151,6 @@ export function useExpenses(month: number, year: number) {
 
   const deleteExpense = useCallback((id: string) => deleteExpenseRecord(id), []);
 
-  const deleteExpenses = useCallback(async (ids: string[]) => {
-    const workspace = getActiveWorkspaceId();
-    if (!workspace) throw new Error("Sign in before deleting expenses.");
-
-    await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
-      const existing = await db.expenses.bulkGet(ids);
-      const invalidated = new Set<string>();
-      for (const e of existing) {
-        if (e) {
-          if (e.workspaceId !== workspace) throw new Error("Expense not found in the active workspace.");
-          const key = `${e.month}-${e.year}`;
-          if (!invalidated.has(key)) {
-            invalidated.add(key);
-            await invalidateCalcCache(workspace, e.month, e.year);
-          }
-        }
-      }
-
-      // Optimistic IDB delete
-      await db.expenses.bulkDelete(ids);
-
-      for (const id of ids) {
-        await enqueueMutation({
-          table: "expenses",
-          operation: "delete",
-          id,
-          data: {},
-          idempotencyKey: makeIdempotencyKey(),
-        }, workspace);
-      }
-    });
-
-    trySyncPush(workspace, true);
-  }, []);
-
-
   return {
     expenses,
     allExpenses: expenses,
@@ -195,6 +159,5 @@ export function useExpenses(month: number, year: number) {
     addExpense,
     updateExpense,
     deleteExpense,
-    deleteExpenses,
   };
 }

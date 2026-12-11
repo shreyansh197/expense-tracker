@@ -53,7 +53,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
   const dotMin = roomy ? R.dotMin : DOT_MIN;
   const dotMax = roomy ? R.dotMax : DOT_MAX;
   const ringMin = roomy ? R.ringMin : RING_MIN;
-  const { daysInMonth, today, month, year, summaries, dailyShare } = ledger;
+  const { today, month, year, summaries, dailyShare } = ledger;
 
   // Dots grow in on first paint, staggered down the month.
   const [grown, setGrown] = useState(false);
@@ -118,7 +118,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
 
           const label =
             day <= today
-              ? `${day} ${monthLabel}, ${formatCurrency(spent)} spent`
+              ? `${day} ${monthLabel}, ${formatCurrency(spent)} spent${s.over ? ", over the day's share" : ""}`
               : planned > 0
                 ? `${day} ${monthLabel}, ${formatCurrency(planned)} recurring due`
                 : `${day} ${monthLabel}`;
@@ -160,6 +160,8 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
                   height: size,
                   borderRadius: "50%",
                   background: s.over ? "var(--over)" : "var(--ink)",
+                  // Not colour alone: an over day is ringed as well as red.
+                  boxShadow: s.over && hasSpend ? "0 0 0 2px var(--paper), 0 0 0 3.5px var(--over)" : "none",
                   transition:
                     "width .55s cubic-bezier(.3,1.5,.45,1), height .55s cubic-bezier(.3,1.5,.45,1), background .3s",
                   animation: "es-bubble-in .6s cubic-bezier(.3,1.5,.45,1) backwards",
@@ -202,7 +204,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
                   aria-hidden="true"
                   style={{
                     gridArea: "2 / 1",
-                    fontSize: 10.5,
+                    fontSize: 11,
                     lineHeight: 1,
                     minHeight: 11,
                     letterSpacing: "0.02em",
@@ -233,7 +235,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
           Under {formatCurrency(Math.round(dailyShare))}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ width: 9, height: 9, borderRadius: "50%", background: "var(--over)" }} />
+          <span style={{ width: 7, height: 7, margin: "0 2px", borderRadius: "50%", background: "var(--over)", boxShadow: "0 0 0 1.5px var(--paper), 0 0 0 2.5px var(--over)" }} />
           Over
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6 }}>

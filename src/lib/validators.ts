@@ -32,10 +32,6 @@ export const profileUpdateSchema = z.object({
   avatarUrl: z.string().url().max(2048).nullable().optional(),
 });
 
-export const passkeyLoginOptionsSchema = z.object({
-  email: z.string().email().max(255).optional(),
-});
-
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1),
 });
@@ -49,35 +45,6 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, "Reset token is required"),
   newPassword: z.string().min(8, "Password must be at least 8 characters").max(72),
-});
-
-// ── Magic Link ───────────────────────────────────────────────
-
-export const magicLinkRequestSchema = z.object({
-  email: z.string().email().max(255),
-});
-
-// ── Workspace ────────────────────────────────────────────────
-
-export const createWorkspaceSchema = z.object({
-  name: z.string().min(1).max(120),
-});
-
-// ── Invite ───────────────────────────────────────────────────
-
-export const createInviteSchema = z.object({
-  role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"),
-  expiresInMinutes: z.number().int().min(15).max(10080).default(1440), // 15min to 7 days
-});
-
-export const acceptInviteSchema = z.object({
-  token: z.string().min(1),
-});
-
-// ── Device Link ──────────────────────────────────────────────
-
-export const acceptDeviceLinkSchema = z.object({
-  token: z.string().min(1),
 });
 
 // ── Sync ─────────────────────────────────────────────────────
@@ -116,12 +83,8 @@ const expenseMutationData = z.object({
 // "HH:MM", 00:00–23:59 — matches the native <input type="time"> value format.
 const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// NotificationPrefs (T-3.2.1): quiet-hours guard allows a same-day window
-// (start < end, e.g. "09:00"–"17:00") or an overnight wrap-around window
-// (start > end, e.g. "22:00"–"07:00"). Only an identical start/end is
-// rejected — it is ambiguous (either a zero-length or a full-24h window).
-// `.passthrough()` keeps older/newer clients forward- and backward-compatible
-// with fields this schema doesn't yet know about.
+// NotificationPrefs. `.passthrough()` keeps older and newer clients
+// compatible with fields this schema doesn't know about.
 export const notificationPrefsSchema = z
   .object({
     enabled: z.boolean().optional(),
@@ -131,22 +94,10 @@ export const notificationPrefsSchema = z
     weeklyDigest: z.boolean().optional(),
     budgetAlerts: z.boolean().optional(),
     smartNudges: z.boolean().optional(),
-    quietHoursEnabled: z.boolean().optional(),
-    quietHoursStart: z.string().regex(HHMM_REGEX, "Quiet hours start must be HH:MM").optional(),
-    quietHoursEnd: z.string().regex(HHMM_REGEX, "Quiet hours end must be HH:MM").optional(),
-    quietHoursTimezone: z.string().max(100).optional(),
+    billReminders: z.boolean().optional(),
+    hideAmounts: z.boolean().optional(),
   })
-  .passthrough()
-  .refine(
-    (data) =>
-      data.quietHoursStart === undefined ||
-      data.quietHoursEnd === undefined ||
-      data.quietHoursStart !== data.quietHoursEnd,
-    {
-      message: "Quiet hours start and end cannot be identical",
-      path: ["quietHoursEnd"],
-    },
-  );
+  .passthrough();
 
 const settingsMutationData = z.object({
   salary: z.number().min(0).optional(),
@@ -156,22 +107,12 @@ const settingsMutationData = z.object({
   hiddenDefaults: z.array(z.unknown()).optional(),
   categoryBudgets: z.record(z.string(), z.unknown()).optional(),
   recurringExpenses: z.array(z.unknown()).optional(),
-  savedFilters: z.array(z.unknown()).optional(),
-  goals: z.array(z.unknown()).optional(),
   rolloverEnabled: z.boolean().optional(),
   rolloverHistory: z.record(z.string(), z.unknown()).optional(),
   monthlyBudgets: z.record(z.string(), z.unknown()).optional(),
   businessMode: z.boolean().optional(),
-  revenueExpectations: z.array(z.unknown()).optional(),
-  businessTags: z.array(z.unknown()).optional(),
   multiCurrencyEnabled: z.boolean().optional(),
-  dashboardLayout: z.unknown().optional(),
   dismissedRecurringSuggestions: z.array(z.unknown()).optional(),
-  autoRules: z.array(z.unknown()).optional(),
-  achievements: z.array(z.unknown()).optional(),
-  activeChallenges: z.array(z.unknown()).optional(),
-  accentColor: z.string().max(20).optional(),
-  sunsetTheme: z.boolean().optional(),
   notificationPrefs: notificationPrefsSchema.optional(),
 });
 
@@ -261,23 +202,4 @@ const mutationSchema = z.discriminatedUnion("table", [
 export const syncCommitSchema = z.object({
   workspaceId: z.string().uuid(),
   mutations: z.array(mutationSchema).min(1).max(100),
-});
-
-// ── Settings update ──────────────────────────────────────────
-
-export const updateSettingsSchema = z.object({
-  salary: z.number().min(0).optional(),
-  currency: z.string().length(3).optional(),
-  categories: z.array(z.string()).optional(),
-  customCategories: z.array(z.unknown()).optional(),
-  hiddenDefaults: z.array(z.string()).optional(),
-  categoryBudgets: z.record(z.string(), z.number()).optional(),
-  recurringExpenses: z.array(z.unknown()).optional(),
-  savedFilters: z.array(z.unknown()).optional(),
-  goals: z.array(z.unknown()).optional(),
-  rolloverEnabled: z.boolean().optional(),
-  rolloverHistory: z.record(z.string(), z.number()).optional(),
-  businessMode: z.boolean().optional(),
-  revenueExpectations: z.array(z.unknown()).optional(),
-  businessTags: z.array(z.string()).optional(),
 });

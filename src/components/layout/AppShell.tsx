@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { SyncDeadLetterBanner } from "@/components/sync/SyncDeadLetterBanner";
 import { CalculationsProvider } from "@/contexts/CalculationsContext";
 import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
-import { takeReturn } from "@/lib/returnTo";
 import { usePinLock } from "@/hooks/usePinLock";
 import { useSettings } from "@/hooks/useSettings";
 import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
@@ -104,14 +102,6 @@ export function AppShell({ children }: AppShellProps) {
   }, [hydrated, isAuthenticated, settings.salary, updateSettings]);
 
   useEffect(() => onWorkspaceAccessDenied(() => setAccessDenied(true)), []);
-
-  // Back to the invite or device link that sent them to sign in.
-  const router = useRouter();
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const to = takeReturn();
-    if (to) router.replace(to);
-  }, [isAuthenticated, router]);
 
   // Paper underneath while the client takes over, so there is no flash of
   // a different background before the first screen paints.

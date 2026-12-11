@@ -104,14 +104,6 @@ describe("expense actions", () => {
       expect((await db.mutations.toArray()).map((m) => [m.operation, m.id])).toEqual([["delete", e.id]]);
     }, 5000);
 
-    test("bulk delete queues one delete per expense", async () => {
-      const rows = [expense(), expense(), expense()];
-      await db.expenses.bulkPut(rows);
-      await useExpenses(3, 2025).deleteExpenses(rows.map((r) => r.id));
-      expect(await db.expenses.count()).toBe(0);
-      expect(await db.mutations.count()).toBe(3);
-    }, 5000);
-
     test("a failed queue write still rolls the whole action back", async () => {
       const e = expense();
       await db.expenses.put(e);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useDeferredValue } from "rea
 import { subMoney, sumMoney } from "@/lib/money";
 import { ticketStub, TICKET_SMALL } from "@/components/paper/ticket";
 import { SwipeRow } from "@/components/paper/SwipeRow";
+import { OtherMonths, entryMatches, takeCarriedSearch } from "./OtherMonths";
 import type { CategoryId, Expense } from "@/types";
 import type { MonthLedger } from "./useMonthLedger";
 
@@ -126,7 +127,8 @@ function Row({
 }
 
 export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelete, selectedId = null }: MonthReceiptProps) {
-  const [query, setQuery] = useState("");
+  // Arriving from "In other months" keeps what was being searched for.
+  const [query, setQuery] = useState(takeCarriedSearch);
   // The field updates on every key; the list catches up when the phone is
   // free. On a long month the letters never wait for the filter.
   const deferredQuery = useDeferredValue(query);
@@ -151,9 +153,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
       if (e.deletedAt) return false;
       if (picked.size > 0 && !picked.has(e.category)) return false;
       if (!q) return true;
-      const name = (e.remark ?? "").toLowerCase();
-      const cat = ledger.categoryName(e.category).toLowerCase();
-      return name.includes(q) || cat.includes(q) || String(e.amount).includes(q);
+      return entryMatches(e, q, ledger.categoryName);
     });
   }, [ledger, deferredQuery, picked]);
 
@@ -225,14 +225,33 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
 
   return (
     <div style={{ paddingBottom: 16 }}>
-      <div className="es-pad" style={{ marginTop: 18 }}>
+      <div className="es-pad" style={{ marginTop: 18, position: "relative" }}>
+        {query !== "" && (
+          <button
+            type="button"
+            className="es-btn"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery("");
+              reset();
+            }}
+            style={{ position: "absolute", right: "calc(var(--side, 18px) + 10px)", top: 10, width: 30, height: 30, borderRadius: 15, background: "var(--rule-2)", color: "var(--ink-2)", display: "grid", placeItems: "center", zIndex: 1 }}
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+            </svg>
+          </button>
+        )}
         <input
+          data-es-search=""
+          type="search"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             reset();
           }}
-          placeholder="Search this month"
+          placeholder="Search entries"
           aria-label="Search this month"
           style={{
             width: "100%",
@@ -291,7 +310,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
                     // paper; on tickets invert. No border — the mask cuts
                     // one open at each notch, which looks like a defect.
                     background: on ? ledger.colors[c.id] : "var(--card)",
-                    color: on ? "var(--on-cat)" : ledger.colors[c.id],
+                    color: on ? "var(--on-cat)" : `color-mix(in srgb, var(--ink) var(--cat-lift, 0%), ${ledger.colors[c.id]})`,
                     fontSize: t.font,
                     fontWeight: 700,
                     whiteSpace: "nowrap",
@@ -384,7 +403,7 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
         <p className="es-pad" style={{ marginTop: 26, fontSize: 15, lineHeight: 1.5, color: "var(--ink-3)" }}>
           {ledger.expenses.length === 0
             ? "Nothing logged this month."
-            : "Nothing matches. Try a different search, or clear the filters."}
+            : "Nothing matches in this month."}
         </p>
       ) : (
         <div style={{ marginTop: 14 }}>
@@ -474,6 +493,13 @@ export function MonthReceipt({ ledger, formatCurrency, onPick, onRepeat, onDelet
           </button>
         </div>
       )}
+      <OtherMonths
+        query={deferredQuery}
+        month={ledger.month}
+        year={ledger.year}
+        categoryName={ledger.categoryName}
+        formatCurrency={formatCurrency}
+      />
     </div>
   );
 }

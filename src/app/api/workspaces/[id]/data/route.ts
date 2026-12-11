@@ -35,13 +35,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
         hiddenDefaults: [],
         categoryBudgets: {},
         recurringExpenses: [],
-        savedFilters: [],
-        goals: [],
         rolloverEnabled: false,
         rolloverHistory: {},
         businessMode: false,
-        revenueExpectations: [],
-        businessTags: [],
       },
     });
   });

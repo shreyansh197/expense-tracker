@@ -1,19 +1,4 @@
-/**
- * Money — the single vocabulary for monetary values in ExpenStream.
- *
- * Binary floats silently lose precision under `+`/`-`/`*` (e.g. `0.1 + 0.2`),
- * which is unacceptable for financial numbers. Every monetary computation must
- * therefore route through the decimal-safe helpers in this module, which perform
- * arithmetic on **integer minor units** (paise/cents) and only convert back to a
- * major-unit number at the boundary.
- *
- * This is the only file permitted to use raw `+`/`-`/`*` on money-bearing values;
- * a lint guard (see `eslint.config.mjs`) enforces that everywhere else.
- *
- * Closes TD-9; mitigates R-5. See IMPLEMENTATION_RULES §1 and Architecture §18.
- */
 
-import { formatCurrency } from "@/lib/utils";
 
 /**
  * A monetary value expressed as an integer count of the currency's smallest
@@ -73,14 +58,6 @@ export function sumMoney(amounts: readonly number[]): number {
     acc = acc + toMinor(amount);
   }
   return fromMinor(acc as Money);
-}
-
-/**
- * Format a major-unit amount as localized currency. Thin wrapper over
- * `formatCurrency` so display code has a single money-aware entry point.
- */
-export function formatMoney(amount: number, currency?: string): string {
-  return formatCurrency(amount, currency);
 }
 
 /**

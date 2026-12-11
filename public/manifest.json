@@ -19,8 +19,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Add Expense",
-      "short_name": "Add",
+      "name": "Log a spend",
+      "short_name": "Log",
       "url": "/?action=add",
       "icons": [
         {
@@ -31,8 +31,8 @@
       ]
     },
     {
-      "name": "Analytics",
-      "short_name": "Analytics",
+      "name": "This month",
+      "short_name": "Month",
       "url": "/analytics",
       "icons": [
         {
@@ -111,14 +111,14 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "ExpenStream Dashboard"
+      "label": "Today on iPad"
     },
     {
       "src": "/icons/screenshot-narrow.png",
       "sizes": "390x844",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "ExpenStream Mobile"
+      "label": "Today on iPhone"
     }
   ]
 }

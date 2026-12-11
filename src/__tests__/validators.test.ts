@@ -4,14 +4,8 @@ import {
   loginSchema,
   totpVerifySchema,
   refreshSchema,
-  magicLinkRequestSchema,
-  createWorkspaceSchema,
-  createInviteSchema,
-  acceptInviteSchema,
-  acceptDeviceLinkSchema,
   syncChangesSchema,
   syncCommitSchema,
-  updateSettingsSchema,
   notificationPrefsSchema,
 } from "../lib/validators";
 
@@ -197,114 +191,6 @@ describe("refreshSchema", () => {
   });
 });
 
-// =========== magicLinkRequestSchema ===========
-
-describe("magicLinkRequestSchema", () => {
-  test("accepts valid email", () => {
-    expect(magicLinkRequestSchema.safeParse({ email: "a@b.com" }).success).toBe(true);
-  });
-
-  test("rejects invalid email", () => {
-    expect(magicLinkRequestSchema.safeParse({ email: "bad" }).success).toBe(false);
-  });
-
-  test("rejects email > 255 chars", () => {
-    const result = magicLinkRequestSchema.safeParse({ email: "a".repeat(250) + "@b.com" });
-    expect(result.success).toBe(false);
-  });
-});
-
-// =========== createWorkspaceSchema ===========
-
-describe("createWorkspaceSchema", () => {
-  test("accepts valid workspace name", () => {
-    expect(createWorkspaceSchema.safeParse({ name: "My Workspace" }).success).toBe(true);
-  });
-
-  test("rejects empty name", () => {
-    expect(createWorkspaceSchema.safeParse({ name: "" }).success).toBe(false);
-  });
-
-  test("rejects name > 120 chars", () => {
-    expect(createWorkspaceSchema.safeParse({ name: "a".repeat(121) }).success).toBe(false);
-  });
-
-  test("accepts single character name", () => {
-    expect(createWorkspaceSchema.safeParse({ name: "X" }).success).toBe(true);
-  });
-});
-
-// =========== createInviteSchema ===========
-
-describe("createInviteSchema", () => {
-  test("accepts ADMIN role", () => {
-    const result = createInviteSchema.safeParse({ role: "ADMIN" });
-    expect(result.success).toBe(true);
-  });
-
-  test("accepts MEMBER role", () => {
-    const result = createInviteSchema.safeParse({ role: "MEMBER" });
-    expect(result.success).toBe(true);
-  });
-
-  test("defaults role to MEMBER", () => {
-    const result = createInviteSchema.safeParse({});
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.role).toBe("MEMBER");
-  });
-
-  test("defaults expiresInMinutes to 1440", () => {
-    const result = createInviteSchema.safeParse({});
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.expiresInMinutes).toBe(1440);
-  });
-
-  test("rejects invalid role", () => {
-    expect(createInviteSchema.safeParse({ role: "SUPERADMIN" }).success).toBe(false);
-  });
-
-  test("rejects expiresInMinutes < 15", () => {
-    expect(createInviteSchema.safeParse({ expiresInMinutes: 10 }).success).toBe(false);
-  });
-
-  test("rejects expiresInMinutes > 10080", () => {
-    expect(createInviteSchema.safeParse({ expiresInMinutes: 20000 }).success).toBe(false);
-  });
-
-  test("accepts expiresInMinutes at boundaries", () => {
-    expect(createInviteSchema.safeParse({ expiresInMinutes: 15 }).success).toBe(true);
-    expect(createInviteSchema.safeParse({ expiresInMinutes: 10080 }).success).toBe(true);
-  });
-
-  test("rejects non-integer expiresInMinutes", () => {
-    expect(createInviteSchema.safeParse({ expiresInMinutes: 100.5 }).success).toBe(false);
-  });
-});
-
-// =========== acceptInviteSchema ===========
-
-describe("acceptInviteSchema", () => {
-  test("accepts non-empty token", () => {
-    expect(acceptInviteSchema.safeParse({ token: "abc123" }).success).toBe(true);
-  });
-
-  test("rejects empty token", () => {
-    expect(acceptInviteSchema.safeParse({ token: "" }).success).toBe(false);
-  });
-});
-
-// =========== acceptDeviceLinkSchema ===========
-
-describe("acceptDeviceLinkSchema", () => {
-  test("accepts non-empty token", () => {
-    expect(acceptDeviceLinkSchema.safeParse({ token: "xyz" }).success).toBe(true);
-  });
-
-  test("rejects empty token", () => {
-    expect(acceptDeviceLinkSchema.safeParse({ token: "" }).success).toBe(false);
-  });
-});
-
 // =========== syncChangesSchema ===========
 
 describe("syncChangesSchema", () => {
@@ -462,55 +348,6 @@ describe("syncCommitSchema", () => {
     });
     expect(result.success).toBe(true);
   });
-
-  test("preserves activeChallenges on a workspace_settings mutation (regression: was silently stripped, resetting challenges to [] on every sync)", () => {
-    const result = syncCommitSchema.safeParse({
-      workspaceId: validUuid,
-      mutations: [
-        {
-          table: "workspace_settings",
-          operation: "upsert",
-          idempotencyKey: "key-settings-3",
-          data: {
-            activeChallenges: [
-              { id: "c1", templateId: "no_eat_out_7", startDate: "2026-10-01", endDate: "2026-10-07", status: "active", progress: 0 },
-            ],
-          },
-        },
-      ],
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      const settingsMutation = result.data.mutations[0];
-      expect(settingsMutation.table).toBe("workspace_settings");
-      if (settingsMutation.table === "workspace_settings") {
-        expect(settingsMutation.data.activeChallenges).toEqual([
-          { id: "c1", templateId: "no_eat_out_7", startDate: "2026-10-01", endDate: "2026-10-07", status: "active", progress: 0 },
-        ]);
-      }
-    }
-  });
-
-  test("rejects a workspace_settings mutation with an identical quiet-hours start/end", () => {
-    const result = syncCommitSchema.safeParse({
-      workspaceId: validUuid,
-      mutations: [
-        {
-          table: "workspace_settings",
-          operation: "upsert",
-          idempotencyKey: "key-settings-2",
-          data: {
-            notificationPrefs: {
-              quietHoursEnabled: true,
-              quietHoursStart: "09:00",
-              quietHoursEnd: "09:00",
-            },
-          },
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-  });
 });
 
 // =========== notificationPrefsSchema (T-3.2.1) ===========
@@ -536,27 +373,6 @@ describe("notificationPrefsSchema", () => {
       quietHoursEnd: "07:00",
     });
     expect(result.success).toBe(true);
-  });
-
-  test("rejects an identical start and end (ambiguous window)", () => {
-    const result = notificationPrefsSchema.safeParse({
-      quietHoursEnabled: true,
-      quietHoursStart: "12:00",
-      quietHoursEnd: "12:00",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  test("rejects a malformed HH:MM string", () => {
-    expect(
-      notificationPrefsSchema.safeParse({ quietHoursStart: "9:00" }).success,
-    ).toBe(false);
-    expect(
-      notificationPrefsSchema.safeParse({ quietHoursEnd: "24:00" }).success,
-    ).toBe(false);
-    expect(
-      notificationPrefsSchema.safeParse({ quietHoursEnd: "12:60" }).success,
-    ).toBe(false);
   });
 
   test("accepts eveningReminderTime in HH:MM format", () => {
@@ -588,76 +404,5 @@ describe("notificationPrefsSchema", () => {
       budgetAlerts: true,
     };
     expect(notificationPrefsSchema.safeParse(legacy).success).toBe(true);
-  });
-});
-
-// =========== updateSettingsSchema ===========
-
-describe("updateSettingsSchema", () => {
-  test("accepts empty object (all fields optional)", () => {
-    expect(updateSettingsSchema.safeParse({}).success).toBe(true);
-  });
-
-  test("accepts valid salary", () => {
-    expect(updateSettingsSchema.safeParse({ salary: 50000 }).success).toBe(true);
-  });
-
-  test("accepts salary of 0", () => {
-    expect(updateSettingsSchema.safeParse({ salary: 0 }).success).toBe(true);
-  });
-
-  test("rejects negative salary", () => {
-    expect(updateSettingsSchema.safeParse({ salary: -1 }).success).toBe(false);
-  });
-
-  test("accepts valid 3-char currency code", () => {
-    expect(updateSettingsSchema.safeParse({ currency: "INR" }).success).toBe(true);
-    expect(updateSettingsSchema.safeParse({ currency: "USD" }).success).toBe(true);
-  });
-
-  test("rejects 2-char currency code", () => {
-    expect(updateSettingsSchema.safeParse({ currency: "US" }).success).toBe(false);
-  });
-
-  test("rejects 4-char currency code", () => {
-    expect(updateSettingsSchema.safeParse({ currency: "USDD" }).success).toBe(false);
-  });
-
-  test("accepts boolean rolloverEnabled", () => {
-    expect(updateSettingsSchema.safeParse({ rolloverEnabled: true }).success).toBe(true);
-    expect(updateSettingsSchema.safeParse({ rolloverEnabled: false }).success).toBe(true);
-  });
-
-  test("accepts boolean businessMode", () => {
-    expect(updateSettingsSchema.safeParse({ businessMode: true }).success).toBe(true);
-  });
-
-  test("accepts categories array", () => {
-    expect(updateSettingsSchema.safeParse({ categories: ["groceries", "transport"] }).success).toBe(true);
-  });
-
-  test("accepts categoryBudgets record", () => {
-    const result = updateSettingsSchema.safeParse({
-      categoryBudgets: { groceries: 5000, transport: 2000 },
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test("accepts rolloverHistory record", () => {
-    const result = updateSettingsSchema.safeParse({
-      rolloverHistory: { "2026-01": 5000, "2026-02": 3000 },
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test("accepts multiple fields at once", () => {
-    const result = updateSettingsSchema.safeParse({
-      salary: 60000,
-      currency: "EUR",
-      categories: ["groceries"],
-      rolloverEnabled: true,
-      businessMode: false,
-    });
-    expect(result.success).toBe(true);
   });
 });

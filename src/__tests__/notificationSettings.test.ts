@@ -62,10 +62,6 @@ describe("pushSubscription module contract", () => {
     expect(src).toMatch(/export\s+(async\s+)?function\s+unsubscribeFromPush/);
   });
 
-  test("TC-SETTINGS-003-03: exports isPushSubscribed function", () => {
-    expect(src).toMatch(/export\s+(async\s+)?function\s+isPushSubscribed/);
-  });
-
   test("TC-SETTINGS-003-04: fetches VAPID key from server", () => {
     expect(src).toContain("/api/push/vapid-key");
   });

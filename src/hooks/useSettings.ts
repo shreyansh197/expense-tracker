@@ -5,23 +5,10 @@
  * All module-level state lives in settingsStore.ts.
  * All IDB/API sync logic lives in settingsSync.ts.
  */
-import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import { useEffect, useCallback, useSyncExternalStore } from "react";
 import { onSyncPull } from "@/lib/syncEngine";
-import type { UserSettings, CategoryMeta } from "@/types";
-import {
-  DEFAULT_SETTINGS,
-  _settings,
-  _setShared,
-  _getSnapshot,
-  _subscribe,
-  _currentUserId,
-  setCurrentUserId,
-  loadSettings,
-  saveLocal,
-  storageKeyForUser,
-  isSeeded,
-  addUnseededPatch,
-} from "./settingsStore";
+import type { UserSettings } from "@/types";
+import { DEFAULT_SETTINGS, _settings, _setShared, _getSnapshot, _subscribe, _currentUserId, setCurrentUserId, loadSettings, saveLocal, isSeeded, addUnseededPatch } from "./settingsStore";
 import {
   adoptRemote,
   pushToApi,
@@ -58,10 +45,6 @@ export function clearSettingsForCurrentUser() {
 export function useSettings() {
   const settings = useSyncExternalStore(_subscribe, _getSnapshot, () => DEFAULT_SETTINGS);
   const loading = false;
-  const [isFirstVisit, setIsFirstVisit] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem(storageKeyForUser(_currentUserId)) === null;
-  });
 
   // On mount: subscribe to sync engine pull notifications
   useEffect(() => {
@@ -118,12 +101,7 @@ export function useSettings() {
           // "intentionally deleted" from "never added without tombstones,
           // causing deleted rules to be resurrected from stale local state.
           // Spread DEFAULT_SETTINGS first to ensure new fields survive.
-          // Preserve sunsetTheme from current state if remote doesn't carry it.
-          // Preserve local-only fields that may not exist in the remote API response yet.
-          adoptRemote({
-            ...remote,
-            quickTemplates: remote.quickTemplates?.length ? remote.quickTemplates : (_settings.quickTemplates?.length ? _settings.quickTemplates : local.quickTemplates ?? []),
-          });
+          adoptRemote(remote);
         } else if (localTs > 0 && localTs > remoteTs) {
           if (_settings.updatedAt < localTs) _setShared(local);
           guardedPush(local);
@@ -133,7 +111,7 @@ export function useSettings() {
           if (settingsContentHash(remote) !== settingsContentHash(local)) {
             // Content differs at the same timestamp. Prefer local over remote to
             // guard against an old cached app version that pushed settings without
-            // newer fields (e.g. autoRules, monthlyBudgets), wiping them on the
+            // newer fields (e.g. monthlyBudgets), wiping them on the
             // server. Push local back to repair any server-side data loss.
             if (_settings.updatedAt < localTs) _setShared(local);
             guardedPush(local);
@@ -151,7 +129,7 @@ export function useSettings() {
   }, []);
 
   const updateSettings = useCallback(
-    async (updates: Partial<Pick<UserSettings, "salary" | "currency" | "categories" | "customCategories" | "hiddenDefaults" | "categoryBudgets" | "recurringExpenses" | "savedFilters" | "goals" | "rolloverEnabled" | "rolloverCap" | "rolloverHistory" | "monthlyBudgets" | "businessMode" | "revenueExpectations" | "businessTags" | "dashboardLayout" | "multiCurrencyEnabled" | "dismissedRecurringSuggestions" | "autoRules" | "achievements" | "activeChallenges" | "accentColor" | "sunsetTheme" | "notificationPrefs" | "quickTemplates">>) => {
+    async (updates: Partial<Pick<UserSettings, "salary" | "currency" | "categories" | "customCategories" | "hiddenDefaults" | "categoryBudgets" | "recurringExpenses" | "rolloverEnabled" | "rolloverHistory" | "monthlyBudgets" | "businessMode" | "multiCurrencyEnabled" | "dismissedRecurringSuggestions" | "notificationPrefs">>) => {
       const next = { ..._settings, ...updates, updatedAt: Date.now() };
       saveLocal(next);
       _setShared(next);
@@ -163,43 +141,5 @@ export function useSettings() {
     []
   );
 
-  const addCategory = useCallback((cat: CategoryMeta) => {
-    const next = {
-      ..._settings,
-      customCategories: [..._settings.customCategories, cat],
-      categories: [..._settings.categories, cat.id],
-      updatedAt: Date.now(),
-    };
-    saveLocal(next);
-    _setShared(next);
-    if (!isSeeded()) addUnseededPatch({ customCategories: next.customCategories, categories: next.categories });
-    pushToApi(next, ["customCategories", "categories"]);
-  }, []);
-
-  const deleteCategory = useCallback((id: string) => {
-    const isCustom = _settings.customCategories.some((c) => c.id === id);
-    const next = {
-      ..._settings,
-      customCategories: _settings.customCategories.filter((c) => c.id !== id),
-      categories: _settings.categories.filter((c) => c !== id),
-      hiddenDefaults: isCustom ? _settings.hiddenDefaults : [...(_settings.hiddenDefaults || []), id],
-      updatedAt: Date.now(),
-    };
-    saveLocal(next);
-    _setShared(next);
-    if (!isSeeded()) addUnseededPatch({ customCategories: next.customCategories, categories: next.categories, hiddenDefaults: next.hiddenDefaults });
-    pushToApi(next, ["customCategories", "categories", "hiddenDefaults"]);
-  }, []);
-
-  const markOnboarded = useCallback(() => {
-    setIsFirstVisit(false);
-  }, []);
-
-  const resetSettings = useCallback(() => {
-    localStorage.removeItem(storageKeyForUser(_currentUserId));
-    _setShared(DEFAULT_SETTINGS);
-    setIsFirstVisit(true);
-  }, []);
-
-  return { settings, loading, isFirstVisit, updateSettings, addCategory, deleteCategory, markOnboarded, resetSettings };
+  return { settings, loading, updateSettings };
 }

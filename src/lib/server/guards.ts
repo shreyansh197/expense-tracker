@@ -76,17 +76,6 @@ export async function requireWorkspaceMember(
 }
 
 /**
- * Verify the caller is an OWNER or ADMIN of the workspace.
- */
-export async function requireWorkspaceAdmin(
-  userId: string,
-  workspaceId: string,
-): Promise<boolean> {
-  const membership = await requireWorkspaceMember(userId, workspaceId);
-  return membership !== null && (membership.role === "OWNER" || membership.role === "ADMIN");
-}
-
-/**
  * Get client IP from request (privacy-safe path only).
  * Prefers x-real-ip (set by reverse proxy / Vercel) over x-forwarded-for
  * which can be spoofed by clients.

@@ -337,7 +337,7 @@ function CategoryForm({
                   }}
                 >
                   {on && (
-                    <svg className="es-tick" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--on-cat)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg className="es-tick" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--on-cat)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M3 8.5l3.2 3.2L13 4.8" />
                     </svg>
                   )}

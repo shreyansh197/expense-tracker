@@ -129,7 +129,7 @@ describe("scheduled messages", () => {
     const p = buildMonthPicture({ expenses: ex, recurring: [], budget: 31000, month: 12, year: 2026, now: new Date(2026, 11, 15, 21) });
     const m = composeEvening(p, 15, ex, "INR");
     expect(m.title).toBe("Today: ₹1,240");
-    expect(m.body).toBe("2 entries, ₹240 over your ₹1,000 day. Anything else to add?");
+    expect(m.body).toBe("2 entries, ₹240 over your ₹1,000 day.");
     expect(m.url).toBe("/");
   });
 
@@ -172,11 +172,6 @@ describe("client no longer re-sends alerts when paging months", () => {
   test("no in-tab budget notifications", () => {
     expect(hook).not.toMatch(/tag:\s*`budget-/);
     expect(hook).not.toContain("LAST_BUDGET_ALERT_KEY");
-  });
-  test("in-tab helpers only act on the real current month", () => {
-    expect(hook).toContain("isCurrentMonth");
-    expect(hook).toMatch(/!smartEnabled \|\| !isCurrentMonth/);
-    expect(hook).toMatch(/!isCurrentMonth \|\| budgetUsedPercent < 70/);
   });
   test("push route uses the shared model and dedupes budget alerts", () => {
     const route = src("app/api/push/send/route.ts");

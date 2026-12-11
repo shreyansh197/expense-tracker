@@ -9,44 +9,6 @@ function readComponent(relativePath: string): string {
   return fs.readFileSync(fullPath, "utf-8");
 }
 
-// =========== Skeleton component contract ===========
-
-describe("Skeleton component contract", () => {
-  const src = readComponent("components/ui/Skeleton.tsx");
-
-  test("uses var(--surface-secondary) for background", () => {
-    expect(src).toContain("var(--surface-secondary)");
-  });
-
-  test("uses shimmer animation", () => {
-    expect(src).toContain("shimmer");
-  });
-
-  test("shimmer animation is 1.8s ease-in-out infinite", () => {
-    expect(src).toContain("shimmer 1.8s ease-in-out infinite");
-  });
-
-  test("uses var(--surface-hover) in gradient", () => {
-    expect(src).toContain("var(--surface-hover)");
-  });
-
-  test("uses cn() for class merging", () => {
-    expect(src).toContain("cn(");
-  });
-
-  test("accepts className prop", () => {
-    expect(src).toContain("className?:");
-  });
-
-  test("exports named Skeleton function", () => {
-    expect(src).toMatch(/export\s+function\s+Skeleton/);
-  });
-
-  test("does not use hardcoded color classes", () => {
-    expect(src).not.toMatch(/bg-(gray|slate|zinc|neutral|stone)-\d/);
-  });
-});
-
 // =========== Work loads onto blank paper ===========
 
 describe("the Work routes load onto paper, not the old skeleton", () => {
@@ -74,32 +36,9 @@ describe("Month and You load onto paper, not the old skeleton", () => {
   });
 });
 
-// =========== Skeleton sub-components ===========
-
-describe("Skeleton sub-components", () => {
-  const src = readComponent("components/ui/Skeleton.tsx");
-
-  test("exports SkeletonKpiCards", () => {
-    expect(src).toMatch(/export\s+function\s+SkeletonKpiCards/);
-  });
-
-  test("exports SkeletonChart", () => {
-    expect(src).toMatch(/export\s+function\s+SkeletonChart/);
-  });
-
-  test("SkeletonKpiCards uses card-sm class token", () => {
-    expect(src).toContain("card-sm");
-  });
-
-  test("SkeletonKpiCards has accessibility attributes", () => {
-    expect(src).toContain('aria-label="Loading');
-  });
-});
-
 // =========== Safe area completeness ===========
 
 describe("safe area inset contracts", () => {
-
 
   test("Toast uses env(safe-area-inset-bottom)", () => {
     // Toasts are paper slips now; the inset lives with their position in CSS.

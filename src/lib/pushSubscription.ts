@@ -93,20 +93,6 @@ export async function unsubscribeFromPush(): Promise<boolean> {
   }
 }
 
-/**
- * Check if the current browser has an active push subscription.
- */
-export async function isPushSubscribed(): Promise<boolean> {
-  try {
-    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return false;
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    return subscription !== null;
-  } catch {
-    return false;
-  }
-}
-
 // ── Helpers ──
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {

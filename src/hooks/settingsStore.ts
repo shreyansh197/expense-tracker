@@ -98,64 +98,15 @@ export const DEFAULT_SETTINGS: UserSettings = {
   hiddenDefaults: [],
   categoryBudgets: {},
   recurringExpenses: [],
-  savedFilters: [],
-  goals: [],
   rolloverEnabled: false,
   rolloverHistory: {},
   monthlyBudgets: {},
   businessMode: false,
-  revenueExpectations: [],
-  businessTags: [],
   multiCurrencyEnabled: false,
   dismissedRecurringSuggestions: [],
-  autoRules: [],
-  activeChallenges: [],
-  sunsetTheme: false,
-  quickTemplates: [],
   createdAt: 0,
   updatedAt: 0,
 };
-
-/**
- * Merge two settings objects for conflict resolution.
- *
- * Scalar fields (salary, currency, etc.): whichever version has the higher
- * `updatedAt` wins (falls back to `remote` on a tie).
- * Collection fields (autoRules, recurringExpenses, etc.): only add items from
- * the OTHER side that are genuinely new (not present in the winner). Items
- * absent from the winner are treated as intentional deletions and are NOT
- * resurrected from the other side.
- */
-export function mergeSettingsForConflict(
-  local: UserSettings,
-  remote: UserSettings,
-): UserSettings {
-  // Scalar winner: the side with the higher updatedAt; remote wins on tie
-  const winner = local.updatedAt > remote.updatedAt ? local : remote;
-  const other  = local.updatedAt > remote.updatedAt ? remote : local;
-
-  // Only add items from `other` that do NOT appear in `winner` at all.
-  // This preserves cross-device additions while respecting deletions made
-  // on the winning device.
-  const mergeById = <T extends { id: string }>(winnerArr: T[], otherArr: T[]): T[] => {
-    const winnerIds = new Set(winnerArr.map(i => i.id));
-    const additions = otherArr.filter(i => !winnerIds.has(i.id));
-    return [...winnerArr, ...additions];
-  };
-
-  return {
-    ...winner,
-    autoRules: mergeById(winner.autoRules ?? [], other.autoRules ?? []),
-    recurringExpenses: mergeById(winner.recurringExpenses ?? [], other.recurringExpenses ?? []),
-    savedFilters: mergeById(winner.savedFilters ?? [], other.savedFilters ?? []),
-    goals: mergeById(winner.goals ?? [], other.goals ?? []),
-    customCategories: mergeById(winner.customCategories ?? [], other.customCategories ?? []),
-    quickTemplates: mergeById(winner.quickTemplates ?? [], other.quickTemplates ?? []),
-    // Record fields: winner's keys take precedence; other only fills in missing keys
-    categoryBudgets: { ...other.categoryBudgets, ...winner.categoryBudgets },
-    monthlyBudgets: { ...(other.monthlyBudgets ?? {}), ...(winner.monthlyBudgets ?? {}) },
-  };
-}
 
 /**
  * Cheap content hash (djb2) for settings comparison — excludes timestamps.
@@ -186,7 +137,7 @@ export function _setShared(next: UserSettings) {
     console.log(`[settings] salary changed: ${_settings.salary} → ${next.salary} (updatedAt=${next.updatedAt})`);
   }
   // Fill only truly-missing fields from DEFAULT_SETTINGS (undefined/null), preserving
-  // all fields present in `next` including optional ones like quickTemplates.
+  // all fields present in `next` including optional ones.
   const defined = Object.fromEntries(
     Object.entries(next).filter(([, v]) => v !== undefined && v !== null)
   );

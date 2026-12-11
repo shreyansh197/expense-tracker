@@ -57,7 +57,7 @@ export function Stamp({
       }
     >
       {lead !== undefined && (
-        <span style={{ display: "block", fontSize: 7.5, letterSpacing: "1.1px" }}>{lead}</span>
+        <span style={{ display: "block", fontSize: 11, letterSpacing: "0.4px" }}>{lead}</span>
       )}
       <span
         style={{

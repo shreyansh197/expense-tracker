@@ -26,7 +26,7 @@ export function MonthPeek({ formatCurrency }: { formatCurrency: (n: number) => s
           </span>
         </span>
         <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="es-grp" style={{ fontSize: 10 }}>
+          <span className="es-grp" style={{ fontSize: 11 }}>
             Spent
           </span>
           <span className="es-mono" style={{ fontSize: 19, fontWeight: 600 }}>
@@ -36,7 +36,7 @@ export function MonthPeek({ formatCurrency }: { formatCurrency: (n: number) => s
         <MonthHill ledger={ledger} formatCurrency={formatCurrency} compact />
         {forecast.remainingDays > 0 && (
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="es-grp" style={{ fontSize: 10 }}>
+            <span className="es-grp" style={{ fontSize: 11 }}>
               Heading for
             </span>
             <span className="es-display" style={{ fontSize: 24, lineHeight: 1, color: over ? "var(--over)" : "var(--ink)" }}>

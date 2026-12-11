@@ -107,11 +107,6 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
           if (activeRows.length === 0) continue;
           const total = activeRows.reduce((sum, r) => addMoney(sum, r.amount), 0);
           history[key] = subMoney(budget, total);
-          // Apply rollover cap if set
-          const cap = settings.rolloverCap;
-          if (cap && cap > 0 && history[key] > cap) {
-            history[key] = cap;
-          }
           changed = true;
         }
 
@@ -122,7 +117,7 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
         computingRef.current = false;
       }
     })();
-  }, [settings.rolloverEnabled, settings.salary, settings.rolloverHistory, settings.monthlyBudgets, settings.rolloverCap, updateSettings]);
+  }, [settings.rolloverEnabled, settings.salary, settings.rolloverHistory, settings.monthlyBudgets, updateSettings]);
 
   return (
     <CalculationsContext.Provider value={calcs}>

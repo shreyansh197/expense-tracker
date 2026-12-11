@@ -7,32 +7,20 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/login/verify-2fa",
   "/api/auth/refresh",
-  "/api/auth/magic-link",
-  "/api/auth/magic-link/verify",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
-  "/api/auth/passkey/login-options",
-  "/api/auth/passkey/login-verify",
   // Google OAuth
   "/api/auth/google",
   "/api/auth/google/callback",
   "/api/auth/google/exchange",
-  "/api/invites/preview",   // GET — public preview of invite
-  "/api/migrate/sync-code", // POST – legacy migration
   "/api/push/vapid-key",    // GET — public VAPID key for push subscribe
   "/api/push/send",         // POST — cron-triggered, secured by CRON_SECRET
   "/api/admin/push/health", // GET — cron/monitor, secured in-route by CRON_SECRET
   "/api/admin/maintenance",  // POST — daily cron, secured in-route by CRON_SECRET
 ]);
 
-// Path prefixes that don't require auth
-const PUBLIC_PREFIXES = [
-  "/api/invites/", // accept flow (token in URL)
-];
-
 function isPublicApiRoute(pathname: string): boolean {
-  if (PUBLIC_PATHS.has(pathname)) return true;
-  return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p) && pathname !== p);
+  return PUBLIC_PATHS.has(pathname);
 }
 
 export function proxy(req: NextRequest) {

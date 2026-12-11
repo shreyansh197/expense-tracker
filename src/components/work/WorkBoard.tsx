@@ -128,7 +128,7 @@ export function WorkBoard({ owed, thisMonth, nextDue, late, open, ready, settled
                 {settled.length > 2 && <span className="es-board-card" aria-hidden="true" style={{ position: "absolute", inset: "16px 10px auto 10px", height: 110, transform: "rotate(-4deg)", opacity: 0.7 }} />}
                 {settled.length > 1 && <span className="es-board-card" aria-hidden="true" style={{ position: "absolute", inset: "8px 6px auto 6px", height: 110, transform: "rotate(3deg)", opacity: 0.85 }} />}
                 <span className="es-board-card" style={{ position: "absolute", inset: "0 0 auto 0", height: 118, boxSizing: "border-box" }}>
-                  <span className="es-grp" style={{ fontSize: 10 }}>
+                  <span className="es-grp" style={{ fontSize: 11 }}>
                     {top.status === "cancelled" ? "Called off" : "Settled"}
                   </span>
                   <span className="es-display" style={{ fontSize: 19, lineHeight: 1.05, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -147,7 +147,7 @@ export function WorkBoard({ owed, thisMonth, nextDue, late, open, ready, settled
             <>
               {settled.map((l) => (
                 <button key={l.id} type="button" className="es-btn es-press es-board-card" onClick={() => setPanel({ id: l.id, pay: false })} style={{ textAlign: "left", padding: "14px 16px", gap: 4 }}>
-                  <span className="es-grp" style={{ fontSize: 10 }}>
+                  <span className="es-grp" style={{ fontSize: 11 }}>
                     {l.status === "cancelled" ? "Called off" : "Settled"}
                   </span>
                   <span style={{ fontSize: 15, fontWeight: 650 }}>{l.name}</span>
@@ -195,7 +195,7 @@ function BoardCard({
   return (
     <article className="es-board-card" style={{ transform: `rotate(${tilt}deg)` }}>
       <span className="es-board-tape" aria-hidden="true" />
-      <span className="es-grp" style={{ fontSize: 10, color: late ? "var(--over)" : undefined }}>
+      <span className="es-grp" style={{ fontSize: 11, color: late ? "var(--over)" : undefined }}>
         {kicker}
       </span>
       <h3 style={{ margin: 0 }}>

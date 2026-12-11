@@ -78,18 +78,6 @@ function earliestDate(expenses: readonly Expense[]): Date | null {
   return best;
 }
 
-/** Linear-interpolated quantile of an ascending array. */
-export function quantile(sorted: readonly number[], p: number): number {
-  const n = sorted.length;
-  if (n === 0) return 0;
-  if (n === 1) return sorted[0];
-  const idx = (n - 1) * Math.min(Math.max(p, 0), 1);
-  const lo = Math.floor(idx);
-  const hi = Math.ceil(idx);
-  if (lo === hi) return sorted[lo];
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
-}
-
 /** Below this many completed days there is nothing to call an outlier against. */
 export const WINSOR_MIN_N = 5;
 
@@ -498,90 +486,6 @@ export function getMonthSpine(
     overBy: Math.max(0, subMoney(used, budget)),
     freePerDay: remainingDays > 0 ? roundCurrency(left / remainingDays) : left,
   };
-}
-
-// ── Comparable rate buckets (what "weekly velocity" should have been) ──
-
-export interface RateBucket {
-  index: number;
-  label: string;
-  fromDay: number;
-  toDay: number;
-  /** Days of this bucket that have finished — the divisor. */
-  days: number;
-  total: number;
-  /** Spend per completed day. This is what makes buckets comparable. */
-  perDay: number;
-  /** perDay ÷ daily share. 1.0 is exactly on pace. */
-  vsShare: number;
-  over: boolean;
-  /** False while the bucket is still being lived through. */
-  complete: boolean;
-}
-
-/**
- * The month in week-shaped buckets, measured as a RATE.
- *
- * The old version compared bucket totals against `budget / 5`, but the fifth
- * bucket of a 31-day month holds three days — it could never be over pace,
- * and comparing its total to a seven-day bucket's was meaningless. Dividing
- * by the days each bucket actually covers makes them all comparable, and
- * turns the reference into a single flat line at the daily share.
- */
-export function getRateBuckets(
-  expenses: readonly Expense[],
-  month: number,
-  year: number,
-  dailyShare: number,
-  now: Date = new Date(),
-): RateBucket[] {
-  const n = daysIn(month, year);
-  // Elapsed days INCLUDING today, unlike the forecast, which excludes it.
-  // These buckets are a reading of the weeks so far, so the numerator and
-  // denominator have to cover the same day range or an expense logged today
-  // would raise the total without raising the divisor. Today's part-day does
-  // understate the current bucket slightly; `complete` flags that, and
-  // nothing is projected from it.
-  const elapsed = (() => {
-    const nowMonth = now.getMonth() + 1;
-    const nowYear = now.getFullYear();
-    if (year < nowYear || (year === nowYear && month < nowMonth)) return n;
-    if (year > nowYear || (year === nowYear && month > nowMonth)) return 0;
-    return now.getDate();
-  })();
-
-  const byDay = new Map<number, number[]>();
-  for (const e of expenses) {
-    if (!isLive(e) || e.month !== month || e.year !== year) continue;
-    const list = byDay.get(e.day) ?? [];
-    list.push(e.amount);
-    byDay.set(e.day, list);
-  }
-
-  const buckets: RateBucket[] = [];
-  for (let start = 1, i = 0; start <= n; start += 7, i++) {
-    const toDay = Math.min(start + 6, n);
-    const amounts: number[] = [];
-    for (let d = start; d <= toDay; d++) amounts.push(...(byDay.get(d) ?? []));
-    const total = sumMoney(amounts);
-    // Count only days that have happened, so an in-progress bucket is not
-    // judged as though its unlived days were spent at zero.
-    const days = Math.max(0, Math.min(toDay, elapsed) - start + 1);
-    const perDay = days > 0 ? roundCurrency(total / days) : 0;
-    buckets.push({
-      index: i,
-      label: `W${i + 1}`,
-      fromDay: start,
-      toDay,
-      days,
-      total,
-      perDay,
-      vsShare: dailyShare > 0 ? perDay / dailyShare : 0,
-      over: dailyShare > 0 && perDay > dailyShare,
-      complete: elapsed >= toDay,
-    });
-  }
-  return buckets;
 }
 
 // ── Outliers ─────────────────────────────────────────────────────

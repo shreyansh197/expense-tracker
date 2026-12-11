@@ -264,6 +264,11 @@ export function YouScreen() {
               {nudgeMsg}
             </p>
           )}
+          <Row
+            href="/settings/notifications"
+            label="Notifications"
+            sub="Choose which ones arrive, hide amounts"
+          />
         </Group>
 
         <section className="es-fade" style={{ animationDelay: ".22s" }}>
@@ -295,7 +300,7 @@ export function YouScreen() {
           {/* Out of the card on purpose. It was one mis-tap from Take a
               copy, in the same weight, with the same arrow. */}
           <div style={{ padding: "17px 5px 0" }}>
-            <Link href="/settings/data#delete" style={{ fontSize: 13.5, color: "var(--over)", textDecoration: "none" }}>
+            <Link href="/settings/data#delete" className="es-hit" style={{ display: "inline-block", fontSize: 13.5, color: "var(--over)", textDecoration: "none" }}>
               Delete everything
             </Link>
             <p style={{ fontSize: 11.5, color: "var(--ink-3)", margin: "4px 0 0" }}>
@@ -314,10 +319,10 @@ export function YouScreen() {
             {busy ? "Signing out…" : "Sign out"}
           </Btn>
           <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-            <Link href="/privacy" style={{ fontSize: 11.5, color: "var(--ink-3)", textDecoration: "none" }}>
+            <Link href="/privacy" className="es-hit" style={{ display: "inline-block", fontSize: 11.5, color: "var(--ink-3)", textDecoration: "none" }}>
               Privacy
             </Link>
-            <Link href="/terms" style={{ fontSize: 11.5, color: "var(--ink-3)", textDecoration: "none" }}>
+            <Link href="/terms" className="es-hit" style={{ display: "inline-block", fontSize: 11.5, color: "var(--ink-3)", textDecoration: "none" }}>
               Terms
             </Link>
           </div>

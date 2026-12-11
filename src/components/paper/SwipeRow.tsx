@@ -35,6 +35,8 @@ const ACTION_W = 68;
  *  the row only drifts, which keeps the name readable. */
 const ROW_DRIFT = 0.12;
 const TRAY_W = ACTION_W * 2;
+/** How long a finger rests on a row before its actions appear. */
+const HOLD_MS = 500;
 /** Past this fraction of the row, letting go deletes outright. */
 const FULL_SWIPE = 0.45;
 /** Horizontal travel before we decide this is a swipe and not a scroll. */
@@ -156,8 +158,38 @@ export function SwipeRow({
     setDx(0);
   }, []);
 
+  // Touch and hold (or right-click) opens the same tray a swipe does, so
+  // the actions are there for anyone who never thinks to swipe.
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const cancelHold = () => {
+    if (hold.current) clearTimeout(hold.current);
+    hold.current = null;
+  };
+  const openTray = useCallback(() => {
+    setSettling(true);
+    setArmed(false);
+    setDx(-TRAY_W);
+  }, []);
+  useEffect(() => cancelHold, []);
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (leaving) return;
+    held.current = false;
+    cancelHold();
+    if (e.pointerType !== "mouse") {
+      hold.current = setTimeout(() => {
+        if (axis.current !== "undecided" || !start.current) return;
+        held.current = true;
+        start.current = null;
+        openTray();
+        try {
+          navigator.vibrate?.(8);
+        } catch {
+          /* no haptics here */
+        }
+      }, HOLD_MS);
+    }
     start.current = { x: e.clientX, y: e.clientY };
     axis.current = "undecided";
     setW(wrapRef.current?.offsetWidth ?? 0);
@@ -172,6 +204,7 @@ export function SwipeRow({
 
     if (axis.current === "undecided") {
       if (Math.abs(mx) < SLOP && Math.abs(my) < SLOP) return;
+      cancelHold();
       // Vertical wins ties: scrolling the page must never be hijacked.
       axis.current = Math.abs(mx) > Math.abs(my) ? "x" : "y";
       if (axis.current === "x") {
@@ -201,6 +234,7 @@ export function SwipeRow({
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    cancelHold();
     const s = start.current;
     start.current = null;
     if (!s || axis.current !== "x" || leaving) return;
@@ -282,7 +316,21 @@ export function SwipeRow({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={close}
+      onPointerCancel={() => {
+        cancelHold();
+        close();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        openTray();
+      }}
+      onClickCapture={(e) => {
+        // The finger lifting after a hold is not a tap on the row.
+        if (!held.current) return;
+        held.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
     >
       <div
         style={{
@@ -341,7 +389,9 @@ export function SwipeRow({
             placeItems: "center",
             gap: 4,
             background: "var(--over)",
-            color: "var(--on-cat)",
+            // Paper, not white: on night paper the red is lighter and white
+            // on it drops to 3:1.
+            color: "var(--paper)",
             fontSize: 11,
             fontWeight: 600,
           }}

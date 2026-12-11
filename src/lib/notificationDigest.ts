@@ -170,6 +170,28 @@ export interface ComposedPush {
   type: string;
 }
 
+/**
+ * The same notification with no figures in it, for people who do not want
+ * amounts on a Lock Screen someone else can read. It says what kind of
+ * news there is; the numbers are one tap away, behind the lock.
+ */
+export function withoutAmounts(c: ComposedPush): ComposedPush {
+  switch (c.type) {
+    case "evening-reminder":
+      return c.title === "Nothing logged today" ? c : { ...c, title: "Today's summary", body: "Today's spending is added up." };
+    case "weekly-digest":
+      return { ...c, title: "Your week", body: "This week's summary is ready." };
+    case "smart-nudge":
+      return { ...c, title: "This morning", body: "Today's daily figure is ready." };
+    case "bill-reminder":
+      return { ...c, title: "Due tomorrow", body: "A recurring payment is due." };
+    case "budget-alert":
+      return { ...c, title: "Budget update", body: "There is news about this month's budget." };
+    default:
+      return { ...c, title: "ExpenStream", body: "There is something new." };
+  }
+}
+
 export interface BudgetAlert extends ComposedPush {
   id: BudgetAlertId;
   /** Ids to record as sent along with this one. */
@@ -282,7 +304,7 @@ export function composeEvening(p: MonthPicture, today: number, expenses: readonl
     return {
       ...base,
       title: "Nothing logged today",
-      body: `Add today's spending so ${p.monthLabel}'s forecast stays accurate.`,
+      body: `${p.monthLabel}'s forecast is running on yesterday's numbers.`,
     };
   }
   const entries = todays.length === 1 ? "1 entry" : `${todays.length} entries`;
@@ -294,7 +316,7 @@ export function composeEvening(p: MonthPicture, today: number, expenses: readonl
         ? `, ${$(diff)} under your ${$(p.dailyShare)} day`
         : `, ${$(-diff)} over your ${$(p.dailyShare)} day`;
   }
-  return { ...base, title: `Today: ${$(total)}`, body: `${entries}${compare}. Anything else to add?` };
+  return { ...base, title: `Today: ${$(total)}`, body: `${entries}${compare}.` };
 }
 
 /** Sunday digest: this week against last, and where the month is heading. */

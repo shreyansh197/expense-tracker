@@ -226,7 +226,7 @@ export function SyncDeadLetterBanner() {
                     <p className="es-bar-sub" style={{ margin: "2px 0 0" }}>
                       {reason(m)}
                     </p>
-                    <p className="es-mono" style={{ margin: "3px 0 0", fontSize: 10.5, color: "var(--dock-dim)", letterSpacing: "0.4px" }}>
+                    <p className="es-mono" style={{ margin: "3px 0 0", fontSize: 11, color: "var(--dock-dim)", letterSpacing: "0.4px" }}>
                       {m.table}:{m.operation} · {m.lastError ?? "unknown"}
                     </p>
                   </div>

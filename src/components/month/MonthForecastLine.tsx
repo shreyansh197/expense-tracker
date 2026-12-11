@@ -81,7 +81,7 @@ export function MonthForecastLine({ ledger, formatCurrency }: MonthForecastLineP
         {formatCurrency(projectedShown)}
       </span>
       <span className="es-mono" style={{ fontSize: 11, color: "var(--ink-4)", letterSpacing: "0.3px" }}>
-        <span style={{ opacity: 0.75 }}>likely </span>
+        <span>likely </span>
         {formatCurrency(Math.round(forecast.low))}–{formatCurrency(Math.round(forecast.high))}
       </span>
     </section>

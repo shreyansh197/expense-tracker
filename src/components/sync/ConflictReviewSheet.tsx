@@ -102,7 +102,7 @@ export function ConflictReviewSheet() {
         transition: "opacity .25s, border-color .2s",
       }}
     >
-      <span className="es-mono" style={{ display: "block", fontSize: 10.5, letterSpacing: "1.6px", color: "var(--ink-3)" }}>
+      <span className="es-mono" style={{ display: "block", fontSize: 11, letterSpacing: "1.6px", color: "var(--ink-3)" }}>
         {who.toUpperCase()}
       </span>
       <span className="es-mono" style={{ display: "block", marginTop: 10, fontSize: 21, fontWeight: 600, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>

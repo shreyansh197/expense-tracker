@@ -153,7 +153,7 @@ export function MonthHill({ ledger, formatCurrency, compact = false }: MonthHill
             <g key={c.day}>
               <circle cx={c.x} cy={c.y} r={compact ? 4 : 6} fill="var(--card)" stroke="var(--ink)" strokeWidth={compact ? 1.8 : 2.2} />
               {c.label && (
-                <text x={c.x} y={c.y + 20} textAnchor="middle" fontSize={10.5} fill="var(--ink-3)">
+                <text x={c.x} y={c.y + 20} textAnchor="middle" fontSize={11} fill="var(--ink-3)">
                   {c.name.length > 12 ? `${c.name.slice(0, 11)}…` : c.name}
                 </text>
               )}
@@ -167,7 +167,7 @@ export function MonthHill({ ledger, formatCurrency, compact = false }: MonthHill
                 y={H}
                 textAnchor="middle"
                 fontFamily="var(--font-geist-mono), monospace"
-                fontSize={10.5}
+                fontSize={11}
                 fill={d === model.today ? "var(--ink)" : "var(--ink-3)"}
               >
                 {d === model.today && model.today < daysInMonth ? "TODAY" : d}

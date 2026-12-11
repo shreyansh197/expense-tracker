@@ -51,31 +51,18 @@ export async function pushToApi(s: UserSettings, keys?: readonly (keyof UserSett
     hiddenDefaults: s.hiddenDefaults,
     categoryBudgets: s.categoryBudgets || {},
     recurringExpenses: s.recurringExpenses || [],
-    savedFilters: s.savedFilters || [],
-    goals: s.goals || [],
     rolloverEnabled: s.rolloverEnabled ?? false,
-    rolloverCap: s.rolloverCap ?? 0,
     rolloverHistory: s.rolloverHistory || {},
     monthlyBudgets: s.monthlyBudgets || {},
     businessMode: s.businessMode ?? false,
-    revenueExpectations: s.revenueExpectations || [],
-    businessTags: s.businessTags || [],
-    dashboardLayout: s.dashboardLayout || undefined,
     multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
     dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
-    autoRules: s.autoRules ?? [],
-    achievements: s.achievements ?? [],
-    activeChallenges: s.activeChallenges ?? [],
-    accentColor: s.accentColor,
-    sunsetTheme: s.sunsetTheme ?? false,
     notificationPrefs: s.notificationPrefs,
   };
 
-  // IDB storage includes local-only fields (quickTemplates) not yet in Supabase schema.
   await db.settings.put({
     workspaceId: wid,
     ...settingsData,
-    quickTemplates: s.quickTemplates ?? [],
     updatedAt: s.updatedAt,
   });
 
@@ -103,7 +90,6 @@ export function adoptRemote(remote: UserSettings, userId: string | null = _curre
   const merged: UserSettings = {
     ...DEFAULT_SETTINGS,
     ...remote,
-    sunsetTheme: remote.sunsetTheme || _settings.sunsetTheme || false,
     ...readUnseededPatch(userId),
   };
   // A copy saved twice under one id would count twice in every total.
@@ -134,24 +120,13 @@ export async function loadSettingsFromIDB(): Promise<UserSettings | null> {
       hiddenDefaults: s.hiddenDefaults || [],
       categoryBudgets: s.categoryBudgets ?? {},
       recurringExpenses: s.recurringExpenses ?? [],
-      savedFilters: s.savedFilters ?? [],
-      goals: s.goals ?? [],
       rolloverEnabled: s.rolloverEnabled ?? false,
       rolloverHistory: s.rolloverHistory ?? {},
       monthlyBudgets: s.monthlyBudgets ?? {},
       businessMode: s.businessMode ?? false,
-      revenueExpectations: s.revenueExpectations ?? [],
-      businessTags: s.businessTags ?? [],
-      dashboardLayout: s.dashboardLayout,
       multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
       dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
-      autoRules: s.autoRules ?? [],
-      achievements: s.achievements ?? [],
-      activeChallenges: s.activeChallenges ?? [],
-      accentColor: s.accentColor,
-      sunsetTheme: s.sunsetTheme ?? false,
       notificationPrefs: s.notificationPrefs,
-      quickTemplates: s.quickTemplates ?? [],
       createdAt: Date.now(),
       updatedAt: s.updatedAt,
     };
@@ -193,22 +168,12 @@ export async function _fetchSettingsFromApi(): Promise<UserSettings | null> {
       hiddenDefaults: s.hiddenDefaults || [],
       categoryBudgets: s.categoryBudgets ?? {},
       recurringExpenses: s.recurringExpenses ?? [],
-      savedFilters: s.savedFilters ?? [],
-      goals: s.goals ?? [],
       rolloverEnabled: s.rolloverEnabled ?? false,
       rolloverHistory: s.rolloverHistory ?? {},
       monthlyBudgets: s.monthlyBudgets ?? {},
       businessMode: s.businessMode ?? false,
-      revenueExpectations: s.revenueExpectations ?? [],
-      businessTags: s.businessTags ?? [],
-      dashboardLayout: s.dashboardLayout ?? undefined,
       multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
       dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
-      autoRules: s.autoRules ?? [],
-      achievements: s.achievements ?? [],
-      activeChallenges: s.activeChallenges ?? [],
-      accentColor: s.accentColor ?? undefined,
-      sunsetTheme: s.sunsetTheme ?? false,
       notificationPrefs: s.notificationPrefs,
       createdAt: Date.now(),
       updatedAt: new Date(s.updatedAt).getTime(),
@@ -223,23 +188,12 @@ export async function _fetchSettingsFromApi(): Promise<UserSettings | null> {
       hiddenDefaults: settings.hiddenDefaults,
       categoryBudgets: settings.categoryBudgets ?? {},
       recurringExpenses: settings.recurringExpenses ?? [],
-      savedFilters: settings.savedFilters ?? [],
-      goals: settings.goals ?? [],
       rolloverEnabled: settings.rolloverEnabled ?? false,
-      rolloverCap: settings.rolloverCap ?? 0,
       rolloverHistory: settings.rolloverHistory ?? {},
       monthlyBudgets: settings.monthlyBudgets ?? {},
       businessMode: settings.businessMode ?? false,
-      revenueExpectations: settings.revenueExpectations ?? [],
-      businessTags: settings.businessTags ?? [],
-      dashboardLayout: settings.dashboardLayout,
       multiCurrencyEnabled: settings.multiCurrencyEnabled ?? false,
       dismissedRecurringSuggestions: settings.dismissedRecurringSuggestions ?? [],
-      autoRules: settings.autoRules ?? [],
-      achievements: settings.achievements ?? [],
-      activeChallenges: settings.activeChallenges ?? [],
-      accentColor: settings.accentColor,
-      sunsetTheme: settings.sunsetTheme ?? false,
       notificationPrefs: settings.notificationPrefs,
       updatedAt: settings.updatedAt,
     });
@@ -298,7 +252,6 @@ export function _syncFromIDB() {
       // Do NOT merge collection fields here: mergeById cannot distinguish
       // "intentionally deleted" from "never added" without tombstones,
       // causing deleted rules to be resurrected from stale local state.
-      // Preserve sunsetTheme from current state if remote doesn't carry it.
       adoptRemote(remote, userIdAtCallTime);
     } else if (localTs > remoteTs && localTs > 0) {
       if (_settings.updatedAt < localTs) _setShared(local);
@@ -310,7 +263,7 @@ export function _syncFromIDB() {
         // Content differs at the same timestamp — prefer LOCAL over remote, same
         // rationale as onSyncPull: guard against an old cached app version on
         // another device that pushed settings without newer fields (e.g.
-        // autoRules, monthlyBudgets), silently wiping them on the server.
+        // monthlyBudgets), silently wiping them on the server.
         // Push local back to repair any server-side data loss.
         if (_settings.updatedAt < localTs) _setShared(local);
         pushToApi(local);

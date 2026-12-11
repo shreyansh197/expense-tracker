@@ -15,6 +15,7 @@ import {
   monthKeyOf,
   pickBudgetAlert,
   resolveMonthBudget,
+  withoutAmounts,
   type BudgetAlertId,
   type ComposedPush,
 } from "@/lib/notificationDigest";
@@ -169,7 +170,8 @@ export async function POST(req: NextRequest) {
       evening: !!prefs.eveningReminder && t === remind && !weekly,
       budget: !!prefs.budgetAlerts && t === "12:00",
       morning: !!prefs.smartNudges && t === "09:00",
-      bills: t === "09:00" && (row.recurring_expenses?.length ?? 0) > 0,
+      // On unless switched off: bill reminders predate the switch.
+      bills: prefs.billReminders !== false && t === "09:00" && (row.recurring_expenses?.length ?? 0) > 0,
     };
     if (d.weekly || d.evening || d.budget || d.morning || d.bills) {
       due.set(row.workspace_id, { row, local, due: d });
@@ -178,7 +180,10 @@ export async function POST(req: NextRequest) {
 
   // { workspaceId → payload[] }
   const notifMap = new Map<string, string[]>();
-  const push = (wid: string, c: ComposedPush) => {
+  /** Workspaces whose owner asked for no amounts on the Lock Screen. */
+  const discreet = new Set<string>();
+  const push = (wid: string, composed: ComposedPush) => {
+    const c = discreet.has(wid) ? withoutAmounts(composed) : composed;
     if (!notifMap.has(wid)) notifMap.set(wid, []);
     notifMap.get(wid)!.push(
       JSON.stringify({
@@ -258,6 +263,7 @@ export async function POST(req: NextRequest) {
     }
 
     for (const [wid, { row, local, due: d }] of due) {
+      if (row.notification_prefs?.hideAmounts) discreet.add(wid);
       const currency = row.currency || "INR";
       const recurring = row.recurring_expenses ?? [];
       let expenses = byWorkspace.get(wid) ?? [];

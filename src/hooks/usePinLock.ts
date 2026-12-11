@@ -239,12 +239,6 @@ export function usePinLock() {
     setTimeoutVal(minutes);
   }, []);
 
-  /** Unlock without PIN verification — used by biometric unlock after server-side assertion succeeds. */
-  const unlock = useCallback(() => {
-    setIsLocked(false);
-    setLastActive();
-  }, []);
-
   return {
     isLocked,
     isEnabled,
@@ -253,6 +247,5 @@ export function usePinLock() {
     setupPin,
     disablePin,
     updateTimeout,
-    unlock,
   };
 }

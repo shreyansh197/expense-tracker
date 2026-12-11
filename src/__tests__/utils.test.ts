@@ -4,47 +4,8 @@ import {
   formatCurrencyCompact,
   getCurrencySymbol,
   getDaysInMonth,
-  getMonthName,
-  getShortMonthName,
-  cn,
   SUPPORTED_CURRENCIES,
 } from "../lib/utils";
-
-// =========== cn (class merge utility) ===========
-
-describe("cn", () => {
-  test("merges simple class names", () => {
-    expect(cn("foo", "bar")).toBe("foo bar");
-  });
-
-  test("handles conditional classes", () => {
-    expect(cn("base", false && "hidden", "visible")).toBe("base visible");
-  });
-
-  test("handles undefined and null", () => {
-    expect(cn("base", undefined, null, "end")).toBe("base end");
-  });
-
-  test("deduplicates conflicting Tailwind classes", () => {
-    const result = cn("p-4", "p-2");
-    expect(result).toBe("p-2");
-  });
-
-  test("merges complex Tailwind classes", () => {
-    const result = cn("text-red-500 bg-blue-200", "text-green-500");
-    expect(result).toContain("text-green-500");
-    expect(result).toContain("bg-blue-200");
-    expect(result).not.toContain("text-red-500");
-  });
-
-  test("returns empty string for no args", () => {
-    expect(cn()).toBe("");
-  });
-
-  test("handles array inputs", () => {
-    expect(cn(["foo", "bar"])).toBe("foo bar");
-  });
-});
 
 // =========== SUPPORTED_CURRENCIES ===========
 
@@ -227,41 +188,5 @@ describe("getDaysInMonth", () => {
       expect(days).toBeGreaterThanOrEqual(28);
       expect(days).toBeLessThanOrEqual(31);
     }
-  });
-});
-
-// =========== getMonthName ===========
-
-describe("getMonthName", () => {
-  test("returns full month names", () => {
-    expect(getMonthName(1)).toBe("January");
-    expect(getMonthName(6)).toBe("June");
-    expect(getMonthName(12)).toBe("December");
-  });
-
-  test("all 12 months return distinct names", () => {
-    const names = Array.from({ length: 12 }, (_, i) => getMonthName(i + 1));
-    expect(new Set(names).size).toBe(12);
-  });
-});
-
-// =========== getShortMonthName ===========
-
-describe("getShortMonthName", () => {
-  test("returns short month names", () => {
-    expect(getShortMonthName(1)).toBe("Jan");
-    expect(getShortMonthName(6)).toBe("Jun");
-    expect(getShortMonthName(12)).toBe("Dec");
-  });
-
-  test("short names are 3 characters", () => {
-    for (let m = 1; m <= 12; m++) {
-      expect(getShortMonthName(m).length).toBe(3);
-    }
-  });
-
-  test("all 12 short month names are distinct", () => {
-    const names = Array.from({ length: 12 }, (_, i) => getShortMonthName(i + 1));
-    expect(new Set(names).size).toBe(12);
   });
 });

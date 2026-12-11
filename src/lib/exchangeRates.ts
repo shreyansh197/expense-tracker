@@ -137,32 +137,3 @@ export async function fetchRates(base: string): Promise<Record<string, number>> 
 }
 
 export { convert, getFallbackRates };
-
-/** Get info about the currently cached rates (for debugging / settings display) */
-export function getRateInfo(): { source: string; fetchedAt: Date; base: string } | null {
-  if (!_memoryCache) return null;
-  return {
-    source: _memoryCache.source,
-    fetchedAt: new Date(_memoryCache.fetchedAt),
-    base: _memoryCache.base,
-  };
-}
-
-/** Force-clear all rate caches (useful if old format is stuck) */
-export async function clearRateCache() {
-  _memoryCache = null;
-  try {
-    await db.exchangeRates.clear();
-  } catch {
-    // IDB not ready — ignore
-  }
-  // Also clean up legacy localStorage entries
-  if (typeof localStorage !== "undefined") {
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith("expenstream-rates-")) keysToRemove.push(key);
-    }
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-  }
-}

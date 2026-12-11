@@ -82,9 +82,28 @@ export function HomeSlipCard({ slip, formatCurrency, onDismiss, onOpenMonth }: P
           </>
         ) : (
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
-              EVENING REMINDER
-            </p>
+            {/* One button that leads to the system's question, and a quiet
+                way to put the card away — not a second button that looks
+                like an answer to it. */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
+                EVENING REMINDER
+              </p>
+              {!done && (
+                <button
+                  type="button"
+                  className="es-btn es-press"
+                  aria-label="Dismiss"
+                  onClick={close}
+                  disabled={nudge.busy}
+                  style={{ width: 28, height: 28, margin: "-6px -6px -6px 0", borderRadius: 14, color: "var(--ink-3)", display: "grid", placeItems: "center" }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden="true">
+                    <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+                  </svg>
+                </button>
+              )}
+            </div>
             <p style={{ margin: "5px 0 10px", fontSize: 14.5, lineHeight: 1.35, color: "var(--ink)" }}>
               Want one reminder at 9 pm, only on days you haven&apos;t logged anything?
             </p>
@@ -105,9 +124,6 @@ export function HomeSlipCard({ slip, formatCurrency, onDismiss, onOpenMonth }: P
                     }}
                   >
                     Remind me
-                  </Btn>
-                  <Btn small onClick={close} disabled={nudge.busy}>
-                    Not now
                   </Btn>
                 </div>
                 {nudge.message && <Said tone="err">{nudge.message}</Said>}

@@ -63,6 +63,7 @@ export function YouNav() {
           onPress: () => setTheme(THEMES[(THEMES.indexOf(theme as (typeof THEMES)[number]) + 1) % THEMES.length]),
         },
         { kind: "link", href: "/settings/lock", label: "Lock with a PIN", value: pinOn ? "On" : "Off" },
+        { kind: "link", href: "/settings/notifications", label: "Notifications" },
         { kind: "act", label: "Evening nudge", value: nudge.on ? "On" : "Off", onPress: () => void nudge.toggle(), disabled: nudge.busy },
       ],
     },
@@ -85,7 +86,7 @@ export function YouNav() {
           </span>
         </Link>
         {you.monthsKept >= 2 && you.since && (
-          <Stamp lead="Keeping it" tilt={-5} size={10}>
+          <Stamp lead="Keeping it" tilt={-5} size={11}>
             SINCE {you.since.slice(-4)}
           </Stamp>
         )}
@@ -97,7 +98,7 @@ export function YouNav() {
       )}
       {groups.map((g) => (
         <div key={g.label} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <span className="es-grp" style={{ padding: "0 12px 2px", fontSize: 10.5 }}>
+          <span className="es-grp" style={{ padding: "0 12px 2px", fontSize: 11 }}>
             {g.label}
           </span>
           <div style={{ background: "var(--card)", borderRadius: 14, padding: 3 }}>
@@ -107,7 +108,7 @@ export function YouNav() {
                   <button key={r.label} type="button" className="es-btn es-press es-you-nav-row" onClick={r.onPress} disabled={r.disabled} aria-label={`${r.label}: ${r.value}. Change`}>
                     <span style={{ flex: 1, textAlign: "left" }}>{r.label}</span>
                     <span style={{ fontSize: 12.5, opacity: 0.8 }}>{r.value}</span>
-                    <span aria-hidden="true" style={{ fontSize: 13, opacity: 0.55 }}>
+                    <span aria-hidden="true" style={{ fontSize: 13, opacity: 0.75 }}>
                       ›
                     </span>
                   </button>
@@ -118,7 +119,7 @@ export function YouNav() {
                 <Link key={r.href} href={r.href} aria-current={on ? "page" : undefined} className="es-press es-you-nav-row" data-on={on ? "yes" : "no"}>
                   <span style={{ flex: 1, minWidth: 0, fontWeight: on ? 650 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
                   {r.value && <span style={{ fontSize: 12.5, opacity: 0.8, flex: "none" }}>{r.value}</span>}
-                  <span aria-hidden="true" style={{ fontSize: 13, opacity: 0.55 }}>
+                  <span aria-hidden="true" style={{ fontSize: 13, opacity: 0.75 }}>
                     ›
                   </span>
                 </Link>

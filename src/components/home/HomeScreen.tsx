@@ -35,7 +35,8 @@ import "@/components/paper/paper.css";
 /** How long the close animation runs before the panel is hidden again. */
 // The morph's own fold-back time, so this can't drift from its CSS.
 const CLOSE_MS = MORPH_CLOSE_MS;
-const TOAST_MS = 4000;
+// Long enough to read and reach Undo with one thumb, or with VoiceOver.
+const TOAST_MS = 7000;
 
 type Undo =
   | { kind: "add"; id: string }
@@ -63,7 +64,7 @@ export function HomeScreen() {
   // expenses when they fall due, the second owns the push subscription
   // lifecycle. It is given the month on screen but only acts on the real
   // current one, so paging through months never re-sends anything.
-  useNotifications(currentMonth, currentYear, ledger.expenses);
+  useNotifications(currentMonth, currentYear);
 
   // SSR renders with no workspace, so hold the first paint until the client
   // has data — otherwise the odometer rolls to 0 and then jumps.
@@ -198,6 +199,18 @@ export function HomeScreen() {
     },
     [openForm, ledger, originOf],
   );
+
+  // The home-screen shortcut "Log a spend" and ⌘N from another screen both
+  // arrive as /?action=add: open the form, then drop the flag so going
+  // back does not open it again.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("action") !== "add") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const t = setTimeout(() => {
+      document.querySelector<HTMLElement>('button[aria-label="Log a spend"]')?.click();
+    }, 400);
+    return () => clearTimeout(t);
+  }, []);
 
   const handleEdit = useCallback(
     (expense: Expense, el: HTMLElement) => {

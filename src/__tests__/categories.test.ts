@@ -1,12 +1,8 @@
 /// <reference types="jest" />
 import {
   DEFAULT_CATEGORIES_META,
-  CATEGORIES,
-  CATEGORY_MAP,
   DEFAULT_CATEGORIES,
-  PRESET_COLORS,
   getAllCategories,
-  buildCategoryMap,
 } from "../lib/categories";
 import type { CategoryMeta } from "../types";
 
@@ -58,35 +54,6 @@ describe("DEFAULT_CATEGORIES_META", () => {
   });
 });
 
-// =========== CATEGORIES alias ===========
-
-describe("CATEGORIES", () => {
-  test("is same reference as DEFAULT_CATEGORIES_META", () => {
-    expect(CATEGORIES).toBe(DEFAULT_CATEGORIES_META);
-  });
-});
-
-// =========== CATEGORY_MAP ===========
-
-describe("CATEGORY_MAP", () => {
-  test("has entries for all default categories", () => {
-    for (const cat of DEFAULT_CATEGORIES_META) {
-      expect(CATEGORY_MAP[cat.id]).toBeDefined();
-      expect(CATEGORY_MAP[cat.id].label).toBe(cat.label);
-    }
-  });
-
-  test("lookup by id returns correct meta", () => {
-    const groceries = CATEGORY_MAP["groceries"];
-    expect(groceries.label).toBe("Groceries");
-    expect(groceries.color).toBe("#10B981");
-  });
-
-  test("non-existent key returns undefined", () => {
-    expect(CATEGORY_MAP["nonexistent"]).toBeUndefined();
-  });
-});
-
 // =========== DEFAULT_CATEGORIES ===========
 
 describe("DEFAULT_CATEGORIES", () => {
@@ -99,25 +66,6 @@ describe("DEFAULT_CATEGORIES", () => {
 
   test("matches ids from DEFAULT_CATEGORIES_META", () => {
     expect(DEFAULT_CATEGORIES).toEqual(DEFAULT_CATEGORIES_META.map((c) => c.id));
-  });
-});
-
-// =========== PRESET_COLORS ===========
-
-describe("PRESET_COLORS", () => {
-  test("all are valid hex color codes", () => {
-    for (const color of PRESET_COLORS) {
-      expect(color).toMatch(/^#[0-9A-Fa-f]{6}$/);
-    }
-  });
-
-  test("has reasonable number of presets (> 30)", () => {
-    expect(PRESET_COLORS.length).toBeGreaterThan(30);
-  });
-
-  test("all colors are unique", () => {
-    const upper = PRESET_COLORS.map((c) => c.toUpperCase());
-    expect(new Set(upper).size).toBe(upper.length);
   });
 });
 
@@ -184,46 +132,5 @@ describe("getAllCategories", () => {
     const result = getAllCategories(customs);
     const customPart = result.slice(DEFAULT_CATEGORIES_META.length);
     expect(customPart.map((c) => c.id)).toEqual(["a", "b", "c"]);
-  });
-});
-
-// =========== buildCategoryMap ===========
-
-describe("buildCategoryMap", () => {
-  test("returns map of all defaults", () => {
-    const map = buildCategoryMap();
-    for (const cat of DEFAULT_CATEGORIES_META) {
-      expect(map[cat.id]).toBeDefined();
-    }
-  });
-
-  test("includes custom categories in map", () => {
-    const custom: CategoryMeta[] = [
-      { id: "rent", label: "Rent", color: "#123456", bgColor: "#12345620", icon: "Home" },
-    ];
-    const map = buildCategoryMap(custom);
-    expect(map["rent"]).toBeDefined();
-    expect(map["rent"].label).toBe("Rent");
-  });
-
-  test("excludes hidden defaults from map", () => {
-    const map = buildCategoryMap([], ["subscriptions"]);
-    expect(map["subscriptions"]).toBeUndefined();
-    expect(map["groceries"]).toBeDefined();
-  });
-
-  test("custom category with same id as default overrides it", () => {
-    const custom: CategoryMeta[] = [
-      { id: "groceries", label: "Custom Groceries", color: "#FF0000", bgColor: "#FF000020", icon: "Cart" },
-    ];
-    // Even though both exist in concat, Object.fromEntries takes last
-    const map = buildCategoryMap(custom);
-    expect(map["groceries"].label).toBe("Custom Groceries");
-  });
-
-  test("empty map when all hidden and no custom", () => {
-    const allIds = DEFAULT_CATEGORIES_META.map((c) => c.id);
-    const map = buildCategoryMap([], allIds);
-    expect(Object.keys(map)).toHaveLength(0);
   });
 });

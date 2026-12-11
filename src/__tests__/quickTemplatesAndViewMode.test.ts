@@ -29,10 +29,6 @@ function read(relativePath: string): string {
 describe("ExpenseTemplate type definition (Feature 3)", () => {
   const src = read("types/index.ts");
 
-  test("TC-F3-TYPE-01: ExpenseTemplate interface is exported", () => {
-    expect(src).toMatch(/export\s+interface\s+ExpenseTemplate/);
-  });
-
   test("TC-F3-TYPE-02: ExpenseTemplate has id, label, amount, category fields", () => {
     expect(src).toContain("id: string");
     expect(src).toContain("label: string");
@@ -42,10 +38,6 @@ describe("ExpenseTemplate type definition (Feature 3)", () => {
 
   test("TC-F3-TYPE-03: ExpenseTemplate has optional remark field", () => {
     expect(src).toContain("remark?: string");
-  });
-
-  test("TC-F3-TYPE-04: UserSettings has optional quickTemplates field", () => {
-    expect(src).toContain("quickTemplates?: ExpenseTemplate[]");
   });
 });
 

@@ -5,6 +5,8 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
+import { KeyboardShortcuts } from "@/components/app/KeyboardShortcuts";
+import { SystemTextSize } from "@/components/app/SystemTextSize";
 import { DockProvider } from "@/components/home/HomeDock";
 import { LaunchSplash } from "@/components/app/LaunchSplash";
 import { OfflineScreen } from "@/components/app/OfflineScreen";
@@ -12,7 +14,6 @@ import { SWUpdateListener } from "@/components/pwa/SWUpdateListener";
 import { RecoveryCodeBanner } from "@/components/pwa/RecoveryCodeBanner";
 import { AppReviewPrompt } from "@/components/pwa/AppReviewPrompt";
 import { startSyncEngine, stopSyncEngine } from "@/lib/syncEngine";
-import { rehydrateAppMode } from "@/stores/uiStore";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
 import { useSettingsRepair } from "@/hooks/useSettingsRepair";
@@ -89,9 +90,6 @@ function KeyboardScrollEffect() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  // Rehydrate client-only store state (appMode) after first render to avoid
-  // SSR/client hydration mismatch caused by reading localStorage at module init time.
-  useEffect(() => { rehydrateAppMode(); }, []);
   return (
     // Reduced motion is honoured in paper.css: every animation has a
     // prefers-reduced-motion rule; no JS animation library is loaded.
@@ -99,14 +97,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AuthProvider>
           <SyncProvider>
             <ToastProvider>
+              <ConfirmProvider>
               <SWUpdateListener />
+              <SystemTextSize />
+              <KeyboardShortcuts />
               <SessionExpiryWatcher />
               <KeyboardScrollEffect />
               <SyncConflictWatcher />
               <ConflictReviewSheet />
               <RecoveryCodeBanner />
               <AppReviewPrompt />
-              <ConfirmProvider>
                 <DockProvider>{children}</DockProvider>
                 {/* Over everything, once per launch: the month draws in and
                     lands on the screen's mark. */}

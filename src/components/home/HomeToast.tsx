@@ -40,6 +40,7 @@ export function HomeToast({ text, color, onUndo }: HomeToastProps) {
         <button
           type="button"
           className="es-btn"
+          data-es-undo=""
           onClick={onUndo}
           style={{ color: "var(--undo)", fontSize: 14, fontWeight: 650, padding: "8px 10px" }}
         >

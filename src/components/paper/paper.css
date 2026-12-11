@@ -20,7 +20,7 @@
   --ink: #16150f;
   --ink-2: #3f3c34;
   --ink-3: #5b574d;
-  --ink-4: #6f6a5e;
+  --ink-4: #6a665a;
   --ink-5: #b3ac9d;
   --rule: #cfc8ba;
   --rule-2: #e2dccf;
@@ -34,7 +34,7 @@
      (--scrim, further down, is the add-expense form's own backdrop.) */
   --raised: #f8f6f1;
   --sheet-scrim: rgba(22, 21, 15, 0.34);
-  --over: #c4441a;
+  --over: #b93f17;
   --ok: #23744f;
   --dock: #16150f;
   --dock-2: #2b2a24;
@@ -52,9 +52,13 @@
      content is always white and the furniture is white at low alpha, so the
      category's own colour stays the only hue on screen. */
   --on-cat: #ffffff;
-  --on-cat-dim: rgba(255, 255, 255, 0.14);
-  --on-cat-soft: rgba(255, 255, 255, 0.16);
-  --on-cat-strong: rgba(255, 255, 255, 0.18);
+  /* White text has to read 4.5:1 on these too, so they stay faint. */
+  --on-cat-dim: rgba(255, 255, 255, 0.09);
+  --on-cat-soft: rgba(255, 255, 255, 0.1);
+  --on-cat-strong: rgba(255, 255, 255, 0.12);
+  /* How far a category's colour is lifted toward the ink when it is used
+     as text: none on paper, over half on night paper. */
+  --cat-lift: 0%;
   --on-cat-edge: rgba(255, 255, 255, 0.35);
   --scrim: rgba(22, 21, 15, 0.5);
   --chip-shadow: rgba(22, 21, 15, 0.22);
@@ -92,7 +96,7 @@
   --ink: #ece7dc;
   --ink-2: #c8c2b4;
   --ink-3: #9a9384;
-  --ink-4: #8f887a;
+  --ink-4: #958e7f;
   --ink-5: #55503f;
   --rule: #332f26;
   --rule-2: #2a271f;
@@ -104,7 +108,8 @@
      be much stronger to dim a page that is already near-black. */
   --raised: #26241e;
   --sheet-scrim: rgba(0, 0, 0, 0.55);
-  --over: #e06136;
+  --over: #e4683d;
+  --cat-lift: 55%;
   --ok: #3f9b6e;
   /* Lighter than the page, not darker, so the bar still reads as a bar. */
   --dock: #241f17;
@@ -420,7 +425,7 @@
   letter-spacing: 1.6px;
   line-height: 1.15;
   text-align: center;
-  opacity: 0.88;
+  opacity: 1;
   transform: rotate(var(--es-tilt));
   animation: es-thump 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }
@@ -437,7 +442,7 @@
   }
   100% {
     transform: rotate(var(--es-tilt)) scale(1);
-    opacity: 0.88;
+    opacity: 1;
   }
 }
 
@@ -626,6 +631,52 @@ button.es-srow {
   border-radius: 8px;
 }
 
+/* ── a 44pt touch target under everything you can tap ──────────
+   Apple's floor for a control is 44×44pt. Most things here are drawn
+   smaller than that on purpose (a chip, a text link, a 38pt close
+   button), so each one carries an invisible pad that makes up the
+   difference — nothing moves, the finger just has more to land on.
+   Zero specificity: any rule that positions a control still wins. */
+:where(button, .es-btn, a.es-srow, .es-hit, .es-press, .es-you-nav-row, [role="switch"], [role="tab"], [role="radio"]) {
+  position: relative;
+}
+:where(button, .es-btn, a.es-srow, .es-hit, .es-press, .es-you-nav-row, [role="switch"], [role="tab"], [role="radio"])::after {
+  content: "";
+  position: absolute;
+  top: min(0px, calc((100% - 44px) / 2));
+  bottom: min(0px, calc((100% - 44px) / 2));
+  left: min(0px, calc((100% - 44px) / 2));
+  right: min(0px, calc((100% - 44px) / 2));
+}
+
+/* Controls packed edge to edge (the segments of a bar) keep their drawn
+   size: a pad there would reach over the neighbour and take its taps. */
+.es-nopad::after {
+  content: none;
+}
+
+/* ── hover: a pointer or trackpad sees what it is over ────────── */
+@media (hover: hover) and (pointer: fine) {
+  .es-btn:not(:disabled):hover,
+  .es-press:not(:disabled):hover {
+    filter: brightness(0.96);
+  }
+  .es-srow:hover,
+  .es-you-nav-row:hover {
+    background-color: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+  :root.dark .es-btn:not(:disabled):hover,
+  :root.dark .es-press:not(:disabled):hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* The top of a sheet is its handle: drag it down to close. */
+.es-sheet-grab {
+  touch-action: none;
+  cursor: grab;
+}
+
 /* ── press feedback ───────────────────────────────────────────── */
 
 .es-press {
@@ -714,16 +765,6 @@ button.es-srow {
 }
 
 /* Scheduled, not yet spent: the same length, drawn as an outline. */
-.es-rule-planned {
-  background: transparent;
-  box-sizing: border-box;
-  border-top: 1.5px dashed var(--ink);
-  border-bottom: none;
-  height: 3px;
-}
-.es-rule-planned::after {
-  background: var(--ink);
-}
 
 @keyframes es-rule-in {
   from {
@@ -1931,8 +1972,8 @@ button.es-srow {
   border-radius: 5px;
   color: var(--ink);
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 8px;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  letter-spacing: 0;
   transform: rotate(var(--tilt));
   animation: es-stamp-land 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
 }
@@ -1962,8 +2003,7 @@ button.es-srow {
 :root {
   --es-col: 430px;
 }
-.es-dock-ring,
-.es-wide-only {
+.es-dock-ring {
   display: none;
 }
 /* The two halves of Today are one column on a phone: the wrappers are
@@ -1988,9 +2028,6 @@ button.es-srow {
 }
 
 @media (min-width: 1000px) and (orientation: landscape) {
-  .es-wide-only {
-    display: revert;
-  }
 
   /* Room on the left for the standing dock, on the screens that have it. */
   body:has(.es-dock) .es-desk-main > .es-home {
@@ -2268,7 +2305,8 @@ button.es-srow {
   .es-you .es-month-stamp {
     width: 68px;
     height: 68px;
-    font-size: 12px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
     border-width: 2px;
   }
 }
@@ -2550,8 +2588,8 @@ button.es-srow {
   }
   .es-stamp-word {
     display: block;
-    font-size: 8.5px;
-    letter-spacing: 0.14em;
+    font-size: 11px;
+    letter-spacing: 0.08em;
   }
   .es-member-foot {
     display: flex;
@@ -2583,7 +2621,7 @@ button.es-srow {
   --ink: #ece7dc;
   --ink-2: #c8c2b4;
   --ink-3: #b3ac9c;
-  --ink-4: #8f887a;
+  --ink-4: #958e7f;
   --rule: #332f26;
   --rule-2: #2a271f;
   background: #16150f;
@@ -2645,6 +2683,12 @@ button.es-srow {
      buttons nowhere to go but under the Log button. */
   font-size: clamp(56px, min(11vw, 15vh), 132px) !important;
 }
+/* The other big figures you type — a budget, an amount being edited —
+   for the same reason: on a phone the iOS rule drew them at 16px beside a
+   38px rupee sign. */
+.es-fs-30 { font-size: 30px !important; }
+.es-fs-38 { font-size: 38px !important; }
+.es-fs-44 { font-size: 44px !important; }
 /* The left side of the iPad log form: amount, before-and-after line and
    note. The day buttons live in the bottom row beside the Log button, so
    nothing here can end up under it. */

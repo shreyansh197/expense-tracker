@@ -1,9 +1,4 @@
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 
 export const SUPPORTED_CURRENCIES = [
   { code: "INR", symbol: "₹", label: "Indian Rupee (₹)", locale: "en-IN" },
@@ -11,8 +6,6 @@ export const SUPPORTED_CURRENCIES = [
   { code: "EUR", symbol: "€", label: "Euro (€)", locale: "de-DE" },
   { code: "GBP", symbol: "£", label: "British Pound (£)", locale: "en-GB" },
 ] as const;
-
-export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number]["code"];
 
 function getCurrencyMeta(code: string) {
   return SUPPORTED_CURRENCIES.find((c) => c.code === code) ?? SUPPORTED_CURRENCIES[0];
@@ -61,12 +54,4 @@ export function getDeviceId(): string {
     localStorage.setItem("expense-device-id", deviceId);
   }
   return deviceId;
-}
-
-export function getMonthName(month: number): string {
-  return new Date(2000, month - 1).toLocaleString("en", { month: "long" });
-}
-
-export function getShortMonthName(month: number): string {
-  return new Date(2000, month - 1).toLocaleString("en", { month: "short" });
 }

@@ -330,7 +330,7 @@ function TwoStep({ on, onChange, onClose }: { on: boolean; onChange: (on: boolea
 function DeviceGlyph({ platform }: { platform: string }) {
   const phone = /android|ios|iphone/i.test(platform);
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-2)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none" }}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-2)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none" }}>
       {phone ? (
         <>
           <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
