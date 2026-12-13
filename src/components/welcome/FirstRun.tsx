@@ -12,6 +12,9 @@ import { schedule } from "@/lib/recurring";
 import { addMoney, fromMinor, subMoney, sumMoney, toMinor } from "@/lib/money";
 import { FIXED_SUGGESTIONS, categoryForFixed, cleanName, dayOfMonth } from "@/lib/fixedCosts";
 import { AmountField, Btn, Field } from "@/components/you/parts";
+import { reopenDiscover } from "@/lib/discover";
+import { FeatureStory, PencilTitle } from "./FeatureStory";
+import { FEATURES } from "@/lib/discover";
 import type { CategoryMeta, RecurringExpense } from "@/types";
 import "@/components/paper/paper.css";
 import "@/components/paper/folds.css";
@@ -27,6 +30,15 @@ const MAX_AMOUNT = 10_000_000;
 
 /** Dispatched on window to open the first run again (Today's empty state). */
 export const FIRST_RUN_EVENT = "es:first-run";
+/** Dispatched on window to show the opening story on its own (You → What's in ExpenStream). */
+export const TOUR_EVENT = "es:tour";
+
+/**
+ * Where it opens. "intro" is a new person: what they are getting first,
+ * then the three questions. "setup" is Today's "no budget yet" asking for
+ * the questions again. "tour" is the opening page alone, from You.
+ */
+export type FirstRunStart = "intro" | "setup" | "tour";
 
 function ordinalDay(d: number): string {
   const s = d % 100 >= 11 && d % 100 <= 13 ? "TH" : (["TH", "ST", "ND", "RD"][d % 10] ?? "TH");
@@ -34,8 +46,11 @@ function ordinalDay(d: number): string {
 }
 
 /**
- * First run, in three questions.
+ * First run: what you get, then three questions.
  *
+ *   0. What the app does for you, played as seven short scenes — so the
+ *      questions that follow have a reason, and nothing it can do stays
+ *      a secret.
  *   1. What lands in your account each month?
  *   2. What goes out whatever happens? (rent, EMI, SIP — each becomes a
  *      repeating payment that logs itself)
@@ -46,7 +61,7 @@ function ordinalDay(d: number): string {
  * can work the rest out, and the third screen shows it doing so with the
  * same arithmetic Today uses, so the number never changes on arrival.
  */
-export function FirstRun({ onDone, onCommit }: { onDone: () => void; onCommit?: () => void }) {
+export function FirstRun({ onDone, onCommit, start = "intro" }: { onDone: () => void; onCommit?: () => void; start?: FirstRunStart }) {
   const { settings, updateSettings } = useSettings();
   const { user } = useAuth();
   const router = useRouter();
@@ -55,7 +70,9 @@ export function FirstRun({ onDone, onCommit }: { onDone: () => void; onCommit?: 
   const year = now.getFullYear();
   const { expenses } = useExpenses(month, year);
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<0 | 1 | 2 | 3>(start === "setup" ? 1 : 0);
+  /** The story's scene, for the pencilled heading above it. */
+  const [scene, setScene] = useState(0);
   const [code, setCode] = useState<string>(settings.currency || "INR");
   const [picking, setPicking] = useState(false);
   const [income, setIncome] = useState("");
@@ -146,7 +163,7 @@ export function FirstRun({ onDone, onCommit }: { onDone: () => void; onCommit?: 
 
   const kicker = (n: number) => (
     <p className="es-mono es-fr-kick" style={{ margin: 0, fontSize: 11, letterSpacing: "2px", color: "var(--ink-3)", display: "flex", justifyContent: "space-between" }}>
-      <span>{n === 1 && first ? `HELLO, ${first.toUpperCase()}` : "SETTING UP"}</span>
+      <span>{n === 1 && first && start === "setup" ? `HELLO, ${first.toUpperCase()}` : "SETTING UP"}</span>
       <span aria-label={`Step ${n} of 3`}>{n} / 3</span>
     </p>
   );
@@ -164,6 +181,50 @@ export function FirstRun({ onDone, onCommit }: { onDone: () => void; onCommit?: 
           padding: "calc(24px + env(safe-area-inset-top, 0px)) 22px calc(22px + env(safe-area-inset-bottom, 0px))",
         }}
       >
+        {step === 0 && (
+          <>
+            <p className="es-mono es-fr-kick" style={{ margin: 0, fontSize: 11, letterSpacing: "2px", color: "var(--ink-3)" }}>
+              {start === "tour" ? "WHAT'S IN EXPENSTREAM" : `${first ? `HELLO, ${first.toUpperCase()}` : "WELCOME"} · HERE IS WHAT YOU GET`}
+            </p>
+            <div className="es-fr-q" style={{ margin: "clamp(12px, 4vh, 34px) 0 2px" }}>
+              <h1 className="es-sr-only">{start === "tour" ? "What ExpenStream does" : "Here is what you get"}</h1>
+              <PencilTitle text={FEATURES[scene].title} />
+            </div>
+            <p className="es-fr-note" style={{ margin: "0 0 16px", fontSize: 14, lineHeight: 1.45, color: "var(--ink-3)" }}>
+              {start === "tour" ? "Tap for the next one, hold to pause." : "Half a minute to watch, then three quick questions."}
+            </p>
+            <div className="es-fr-paper">
+              <FeatureStory onScene={setScene} />
+            </div>
+
+            <div className="es-fr-gap" style={{ flex: 1, minHeight: 24 }} />
+            <div className="es-fr-act" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {start === "tour" ? (
+                <>
+                  <Btn kind="ink" onClick={onDone}>
+                    Back to the app
+                  </Btn>
+                  <Btn
+                    onClick={() => {
+                      reopenDiscover();
+                      onDone();
+                    }}
+                  >
+                    Show &ldquo;Things to try&rdquo; on Today
+                  </Btn>
+                </>
+              ) : (
+                <>
+                  <Btn kind="ink" onClick={() => setStep(1)}>
+                    Set up my month
+                  </Btn>
+                  <Btn onClick={skip}>I&apos;ll look around first</Btn>
+                </>
+              )}
+            </div>
+          </>
+        )}
+
         {step === 1 && (
           <>
             {kicker(1)}
@@ -217,7 +278,7 @@ export function FirstRun({ onDone, onCommit }: { onDone: () => void; onCommit?: 
               <Btn kind="ink" onClick={() => setStep(2)} disabled={!incomeOk}>
                 {incomeOk ? "Next" : "Type an amount"}
               </Btn>
-              <Btn onClick={skip}>I&apos;ll do this later</Btn>
+              {start === "intro" ? <Btn onClick={() => setStep(0)}>Back</Btn> : <Btn onClick={skip}>I&apos;ll do this later</Btn>}
             </div>
           </>
         )}

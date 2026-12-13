@@ -40,7 +40,9 @@ describe("performance: what the audit put in place", () => {
 
   test("only the paper design's fonts load, and nothing preconnects to a font host", () => {
     const layout = readSource("app/layout.tsx");
-    expect(layout).toContain('import { Archivo, Geist, Geist_Mono } from "next/font/google";');
+    expect(layout).toContain('import { Archivo, Caveat, Geist, Geist_Mono } from "next/font/google";');
+    // the pencil face is only fetched by the screen that uses it
+    expect(layout.slice(layout.indexOf("const caveat"))).toContain("preload: false");
     expect(layout).not.toContain("fonts.googleapis.com");
   });
 

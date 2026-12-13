@@ -53,8 +53,14 @@ describe("should I? and the verdict ticket", () => {
     expect(afford).toContain("wishlist.add(");
     expect(afford).toContain('label="Log it anyway"');
   });
-  test("the log form only offers it for a new spend", () => {
-    expect(readSource("components/home/MorphExpenseForm.tsx")).toContain("const canAsk = !!onAsk && !seed?.editId && value > 0;");
+  test("the log form only offers it for a new spend dated this month", () => {
+    expect(readSource("components/home/MorphExpenseForm.tsx")).toContain("const canAsk = canAskMonth && !seed?.editId && value > 0 && thisMonth;");
+  });
+  test("every screen's form can ask, not only Today's", () => {
+    const form = readSource("components/home/MorphExpenseForm.tsx");
+    expect(form).toContain("<AffordSheet");
+    expect(form).toContain("canAskMonth = true,");
+    expect(readSource("components/home/HomeScreen.tsx")).not.toContain("<AffordSheet");
   });
 });
 

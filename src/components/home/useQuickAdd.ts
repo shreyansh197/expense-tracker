@@ -79,10 +79,9 @@ export function useQuickAdd() {
         radius: Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 13,
         onPaper: true,
       });
-      setOpen(false);
-      // Two frames: one for the panel to mount clipped to the plus, the next
-      // to flip it open so the browser animates between them.
-      requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
+      // One render opens it: the form itself draws the panel shut over
+      // the origin first and lets it grow a frame later.
+      setOpen(true);
     },
     [ledger],
   );

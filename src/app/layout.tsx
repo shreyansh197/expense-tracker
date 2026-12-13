@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Geist, Geist_Mono } from "next/font/google";
+import { Archivo, Caveat, Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { headers } from "next/headers";
 import "./globals.css";
@@ -9,7 +9,9 @@ import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistr
 
 /* The Home screen's three faces. Archivo carries the big numbers, Geist the
    interface, Geist Mono the small ledger labels. They are loaded here so the
-   rest of the app can use them too; nothing else changes typeface. */
+   rest of the app can use them too. A fourth, Caveat, is the pencil that
+   writes first run's headings — not preloaded, so it is only fetched by the
+   one screen that uses it. */
 const archivo = Archivo({
   subsets: ["latin"],
   display: "swap",
@@ -27,6 +29,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-geist-mono",
+});
+
+const caveat = Caveat({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-pencil",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -90,7 +99,7 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${archivo.variable} ${geist.variable} ${geistMono.variable}`}
+      className={`${archivo.variable} ${geist.variable} ${geistMono.variable} ${caveat.variable}`}
     >
       <head>
         {/* Fonts are served from this site by next/font, so there is no

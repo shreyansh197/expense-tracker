@@ -14,6 +14,7 @@ import { buildReview, readStatement, StatementError, type ReviewRow } from "@/li
 import { homeColor } from "@/components/home/palette";
 import { ActionRow, Btn, Note, Said, Sheet } from "./parts";
 import "@/components/paper/folds.css";
+import { markDiscovered } from "@/lib/discover";
 
 /** A statement is a month or two of transactions; anything bigger is not one. */
 const MAX_FILE = 5 * 1024 * 1024;
@@ -146,6 +147,7 @@ export function StatementImport() {
       if ((added + failed) % 20 === 0) setState({ step: "adding", done: added + failed, total: rows.length });
     }
     setState({ step: "done", added, failed });
+    if (added > 0) markDiscovered("import");
   };
 
   const close = () => {
@@ -156,6 +158,7 @@ export function StatementImport() {
 
   return (
     <>
+      <span id="statement" aria-hidden="true" style={{ display: "block", scrollMarginTop: 80 }} />
       <ActionRow
         label="Catch up from a statement"
         sub="The CSV your bank gives you. Read here, never uploaded."

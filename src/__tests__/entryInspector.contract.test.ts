@@ -18,7 +18,8 @@ describe("EntryInspector contract", () => {
   });
 
   test("interactive elements keep their accessible names", () => {
-    expect(src).toContain("aria-label=\"Entry\"");
+    expect(src).toContain("aria-label={`Entry: ${e.remark || ledger.categoryName(e.category)}`}");
+    expect(src).toContain('aria-label="Close without saving"');
   });
 });
 
@@ -28,7 +29,7 @@ describe("All entries on an iPad", () => {
   const list = readSource("components/month/MonthReceipt.tsx");
 
   test("a tap shows the entry beside the list instead of opening the form over it", () => {
-    expect(screen).toContain("onPick={(e) => setInspect(e.id)}");
+    expect(screen).toContain("onPick={(e) => setInspect((cur) => (cur === e.id ? null : e.id))}");
     expect(screen).toContain("selectedId={inspect}");
     expect(list).toContain('aria-current={selected ? "true" : undefined}');
   });
@@ -37,9 +38,16 @@ describe("All entries on an iPad", () => {
     for (const l of ["Amount", "What was it", "Category", "Date"]) expect(insp).toContain(l);
     expect(insp).toContain('role="radiogroup" aria-label="Category"');
     expect(insp).toContain("onSave({ category, amount: value");
-    // Done only does something when something changed.
-    expect(insp).toContain("disabled={!valid || !changed}");
+    // Done always closes; it saves first only if something changed.
+    expect(insp).toContain("disabled={!valid}");
+    expect(insp).toContain("if (changed) onSave(");
     expect(insp).toContain("Delete entry");
+  });
+
+  test("only there while an entry is open, and it can always be put away", () => {
+    expect(insp).toContain("if (!expense) return null;");
+    expect(insp).toContain('aria-label="Close without saving"');
+    expect(screen).toContain("onClose={closeInspector}");
   });
 
   test("it runs down the right edge, the full height", () => {

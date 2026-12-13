@@ -2419,6 +2419,12 @@ button.es-srow {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* It only exists while an entry is open, so it arrives from the edge. */
+  animation: es-inspector-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes es-inspector-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
 .es-row[data-picked="yes"] {
   background: color-mix(in srgb, var(--ink) 7%, transparent);

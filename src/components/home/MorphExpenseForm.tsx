@@ -2,10 +2,12 @@
 
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AffordSheet, type AskDraft } from "@/components/afford/AffordSheet";
 import { getAllowanceAfter } from "@/lib/dayLedger";
 import { getDaysInMonth } from "@/lib/utils";
 import type { CategoryId, CategoryMeta } from "@/types";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
+import { markDiscovered } from "@/lib/discover";
 
 /**
  * Only the parts of a screen's ledger this form actually reads. Home and
@@ -66,23 +68,28 @@ interface MorphExpenseFormProps {
   onSave: (draft: FormDraft, editId?: string) => void;
   onDelete: (editId: string) => void;
   /**
-   * The second exit: "Should I?" asks the month about this amount instead
-   * of logging it. Only offered for a new spend, never an edit.
+   * "Should I?" — the form's second exit, which asks the month about this
+   * amount instead of logging it. On wherever the form opens (Today, Month,
+   * You, Work: the dock's plus is on every screen); a screen can switch it
+   * off. Only ever offered for a new spend dated this month.
    */
-  onAsk?: (draft: FormDraft) => void;
+  canAskMonth?: boolean;
 }
 
 interface Insets {
+  /** Where the origin sits, in panel-local px — may be outside the panel
+   *  (the dock's plus sits below its bottom edge). */
   top: number;
-  right: number;
-  bottom: number;
   left: number;
   width: number;
   height: number;
+  /** The panel's own size, to work out the scale. */
+  pw: number;
+  ph: number;
 }
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
-const CLOSED: Insets = { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 };
+const CLOSED: Insets = { top: 0, left: 0, width: 0, height: 0, pw: 1, ph: 1 };
 
 /**
  * The clip has to be pinned to the origin *before* the browser paints,
@@ -97,6 +104,19 @@ const useMeasureEffect = typeof window === "undefined" ? useEffect : useLayoutEf
  *  pill or a receipt line, the category's own colour when it grew out of a
  *  chip that was already that colour. */
 /*
+ * How it moves. The panel used to grow by animating clip-path. Nothing in
+ * WebKit runs a clip-path animation off the main thread: every frame
+ * repainted the whole card, and any render landing at the same moment —
+ * the screen behind re-rendering because the form opened — stalled it. On
+ * an iPhone in Low Power Mode (30fps, slower cores) that read as a stutter.
+ *
+ * Now the colour is its own layer, scaled from the rectangle you tapped
+ * to the card with a transform, and everything else only fades. Transforms
+ * and opacity run on the compositor, so the growth keeps its frames even
+ * while React is busy. The corners are counter-scaled so the layer starts
+ * with the origin's own rounding; that one property eases on the main
+ * thread, and if a frame is late only the corners lag, never the growth.
+ *
  * Timing. The morph used to run 620ms open / 500ms close on curves that
  * overshot — and an overshooting clip-path spends its tail pushing the edges
  * past the panel where nothing shows, so it read as a slow stop. Measured
@@ -114,9 +134,22 @@ export const MORPH_CLOSE_MS = 360;
 /** Fired when a new spend is saved from the dock's plus. */
 export const LOGGED_EVENT = "es:logged";
 
-/** The clip for a given origin rectangle. */
-function clipFor(i: Insets, radius: number): string {
-  return `inset(${i.top.toFixed(1)}px ${i.right.toFixed(1)}px ${i.bottom.toFixed(1)}px ${i.left.toFixed(1)}px round ${radius}px)`;
+/**
+ * The corners the colour layer needs while it sits on the origin: the
+ * layer is scaled down unevenly, so its radius is scaled up by the same
+ * amounts to land on screen as the origin's own corners.
+ */
+function cornersFor(i: Insets, radius: number): string {
+  const sx = Math.max(0.01, i.width / i.pw);
+  const sy = Math.max(0.01, i.height / i.ph);
+  return `${(radius / sx).toFixed(1)}px / ${(radius / sy).toFixed(1)}px`;
+}
+
+/** The transform that lays the full-size colour layer over the origin. */
+function shapeFor(i: Insets): string {
+  const sx = Math.max(0.01, i.width / i.pw);
+  const sy = Math.max(0.01, i.height / i.ph);
+  return `translate(${i.left.toFixed(1)}px, ${i.top.toFixed(1)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
 }
 
 /**
@@ -139,10 +172,9 @@ export function MorphExpenseForm({
   onClose,
   onSave,
   onDelete,
-  onAsk,
+  canAskMonth = true,
 }: MorphExpenseFormProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const veilRef = useRef<HTMLDivElement>(null);
   const chipRowRef = useRef<HTMLDivElement>(null);
   const [insets, setInsets] = useState<Insets>(CLOSED);
   /** An iPad (700pt and wider): one wide card, the keypad beside the
@@ -156,9 +188,32 @@ export function MorphExpenseForm({
   const [month, setMonth] = useState(seed?.month ?? ledger.month);
   const [year, setYear] = useState(seed?.year ?? ledger.year);
   const [pop, setPop] = useState(0);
+  /** The amount being asked about, once "Should I?" is pressed. Held here,
+   *  not by the screen, so every screen's form can ask. */
+  const [askDraft, setAskDraft] = useState<(AskDraft & { draft: FormDraft }) | null>(null);
+  /** The answer sheet reads the whole month, so it is only mounted once it
+   *  has been asked for, not on every screen the form sits under. */
+  const [askMounted, setAskMounted] = useState(false);
 
   const seedKey = seed ? seed.nonce : null;
   const lastSeedKey = useRef<number | null>(null);
+  /**
+   * The seed the panel has been let open for. Parents open the form in one
+   * render (seed and open together); the panel first draws itself shut over
+   * the origin, then a frame later lets itself open. Keeping that second
+   * step in here means only the form re-renders for it, not the whole
+   * screen behind — that re-render used to land right on the animation's
+   * first frames.
+   */
+  const [expandedFor, setExpandedFor] = useState<number | null>(null);
+  const shown = open && seedKey !== null && expandedFor === seedKey;
+  /**
+   * A fresh seed that has not been let open yet: the colour layer jumps to
+   * the new origin, the new colour and the new veil with no transition, so
+   * the growth starts from the element just tapped and not from wherever
+   * the last one folded back into.
+   */
+  const fresh = seedKey !== null && expandedFor !== seedKey;
 
   /** Measure the origin element against the panel, in panel-local px. */
   const measure = useCallback((origin: string): Insets | null => {
@@ -168,20 +223,18 @@ export function MorphExpenseForm({
     if (!el) return null;
     const p = panel.getBoundingClientRect();
     const b = el.getBoundingClientRect();
-    // Clamp: an origin that sits outside the panel would give a negative
-    // inset, which clips to nothing instead of to a sliver.
     return {
-      top: Math.max(0, b.top - p.top),
-      right: Math.max(0, p.right - b.right),
-      bottom: Math.max(0, p.bottom - b.bottom),
-      left: Math.max(0, b.left - p.left),
+      top: b.top - p.top,
+      left: b.left - p.left,
       width: b.width,
       height: b.height,
+      pw: p.width || 1,
+      ph: p.height || 1,
     };
   }, []);
 
-  // A new seed means a fresh open: reset the draft and pin the clip to the
-  // origin before the panel is allowed to expand.
+  // A new seed means a fresh open: reset the draft and measure the origin
+  // before the panel is allowed to expand.
   useMeasureEffect(() => {
     if (!seed || seedKey === lastSeedKey.current) return;
     lastSeedKey.current = seedKey;
@@ -192,41 +245,18 @@ export function MorphExpenseForm({
     setMonth(seed.month);
     setYear(seed.year);
     const next = measure(seed.origin);
-    if (!next) return;
+    const key = seedKey;
+    // Let it open two frames on: one to draw it shut over the origin, the
+    // next to flip it so the browser animates between the two.
+    const letOpen = () => requestAnimationFrame(() => requestAnimationFrame(() => setExpandedFor(key)));
+    if (!next) {
+      letOpen();
+      return;
+    }
     setInsets(next);
 
-    // Pin the clip to the new origin WITHOUT animating there.
-    //
-    // This is the whole bug: the panel keeps the clip of whatever it last
-    // grew out of, and the closed state carries a clip-path transition. So
-    // moving it to the new origin was itself a half-second animation, and
-    // the open transition began a frame later from wherever that had got
-    // to — which is to say, from the previous chip. Tapping the same chip
-    // twice looked right only because there was nothing to move.
-    //
-    // React writes this same value on the next render, so suppressing the
-    // transition for one synchronous write is enough: it just makes the
-    // browser's starting point the element we are actually growing from.
-    const panel = panelRef.current;
-    if (panel) {
-      const restore = panel.style.transition;
-      panel.style.transition = "none";
-      panel.style.clipPath = clipFor(next, seed.radius);
-      // The colour and the veil need pinning for the same reason the clip
-      // does: both carry transitions, so without this the panel would fade
-      // from the PREVIOUS origin's colour (or veil) while it grows.
-      panel.style.background = ledger.colors[seed.category] ?? "var(--ink-3)";
-      const veil = veilRef.current;
-      const veilRestore = veil?.style.transition ?? "";
-      if (veil) {
-        veil.style.transition = "none";
-        veil.style.opacity = seed.onPaper ? "1" : "0";
-      }
-      void panel.offsetHeight;
-      panel.style.transition = restore;
-      if (veil) veil.style.transition = veilRestore;
-    }
-  }, [seed, seedKey, measure, ledger.colors]);
+    letOpen();
+  }, [seed, seedKey, measure]);
 
   // On close, re-measure: the origin may have shifted while the form was
   // open (a new row printed above it, the quick-log row re-ordered).
@@ -380,10 +410,20 @@ export function MorphExpenseForm({
     saveRef.current = save;
   });
 
-  const canAsk = !!onAsk && !seed?.editId && value > 0;
+  // The month is only asked about the month it is in: a spend back-dated
+  // into last month has no "this month" to weigh against.
+  const now = new Date();
+  const thisMonth = month === now.getMonth() + 1 && year === now.getFullYear();
+  const canAsk = canAskMonth && !seed?.editId && value > 0 && thisMonth;
   const ask = () => {
     if (!canAsk) return;
-    onAsk!({ category, amount: value, remark: remark.trim(), day, month, year });
+    const draft: FormDraft = { category, amount: value, remark: remark.trim(), day, month, year };
+    setAskMounted(true);
+    markDiscovered("ask");
+    setAskDraft({ amount: value, category, remark: draft.remark, label, draft });
+    // Straight out, without the "discard this note?" question: the note
+    // travels with the question and comes back if it is logged after all.
+    onClose();
   };
   const askButton = canAsk ? (
     <button
@@ -408,8 +448,9 @@ export function MorphExpenseForm({
 
   const dateValue = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-  const radius = seed?.radius ?? 12;
-  const clip = open ? "inset(0px 0px 0px 0px round 28px)" : clipFor(insets, radius);
+  const shape = shown ? "none" : shapeFor(insets);
+  const originRadius = seed?.radius ?? 12;
+  const cardRadius = wide ? "34px 34px 34px 12px" : "28px";
 
   const paperStart = seed?.onPaper ?? false;
 
@@ -422,8 +463,8 @@ export function MorphExpenseForm({
           position: "fixed",
           inset: 0,
           background: "var(--scrim)",
-          opacity: open ? 1 : 0,
-          pointerEvents: open ? "auto" : "none",
+          opacity: shown ? 1 : 0,
+          pointerEvents: shown ? "auto" : "none",
           transition: "opacity .3s",
           zIndex: 50,
         }}
@@ -434,7 +475,7 @@ export function MorphExpenseForm({
         // A sheet over the page: a drag inside it is never a month swipe.
         data-no-month-swipe=""
         role="dialog"
-        aria-modal={open}
+        aria-modal={shown}
         aria-label={seed?.editId ? `Edit ${label}` : `New ${label} expense`}
         style={{
           position: "fixed",
@@ -447,48 +488,60 @@ export function MorphExpenseForm({
                 top: "50%",
                 width: "min(100% - 48px, 780px)",
                 height: "min(100dvh - 48px, 646px)",
-                borderRadius: "34px 34px 34px 12px",
-                boxShadow: open ? "0 34px 90px rgba(0,0,0,.4)" : "none",
               }
             : {
                 transform: "translateX(-50%)",
                 width: "min(100% - 16px, 414px)",
                 top: 96,
                 bottom: `calc(12px + env(safe-area-inset-bottom, 0px))`,
-                borderRadius: 28,
               }),
-          // Always the category colour. Animating the background from paper
-          // to colour while the clip grew repainted the whole panel every
-          // frame — the + button's morph dropped frames; a chip's, which has
-          // no colour to change, didn't. A paper origin is covered by the
-          // veil below instead, and fading that is an opacity change.
-          background: color,
           color: "var(--on-cat)",
           visibility: seed ? "visible" : "hidden",
           zIndex: 60,
-          clipPath: clip,
-          // Background still eases when you switch category inside the open
-          // form; it doesn't change during the morph itself.
-          transition: open
-            ? `clip-path ${OPEN_MS}ms ${EASE_OPEN}, background .25s ease`
-            : `clip-path ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}`,
+          // Nothing clips this box any more, so it must not catch taps
+          // while it is shut or folding away.
+          pointerEvents: shown ? "auto" : "none",
         }}
       >
+        {/* The colour: the card's whole size, scaled down onto the origin
+            and back up. Always the category colour — the paper look of a
+            paper origin is the veil inside it, faded as an opacity. */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: shown ? cardRadius : cornersFor(insets, originRadius),
+            background: color,
+            overflow: "hidden",
+            transformOrigin: "0 0",
+            transform: shape,
+            willChange: "transform",
+            boxShadow: wide && shown ? "0 34px 90px rgba(0,0,0,.4)" : "none",
+            // Background still eases when you switch category inside the
+            // open form; it doesn't change during the morph itself.
+            transition: fresh
+              ? "none"
+              : shown
+                ? `transform ${OPEN_MS}ms ${EASE_OPEN}, border-radius ${OPEN_MS}ms ${EASE_OPEN}, background .25s ease, box-shadow .3s`
+                : `transform ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}, border-radius ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}, box-shadow .15s`,
+          }}
+        >
         {/* Paper veil: what the + (or any paper origin) looks like, laid over
             the colour and faded out as the panel grows — and back in as it
             folds away, so it lands as the button it came from. */}
         <div
-          ref={veilRef}
           aria-hidden="true"
           style={{
             position: "absolute",
             inset: 0,
             background: "var(--card)",
-            opacity: open || !paperStart ? 0 : 1,
-            transition: open ? "opacity .22s ease-out" : `opacity .18s ${CLOSE_CLIP_MS - 180}ms ease-in`,
+            opacity: shown || !paperStart ? 0 : 1,
+            transition: fresh ? "none" : shown ? "opacity .22s ease-out" : `opacity .18s ${CLOSE_CLIP_MS - 180}ms ease-in`,
             pointerEvents: "none",
           }}
         />
+        </div>
         {/* The ghost: whatever the origin itself showed, held in place
             until the panel has grown past it. The dock's Add is a glyph
             and not words, so the ghost has to be the glyph — a text "+"
@@ -508,8 +561,8 @@ export function MorphExpenseForm({
             fontWeight: 650,
             whiteSpace: "nowrap",
             color: paperStart ? "var(--ink)" : "var(--on-cat)",
-            opacity: open ? 0 : 1,
-            transition: open ? "opacity .1s" : `opacity .14s ${CLOSE_CLIP_MS - 140}ms`,
+            opacity: shown ? 0 : 1,
+            transition: shown ? "opacity .1s" : `opacity .14s ${CLOSE_CLIP_MS - 140}ms`,
           }}
         >
           {seed?.origin === "ADD" ? (
@@ -530,11 +583,12 @@ export function MorphExpenseForm({
             display: "flex",
             flexDirection: "column",
             gap: 16,
-            opacity: open ? 1 : 0,
-            transform: open ? "none" : "scale(.96)",
+            position: "relative",
+            opacity: shown ? 1 : 0,
+            transform: shown ? "none" : "scale(.96)",
             transformOrigin: `${(insets.left + insets.width / 2).toFixed(0)}px ${(insets.top + insets.height / 2).toFixed(0)}px`,
-            transition: open ? `opacity .2s .1s, transform .36s .06s ${EASE_OPEN}` : "opacity .1s, transform .2s",
-            pointerEvents: open ? "auto" : "none",
+            transition: shown ? `opacity .2s .12s, transform .36s .06s ${EASE_OPEN}` : "opacity .1s, transform .2s",
+            pointerEvents: shown ? "auto" : "none",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -763,13 +817,14 @@ export function MorphExpenseForm({
             display: "flex",
             flexDirection: "column",
             gap: 12,
-            opacity: open ? 1 : 0,
-            transform: open ? "none" : "scale(.96)",
+            position: "relative",
+            opacity: shown ? 1 : 0,
+            transform: shown ? "none" : "scale(.96)",
             transformOrigin: `${(insets.left + insets.width / 2).toFixed(0)}px ${(insets.top + insets.height / 2).toFixed(0)}px`,
-            transition: open
-              ? `opacity .2s .1s, transform .36s .06s ${EASE_OPEN}`
+            transition: shown
+              ? `opacity .2s .12s, transform .36s .06s ${EASE_OPEN}`
               : "opacity .1s, transform .2s",
-            pointerEvents: open ? "auto" : "none",
+            pointerEvents: shown ? "auto" : "none",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1032,6 +1087,18 @@ export function MorphExpenseForm({
         </div>
         )}
       </div>
+      {askMounted && (
+        <AffordSheet
+          draft={askDraft}
+          money={(n) => formatCurrency(Math.round(n))}
+          onClose={() => setAskDraft(null)}
+          onLog={() => {
+            const a = askDraft;
+            setAskDraft(null);
+            if (a) onSave(a.draft);
+          }}
+        />
+      )}
     </>
   );
 }

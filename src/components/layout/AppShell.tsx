@@ -9,7 +9,7 @@ import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
 import { usePinLock } from "@/hooks/usePinLock";
 import { useSettings } from "@/hooks/useSettings";
 import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
-import { FirstRun, FIRST_RUN_EVENT } from "@/components/welcome/FirstRun";
+import { FirstRun, FIRST_RUN_EVENT, TOUR_EVENT } from "@/components/welcome/FirstRun";
 import { PinUnlock } from "@/components/welcome/PinUnlock";
 import { waitForFirstPull } from "@/lib/syncEngine";
 import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
@@ -94,6 +94,8 @@ export function AppShell({ children }: AppShellProps) {
    *  person closes it, so the budget arriving does not snatch away the
    *  screen that shows what it means. */
   const [setupPinned, setSetupPinned] = useState(false);
+  /** The opening page on its own, from You → What's in ExpenStream. */
+  const [touring, setTouring] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
 
   // First run: asked once per device, and never of someone who already has
@@ -144,11 +146,17 @@ export function AppShell({ children }: AppShellProps) {
 
   useEffect(() => onWorkspaceAccessDenied(() => setAccessDenied(true)), []);
 
-  // Today's "no budget yet" panel asks for the first run again.
+  // Today's "no budget yet" panel asks for the first run again; You asks
+  // for the opening page on its own.
   useEffect(() => {
     const open = () => setSetupAsked(true);
+    const tour = () => setTouring(true);
     window.addEventListener(FIRST_RUN_EVENT, open);
-    return () => window.removeEventListener(FIRST_RUN_EVENT, open);
+    window.addEventListener(TOUR_EVENT, tour);
+    return () => {
+      window.removeEventListener(FIRST_RUN_EVENT, open);
+      window.removeEventListener(TOUR_EVENT, tour);
+    };
   }, []);
 
   // Paper underneath while the client takes over, so there is no flash of
@@ -198,6 +206,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {needsSetup && (
         <FirstRun
+          start={setupAsked ? "setup" : "intro"}
           onCommit={() => setSetupPinned(true)}
           onDone={() => {
             setSetupPinned(false);
@@ -206,6 +215,8 @@ export function AppShell({ children }: AppShellProps) {
           }}
         />
       )}
+
+      {touring && !needsSetup && <FirstRun start="tour" onDone={() => setTouring(false)} />}
 
       {pinLock.isLocked && (
         <PinUnlock

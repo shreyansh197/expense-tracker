@@ -30,8 +30,8 @@ import { useHomeSlip } from "./useHomeSlip";
 import { MonthCard } from "@/components/close/MonthCard";
 import { MORPH_CLOSE_MS, MorphExpenseForm, type FormDraft, type FormSeed } from "./MorphExpenseForm";
 import { FIRST_RUN_EVENT } from "@/components/welcome/FirstRun";
-import { AffordSheet, type AskDraft } from "@/components/afford/AffordSheet";
 import { YearSlip } from "./YearSlip";
+import { TryCard } from "./TryCard";
 import "@/components/paper/paper.css";
 
 /** How long the close animation runs before the panel is hidden again. */
@@ -84,8 +84,6 @@ export function HomeScreen() {
 
   const [seed, setSeed] = useState<FormSeed | null>(null);
   const [open, setOpen] = useState(false);
-  /** "Should I?" — the amount on the form, asked of the month instead of logged. */
-  const [asking, setAsking] = useState<(AskDraft & { draft: FormDraft }) | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -145,10 +143,9 @@ export function HomeScreen() {
       if (closeTimer.current) clearTimeout(closeTimer.current);
       seedNonce.current += 1;
       setSeed({ ...next, nonce: seedNonce.current });
-      setOpen(false);
-      // Two frames: one for the panel to mount clipped to the origin, the
-      // next to flip it open so the browser animates between them.
-      requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
+      // One render opens it: the form itself draws the panel shut over
+      // the origin first and lets it grow a frame later.
+      setOpen(true);
     },
     [],
   );
@@ -291,20 +288,6 @@ export function HomeScreen() {
       }
     },
     [ledger, closeForm, updateExpense, addExpense, flash, formatCurrency, currentMonth, currentYear],
-  );
-
-  const handleAsk = useCallback(
-    (draft: FormDraft) => {
-      closeForm();
-      setAsking({
-        amount: draft.amount,
-        category: draft.category,
-        remark: draft.remark,
-        label: ledger.categoryName(draft.category),
-        draft,
-      });
-    },
-    [closeForm, ledger],
   );
 
   const handleDelete = useCallback(
@@ -586,6 +569,9 @@ export function HomeScreen() {
 
         {mounted && !needsBudget && ledger.isCurrentMonth && slip?.kind !== "recap" && <YearSlip />}
 
+        {/* One slip at a time: the things to try wait while another is up. */}
+        {mounted && !needsBudget && ledger.isCurrentMonth && !slip && <TryCard />}
+
         {slip && slip.kind === "recap" && !needsBudget && ledger.isCurrentMonth && (
           <MonthCard
             key={slip.key}
@@ -680,19 +666,8 @@ export function HomeScreen() {
         onClose={closeForm}
         onSave={handleSave}
         onDelete={handleDelete}
-        onAsk={ledger.isCurrentMonth ? handleAsk : undefined}
       />
 
-      <AffordSheet
-        draft={asking}
-        money={(n) => formatCurrency(Math.round(n))}
-        onClose={() => setAsking(null)}
-        onLog={() => {
-          const a = asking;
-          setAsking(null);
-          if (a) void handleSave(a.draft);
-        }}
-      />
     </div>
   );
 }

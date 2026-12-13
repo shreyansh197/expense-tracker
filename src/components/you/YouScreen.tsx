@@ -17,7 +17,8 @@ import { usePageEnter } from "@/components/paper/usePageEnter";
 import { useYouLedger } from "./useYouLedger";
 import { useEveningNudge } from "./useEveningNudge";
 import { saveLine, useSaveStatus } from "@/hooks/useSaveStatus";
-import { Btn, Group, Row, Switch } from "./parts";
+import { ActionRow, Btn, Group, Row, Switch } from "./parts";
+import { TOUR_EVENT } from "@/components/welcome/FirstRun";
 import { PhotoMount } from "./PhotoMount";
 import { useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
@@ -252,6 +253,11 @@ export function YouScreen() {
               ))}
             </span>
           </div>
+          <ActionRow
+            label="What's in ExpenStream"
+            sub="Everything it can do, on one page"
+            onClick={() => window.dispatchEvent(new Event(TOUR_EVENT))}
+          />
           <Row
             href="/settings/lock"
             label="Lock with a PIN"

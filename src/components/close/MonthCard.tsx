@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Fold } from "@/components/paper/Fold";
 import { Btn } from "@/components/you/parts";
 import { useAllExpenses } from "@/hooks/useAllExpenses";
@@ -13,6 +13,7 @@ import { closeLine, monthCardData, ordinal } from "@/lib/monthClose";
 import { shareCard } from "@/lib/shareCard";
 import "@/components/paper/paper.css";
 import "@/components/paper/folds.css";
+import { markDiscovered } from "@/lib/discover";
 
 /**
  * The month, closed: a ticket worth keeping, and worth sending.
@@ -35,6 +36,8 @@ export function MonthCard({
   onClose: () => void;
   onSeeMonth?: () => void;
 }) {
+  // Seen it: Today's "Things to try" ticks it off.
+  useEffect(() => markDiscovered("card"), []);
   const all = useAllExpenses();
   const { settings } = useSettings();
   const { formatCurrency } = useCurrency();

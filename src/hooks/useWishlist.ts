@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { makeWish } from "@/lib/wishlist";
 import { MAX_WISHLIST } from "@/lib/validators";
 import type { WishItem } from "@/types";
+import { markDiscovered } from "@/lib/discover";
 
 /** The wishlist, kept in the workspace settings so every phone sees the same one. */
 export function useWishlist() {
@@ -17,6 +18,7 @@ export function useWishlist() {
       const item = makeWish(name, amount, crypto.randomUUID(), Date.now(), category);
       if (!item) return "Give it a name and an amount.";
       void updateSettings({ wishlist: [...items, item] });
+      markDiscovered("wish");
       return item;
     },
     [items, updateSettings],

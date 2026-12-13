@@ -121,18 +121,31 @@ describe("home — expense form morph", () => {
       const [, y1, , y2] = m![1].split(",").map(Number);
       expect(Math.max(y1, y2)).toBeLessThanOrEqual(1);
     }
-    // and the panel and its contents use them, not inline curves
-    expect(code).toContain("`clip-path ${OPEN_MS}ms ${EASE_OPEN}, background .25s ease`");
-    expect(code).toContain("`clip-path ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}`");
+    // and the colour layer and its contents use them, not inline curves
+    expect(code).toContain("`transform ${OPEN_MS}ms ${EASE_OPEN}, border-radius ${OPEN_MS}ms ${EASE_OPEN}, background .25s ease, box-shadow .3s`");
+    expect(code).toContain("`transform ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}, border-radius ${CLOSE_CLIP_MS}ms ${EASE_CLOSE}, box-shadow .15s`");
     expect(code).toContain("transform .36s .06s ${EASE_OPEN}");
+  });
+
+  test("the growth runs on the compositor: a scaled colour layer, never an animated clip-path", () => {
+    expect(code).not.toContain("clipPath");
+    expect(code).not.toContain("clip-path ${");
+    expect(code).toContain("transform: shape,");
+    expect(code).toContain('willChange: "transform"');
+    // opened in one render by the screen; the second step is the form's own
+    expect(code).toContain("setExpandedFor(key)");
+    for (const f of ["components/home/HomeScreen.tsx", "components/home/useQuickAdd.ts", "components/month/MonthScreen.tsx"]) {
+      expect(readSource(f)).not.toContain("requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)))");
+    }
   });
 
   test("the background never animates during the morph; a paper veil fades instead", () => {
     expect(code).toContain("background: color,");
     expect(code).not.toContain("restingBackground");
-    expect(code).toContain("ref={veilRef}");
-    // and the veil is pinned with the clip, so it never fades from the last origin
-    expect(code).toContain('veil.style.opacity = seed.onPaper ? "1" : "0";');
+    // and a fresh origin jumps there with no transition, so neither the
+    // colour nor the veil fades from the last origin
+    expect(code).toContain('transition: fresh ? "none"');
+    expect(code).toContain("transition: fresh\n              ? \"none\"");
   });
 
   test("the category row jumps into place instead of a second, competing animation", () => {

@@ -61,6 +61,7 @@ export function MonthScreen() {
   const roomy = useLayoutTier() !== "phone";
   /** All entries on an iPad: the entry shown in the inspector. */
   const [inspect, setInspect] = useState<string | null>(null);
+  const closeInspector = useCallback(() => setInspect(null), []);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -112,8 +113,9 @@ export function MonthScreen() {
         radius: Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 4,
         onPaper: true,
       });
-      setOpen(false);
-      requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
+      // One render opens it: the form itself draws the panel shut over
+      // the origin first and lets it grow a frame later.
+      setOpen(true);
     },
     [ledger, formatCurrency],
   );
@@ -138,8 +140,9 @@ export function MonthScreen() {
         radius: Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 14,
         onPaper: true,
       });
-      setOpen(false);
-      requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
+      // One render opens it: the form itself draws the panel shut over
+      // the origin first and lets it grow a frame later.
+      setOpen(true);
     },
     [ledger],
   );
@@ -447,7 +450,8 @@ export function MonthScreen() {
                 <MonthReceipt
                   ledger={ledger}
                   formatCurrency={formatCurrency}
-                  onPick={(e) => setInspect(e.id)}
+                  // Tapping the open entry again puts it away.
+                  onPick={(e) => setInspect((cur) => (cur === e.id ? null : e.id))}
                   onRepeat={handleRepeat}
                   onDelete={handleSwipeDelete}
                   selectedId={inspect}
@@ -462,6 +466,7 @@ export function MonthScreen() {
                   setInspect(null);
                   void handleSwipeDelete(e);
                 }}
+                onClose={closeInspector}
               />
             </div>
           ) : (
