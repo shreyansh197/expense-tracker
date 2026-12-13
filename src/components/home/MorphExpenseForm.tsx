@@ -7,7 +7,6 @@ import { getAllowanceAfter } from "@/lib/dayLedger";
 import { getDaysInMonth } from "@/lib/utils";
 import type { CategoryId, CategoryMeta } from "@/types";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
-import { markDiscovered } from "@/lib/discover";
 
 /**
  * Only the parts of a screen's ledger this form actually reads. Home and
@@ -419,7 +418,6 @@ export function MorphExpenseForm({
     if (!canAsk) return;
     const draft: FormDraft = { category, amount: value, remark: remark.trim(), day, month, year };
     setAskMounted(true);
-    markDiscovered("ask");
     setAskDraft({ amount: value, category, remark: draft.remark, label, draft });
     // Straight out, without the "discard this note?" question: the note
     // travels with the question and comes back if it is logged after all.

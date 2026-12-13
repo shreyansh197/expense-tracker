@@ -255,7 +255,7 @@ export function YouScreen() {
           </div>
           <ActionRow
             label="What's in ExpenStream"
-            sub="Everything it can do, on one page"
+            sub="Watch the half-minute tour again"
             onClick={() => window.dispatchEvent(new Event(TOUR_EVENT))}
           />
           <Row
@@ -311,8 +311,7 @@ export function YouScreen() {
           </p>
           <div className="es-set">
             <Row href="/settings/data#copy" label="Take a copy" value="Spreadsheet" />
-            <Row href="/settings/data#import" label="Bring entries in" value="From a CSV" />
-            <Row href="/settings/data#statement" label="Catch up from a statement" value="Bank CSV" />
+            <Row href="/settings/data#import" label="Bring in a CSV" value="Copy or bank" />
           </div>
           {/* Out of the card on purpose. It was one mis-tap from Take a
               copy, in the same weight, with the same arrow. */}

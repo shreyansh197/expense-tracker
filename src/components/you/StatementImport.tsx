@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useMonthContext } from "@/hooks/useMonthContext";
@@ -12,9 +12,8 @@ import { getAllowanceAfter } from "@/lib/dayLedger";
 import { subMoney, sumMoney } from "@/lib/money";
 import { buildReview, readStatement, StatementError, type ReviewRow } from "@/lib/statementImport";
 import { homeColor } from "@/components/home/palette";
-import { ActionRow, Btn, Note, Said, Sheet } from "./parts";
+import { Btn, Note, Said, Sheet } from "./parts";
 import "@/components/paper/folds.css";
-import { markDiscovered } from "@/lib/discover";
 
 /** A statement is a month or two of transactions; anything bigger is not one. */
 const MAX_FILE = 5 * 1024 * 1024;
@@ -33,8 +32,17 @@ interface Choice {
 
 const MONTH_SHORT = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
+/** What the data screen calls once it has seen the file is a statement. */
+export interface StatementReader {
+  read: (file: File) => void;
+}
+
 /**
  * Catch up from a statement: the one automation the app allows.
+ *
+ * It has no button of its own any more: Your data has one "Bring in a CSV",
+ * which looks at the file and hands a bank statement here, and a copy of
+ * the ledger to its own reader.
  *
  * The file is read here, on the phone, and never uploaded — only the
  * entries the person ticks are saved, the same way a typed one is. Every
@@ -42,7 +50,7 @@ const MONTH_SHORT = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SE
  * A row the app could not place says so ("PICK ONE") instead of quietly
  * filing it under Miscellaneous.
  */
-export function StatementImport() {
+export function StatementImport({ ref }: { ref?: Ref<StatementReader> }) {
   const { settings } = useSettings();
   const { formatCurrency } = useCurrency();
   const { ctx } = useMonthContext();
@@ -55,7 +63,6 @@ export function StatementImport() {
   const label = (id: string) => categories.find((c) => c.id === id)?.label ?? id;
   const money = (n: number) => formatCurrency(n);
 
-  const fileRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<Step>({ step: "idle" });
   const [choices, setChoices] = useState<Record<number, Choice>>({});
   const [picking, setPicking] = useState<number | null>(null);
@@ -88,6 +95,8 @@ export function StatementImport() {
     };
     reader.readAsText(file);
   };
+
+  useImperativeHandle(ref, () => ({ read }));
 
   const categoryOf = (r: ReviewRow): string => {
     const c = choices[r.key];
@@ -147,7 +156,6 @@ export function StatementImport() {
       if ((added + failed) % 20 === 0) setState({ step: "adding", done: added + failed, total: rows.length });
     }
     setState({ step: "done", added, failed });
-    if (added > 0) markDiscovered("import");
   };
 
   const close = () => {
@@ -158,23 +166,6 @@ export function StatementImport() {
 
   return (
     <>
-      <span id="statement" aria-hidden="true" style={{ display: "block", scrollMarginTop: 80 }} />
-      <ActionRow
-        label="Catch up from a statement"
-        sub="The CSV your bank gives you. Read here, never uploaded."
-        onClick={() => fileRef.current?.click()}
-      />
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".csv,.txt,text/csv,text/plain"
-        style={{ display: "none" }}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) read(f);
-          e.target.value = "";
-        }}
-      />
       {error && <Said tone="err">{error}</Said>}
 
       <Sheet open={state.step !== "idle"} onClose={close} title={state.step === "done" ? "Done" : "From the statement"}>

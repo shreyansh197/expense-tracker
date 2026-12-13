@@ -126,3 +126,18 @@ export function withDateColumn(rows: Record<string, string>[]): Record<string, s
     date: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
   }));
 }
+
+/**
+ * Is this CSV a copy of a ledger (ours, or a spreadsheet laid out like it)
+ * rather than a bank statement? A copy names its Category column; a bank
+ * never does — it has a narration and a debit and a credit instead. That
+ * one header is what decides which reader gets the file.
+ */
+export function looksLikeCopy(headerLine: string): boolean {
+  const cells = headerLine
+    .replace(/^\uFEFF/, "")
+    .split(/[,;\t]/)
+    .map((c) => c.trim().replace(/^"|"$/g, "").trim().toLowerCase());
+  const has = (name: string) => cells.includes(name);
+  return has("category") && cells.some((c) => c.includes("date")) && cells.some((c) => c.includes("amount"));
+}

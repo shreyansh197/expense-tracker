@@ -9,11 +9,11 @@ import { authFetch, getActiveWorkspaceId } from "@/lib/authClient";
 import { db, type IDBExpense } from "@/lib/db";
 import { getAllCategories } from "@/lib/categories";
 import { autoMapHeaders, convertRow, parseCSV } from "@/lib/csvImport";
-import { spanLabel, splitDuplicates, toCopyCSV, withDateColumn } from "@/lib/dataCopy";
+import { looksLikeCopy, spanLabel, splitDuplicates, toCopyCSV, withDateColumn } from "@/lib/dataCopy";
 import { wipeLocalWorkspace } from "@/lib/localWipe";
 import type { ExpenseInput } from "@/types";
 import { SubScreen } from "./SubScreen";
-import { StatementImport } from "./StatementImport";
+import { StatementImport, type StatementReader } from "./StatementImport";
 import { ActionRow, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
 
 const MAX_FILE = 10 * 1024 * 1024;
@@ -102,8 +102,24 @@ export function DataScreen() {
     setCopied(`Saved expenstream-${stamp}.csv — ${rows.length.toLocaleString()} entries.`);
   };
 
-  // ── bring entries in ──
+  // ── bring a CSV in ──
+  // One door for both kinds of file. A copy of the ledger (ours, or laid
+  // out like it) goes back in as it is; a bank statement goes to the
+  // statement reader, which guesses categories and asks about each row.
+  // There used to be two rows for this, and nobody could tell them apart.
   const fileRef = useRef<HTMLInputElement>(null);
+  const statementRef = useRef<StatementReader>(null);
+  const bringIn = async (file: File) => {
+    setReadError(null);
+    let head = "";
+    try {
+      head = (await file.slice(0, 4096).text()).split(/\r?\n/)[0] ?? "";
+    } catch {
+      return setReadError("Could not read that file.");
+    }
+    if (looksLikeCopy(head)) readFile(file);
+    else statementRef.current?.read(file);
+  };
   const [imp, setImp] = useState<Import>({ step: "idle" });
   const [readError, setReadError] = useState<string | null>(null);
 
@@ -221,19 +237,22 @@ export function DataScreen() {
           value="CSV"
           onClick={() => void takeCopy()}
         />
-        <ActionRow label="Bring entries in" sub="From a CSV. Duplicates are skipped." onClick={() => fileRef.current?.click()} />
+        <span id="import" aria-hidden="true" style={{ display: "block", scrollMarginTop: 80 }} />
+        <ActionRow
+          label="Bring in a CSV"
+          sub="A copy you saved, or your bank's statement. Read on this phone; nothing is added twice."
+          onClick={() => fileRef.current?.click()}
+        />
       </Group>
-      <Group label="Missed a week?">
-        <StatementImport />
-      </Group>
+      <StatementImport ref={statementRef} />
       <input
         ref={fileRef}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,.txt,text/csv,text/plain"
         style={{ display: "none" }}
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) readFile(f);
+          if (f) void bringIn(f);
           e.target.value = "";
         }}
       />
@@ -258,7 +277,7 @@ export function DataScreen() {
       <Sheet
         open={importing}
         onClose={() => imp.step !== "adding" && setImp({ step: "idle" })}
-        title={imp.step === "done" ? "Done" : "Bring entries in"}
+        title={imp.step === "done" ? "Done" : "From your copy"}
       >
         {imp.step === "read" && (
           <>

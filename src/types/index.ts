@@ -26,6 +26,7 @@ export interface NotificationPrefs {
   budgetAlerts: boolean;
   smartNudges?: boolean; // the 9 am "what a day can hold" figure
   billReminders?: boolean; // "due tomorrow" for recurring payments; on unless false
+  wishAlerts?: boolean; // "<a wish> fits today", once a month per wish; on unless false
   hideAmounts?: boolean; // keep figures out of notifications (Lock Screen privacy)
 }
 

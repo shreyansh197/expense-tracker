@@ -105,7 +105,7 @@ export function HomeSlipCard({ slip, formatCurrency, onDismiss, onOpenMonth }: P
               )}
             </div>
             <p style={{ margin: "5px 0 10px", fontSize: 14.5, lineHeight: 1.35, color: "var(--ink)" }}>
-              Want one reminder at 9 pm, only on days you haven&apos;t logged anything?
+              Want a note at 9 pm with what today came to — or a nudge if nothing&apos;s logged?
             </p>
             {done ? (
               <Said tone="ok">Done. You can switch it off in You.</Said>

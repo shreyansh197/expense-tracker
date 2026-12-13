@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useAllExpenses } from "@/hooks/useAllExpenses";
 import { effectiveEssentials, shareInWords, splitHadChose, toggleEssential } from "@/lib/essentials";
 import type { MonthLedger } from "./useMonthLedger";
 import "@/components/paper/folds.css";
-import { markDiscovered } from "@/lib/discover";
 
 const HOLD_MS = 450;
 
@@ -23,8 +22,6 @@ const HOLD_MS = 450;
  * hold — VoiceOver, a mouse, a keyboard.
  */
 export function HadChose({ ledger, formatCurrency }: { ledger: MonthLedger; formatCurrency: (n: number) => string }) {
-  // Seen it: Today's "Things to try" ticks it off.
-  useEffect(() => markDiscovered("hadchose"), []);
   const { settings, updateSettings } = useSettings();
   const all = useAllExpenses();
   const essentials = useMemo(

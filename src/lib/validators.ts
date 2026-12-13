@@ -95,6 +95,7 @@ export const notificationPrefsSchema = z
     budgetAlerts: z.boolean().optional(),
     smartNudges: z.boolean().optional(),
     billReminders: z.boolean().optional(),
+    wishAlerts: z.boolean().optional(),
     hideAmounts: z.boolean().optional(),
   })
   .passthrough();

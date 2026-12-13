@@ -31,7 +31,7 @@ import { MonthCard } from "@/components/close/MonthCard";
 import { MORPH_CLOSE_MS, MorphExpenseForm, type FormDraft, type FormSeed } from "./MorphExpenseForm";
 import { FIRST_RUN_EVENT } from "@/components/welcome/FirstRun";
 import { YearSlip } from "./YearSlip";
-import { TryCard } from "./TryCard";
+import { WishSlip } from "./WishSlip";
 import "@/components/paper/paper.css";
 
 /** How long the close animation runs before the panel is hidden again. */
@@ -569,8 +569,8 @@ export function HomeScreen() {
 
         {mounted && !needsBudget && ledger.isCurrentMonth && slip?.kind !== "recap" && <YearSlip />}
 
-        {/* One slip at a time: the things to try wait while another is up. */}
-        {mounted && !needsBudget && ledger.isCurrentMonth && !slip && <TryCard />}
+        {/* A wish that fits today — only when no other slip is up. */}
+        {mounted && !needsBudget && ledger.isCurrentMonth && !slip && <WishSlip formatCurrency={formatCurrency} />}
 
         {slip && slip.kind === "recap" && !needsBudget && ledger.isCurrentMonth && (
           <MonthCard

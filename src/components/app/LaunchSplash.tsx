@@ -29,8 +29,8 @@ type Phase = "boot" | "draw" | "fly" | "fade" | "gone";
  *           the month as an empty ring of dots — the same picture as the
  *           iOS launch image, so there is no dark screen and no jump.
  *   200     The month draws in, clockwise from the 1st, to today.
- *   620     Today lands with a thump; the name and the date come in.
- *   1350    The ring flies to the screen's mark — the badge in Home's
+ *   1000    Today lands with a thump; the name and the date come in.
+ *   2400    Long enough to read both, the ring flies to the screen's mark — the badge in Home's
  *           corner, or the ring on the sign-in screen — and the paper
  *           lifts away from the screen underneath. No mark (another
  *           route, still loading): it fades instead.
@@ -38,8 +38,6 @@ type Phase = "boot" | "draw" | "fly" | "fade" | "gone";
  * The mark on screen stays hidden until SPLASH_LANDED, so at the moment
  * of landing there is only ever one ring.
  */
-/** Set once the full launch animation has played on this device. */
-const SPLASH_SEEN_KEY = "expenstream-splash-seen";
 
 export function LaunchSplash() {
   const pathname = usePathname();
@@ -59,17 +57,12 @@ export function LaunchSplash() {
       land();
       return;
     }
-    // The full draw-in plays the first time the app is ever opened. After
-    // that the launch is a short fade: Apple asks apps to launch at once,
-    // and not to turn every launch into a branding moment.
-    let seen = false;
-    try {
-      seen = localStorage.getItem(SPLASH_SEEN_KEY) === "1";
-      localStorage.setItem(SPLASH_SEEN_KEY, "1");
-    } catch {
-      /* private mode: play it */
-    }
-    const reduce = seen || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+    // The whole draw-in plays on every launch (not on moving between
+    // screens) — it is the month at a glance, not a logo. It used to play
+    // only once per device, too fast to follow; now it is slow enough to
+    // read, and a tap anywhere still ends it at once. Reduced motion gets
+    // the short fade.
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
     later(() => {
       setMonth(monthProgress());
@@ -96,7 +89,7 @@ export function LaunchSplash() {
           later(() => {
             land();
             setPhase("gone");
-          }, 600);
+          }, 850);
           return;
         }
       }
@@ -108,11 +101,11 @@ export function LaunchSplash() {
       later(() => {
         land();
         setPhase("gone");
-      }, reduce ? 160 : 340);
+      }, reduce ? 160 : 400);
     };
     // Up to 1.2s more for the screen to mount its mark (a cold start
     // can still be reading the ledger); after that it simply fades.
-    later(() => tryFly(12), reduce ? 250 : 1350);
+    later(() => tryFly(12), reduce ? 250 : 2400);
 
     // Nobody has to sit through it: a tap or a key ends the splash at once.
     const skip = () => {

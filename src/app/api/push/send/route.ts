@@ -14,12 +14,15 @@ import {
   composeWeekly,
   monthKeyOf,
   pickBudgetAlert,
+  pickWishAlert,
+  judgeWishes,
+  wishContext,
   resolveMonthBudget,
   withoutAmounts,
   type BudgetAlertId,
   type ComposedPush,
 } from "@/lib/notificationDigest";
-import type { Expense, RecurringExpense } from "@/types";
+import type { Expense, RecurringExpense, WishItem } from "@/types";
 
 /**
  * POST /api/push/send
@@ -36,6 +39,9 @@ import type { Expense, RecurringExpense } from "@/types";
  *  4. Smart nudge      — 09:00 local: the per-day figure that keeps the
  *                        month inside budget
  *  5. Bill reminders   — 09:00 local, for recurring payments due tomorrow
+ *  6. Wish fits        — 10:00 local: the first thing on the wishlist that
+ *                        fits today, once a month per thing; the weekly
+ *                        digest also names what is next on the list
  *
  * Secured by CRON_SECRET header. Call every minute from cron-job.org.
  */
@@ -134,13 +140,14 @@ export async function POST(req: NextRequest) {
     rollover_history: Record<string, number> | null;
     multi_currency_enabled: boolean;
     recurring_expenses: RecurringExpense[] | null;
+    wishlist: WishItem[] | null;
   }>;
 
   try {
     workspaceRows = await prisma.$queryRawUnsafe<typeof workspaceRows>(
       `SELECT workspace_id, currency, salary::float8 AS salary, notification_prefs,
               monthly_budgets, rollover_enabled, rollover_history, multi_currency_enabled,
-              recurring_expenses
+              recurring_expenses, wishlist
        FROM workspace_settings
        WHERE notification_prefs IS NOT NULL
          AND (notification_prefs->>'enabled')::boolean = true`,
@@ -154,7 +161,7 @@ export async function POST(req: NextRequest) {
   // still dispatch any due retries persisted by earlier ticks (see dispatch step).
 
   // ── Which workspaces have something due this minute ───────────
-  type Due = { evening: boolean; weekly: boolean; budget: boolean; morning: boolean; bills: boolean };
+  type Due = { evening: boolean; weekly: boolean; budget: boolean; morning: boolean; bills: boolean; wish: boolean };
   const due = new Map<string, { row: (typeof workspaceRows)[number]; local: Date; due: Due }>();
 
   for (const row of workspaceRows) {
@@ -172,8 +179,11 @@ export async function POST(req: NextRequest) {
       morning: !!prefs.smartNudges && t === "09:00",
       // On unless switched off: bill reminders predate the switch.
       bills: prefs.billReminders !== false && t === "09:00" && (row.recurring_expenses?.length ?? 0) > 0,
+      // On unless switched off, like bills: someone who keeps a wishlist
+      // wants to hear when a thing on it fits.
+      wish: prefs.wishAlerts !== false && t === "10:00" && (row.wishlist?.length ?? 0) > 0,
     };
-    if (d.weekly || d.evening || d.budget || d.morning || d.bills) {
+    if (d.weekly || d.evening || d.budget || d.morning || d.bills || d.wish) {
       due.set(row.workspace_id, { row, local, due: d });
     }
   }
@@ -219,16 +229,16 @@ export async function POST(req: NextRequest) {
       latest + 1,
     );
 
-    // Budget alerts already sent this month, read back from the delivery log.
+    // Budget and wishlist alerts already sent this month, read back from the delivery log.
     const sentTags = new Map<string, Set<string>>();
-    if ([...due.values()].some((v) => v.due.budget)) {
+    if ([...due.values()].some((v) => v.due.budget || v.due.wish)) {
       const rows = await prisma.$queryRawUnsafe<Array<{ workspace_id: string; payload: string }>>(
         `SELECT s.workspace_id, d.payload
          FROM push_deliveries d
          JOIN push_subscriptions s ON s.id = d.subscription_id
          WHERE s.workspace_id = ANY($1::uuid[])
            AND d.created_at > now() - interval '45 days'
-           AND d.payload LIKE '%"type":"budget-alert"%'`,
+           AND (d.payload LIKE '%"type":"budget-alert"%' OR d.payload LIKE '%"type":"wish-fits"%')`,
         ids,
       );
       for (const r of rows) {
@@ -278,19 +288,26 @@ export async function POST(req: NextRequest) {
 
       const month = local.getMonth() + 1;
       const year = local.getFullYear();
-      const budget = resolveMonthBudget(
-        {
-          salary: Number(row.salary) || 0,
-          monthlyBudgets: row.monthly_budgets,
-          rolloverEnabled: row.rollover_enabled,
-          rolloverHistory: row.rollover_history,
-        },
-        month,
-        year,
-      );
+      const budgetSettings = {
+        salary: Number(row.salary) || 0,
+        monthlyBudgets: row.monthly_budgets,
+        rolloverEnabled: row.rollover_enabled,
+        rolloverHistory: row.rollover_history,
+      };
+      const budget = resolveMonthBudget(budgetSettings, month, year);
       const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });
+      // The wishlist, answered the way the app answers it — only when a
+      // push that mentions it is due.
+      const wishes =
+        (d.weekly || d.wish) && budget > 0 && (row.wishlist?.length ?? 0) > 0
+          ? judgeWishes(row.wishlist ?? [], wishContext(picture, expenses, (m, y) => resolveMonthBudget(budgetSettings, m, y)))
+          : [];
 
-      if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency));
+      if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency, wishes));
+      if (d.wish) {
+        const w = pickWishAlert(wishes, picture, currency, sentTags.get(wid) ?? new Set(), local);
+        if (w) push(wid, w);
+      }
       if (d.evening) push(wid, composeEvening(picture, local.getDate(), expenses, currency));
       if (d.morning) {
         const m = composeMorning(picture, local, currency);

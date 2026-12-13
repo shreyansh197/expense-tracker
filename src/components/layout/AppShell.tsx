@@ -13,6 +13,8 @@ import { FirstRun, FIRST_RUN_EVENT, TOUR_EVENT } from "@/components/welcome/Firs
 import { PinUnlock } from "@/components/welcome/PinUnlock";
 import { waitForFirstPull } from "@/lib/syncEngine";
 import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
+import { readStorySeen, subscribeStorySeen, markStorySeen } from "@/lib/features";
+import { db } from "@/lib/db";
 import "@/components/paper/paper.css";
 
 /** Set once the first-run budget question has been answered or skipped.
@@ -96,6 +98,11 @@ export function AppShell({ children }: AppShellProps) {
   const [setupPinned, setSetupPinned] = useState(false);
   /** The opening page on its own, from You → What's in ExpenStream. */
   const [touring, setTouring] = useState(false);
+  /** Whether this device has shown the story yet. */
+  const storySeen = useSyncExternalStore(subscribeStorySeen, readStorySeen, () => true);
+  /** A brand-new account that skipped the questions (its budget came from
+   *  the sign-in screen) still gets the story once. */
+  const [storyDue, setStoryDue] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
 
   // First run: asked once per device, and never of someone who already has
@@ -143,6 +150,29 @@ export function AppShell({ children }: AppShellProps) {
       markSetupSeen();
     }
   }, [hydrated, isAuthenticated, updateSettings]);
+
+  // The story is for someone new, on their first sign-in. Someone who
+  // needs the questions gets it as the questions' first page. Otherwise,
+  // once the account's entries have arrived: none at all means a new
+  // account, so show it; any means a returning person on a new device,
+  // who doesn't need telling — mark it seen.
+  useEffect(() => {
+    if (!hydrated || !isAuthenticated || storySeen || needsSetup) return;
+    let live = true;
+    void Promise.race([waitForFirstPull(), new Promise((r) => setTimeout(r, 10_000))])
+      .then(() => db.expenses.count())
+      .then((n) => {
+        if (!live) return;
+        if (n === 0) setStoryDue(true);
+        else markStorySeen();
+      })
+      .catch(() => {
+        /* no local store: skip it */
+      });
+    return () => {
+      live = false;
+    };
+  }, [hydrated, isAuthenticated, storySeen, needsSetup]);
 
   useEffect(() => onWorkspaceAccessDenied(() => setAccessDenied(true)), []);
 
@@ -206,7 +236,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {needsSetup && (
         <FirstRun
-          start={setupAsked ? "setup" : "intro"}
+          start={setupAsked || storySeen ? "setup" : "intro"}
           onCommit={() => setSetupPinned(true)}
           onDone={() => {
             setSetupPinned(false);
@@ -216,6 +246,7 @@ export function AppShell({ children }: AppShellProps) {
         />
       )}
 
+      {storyDue && !storySeen && !needsSetup && <FirstRun start="story" onDone={() => setStoryDue(false)} />}
       {touring && !needsSetup && <FirstRun start="tour" onDone={() => setTouring(false)} />}
 
       {pinLock.isLocked && (

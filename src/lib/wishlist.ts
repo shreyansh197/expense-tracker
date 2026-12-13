@@ -129,3 +129,18 @@ export function verdictWords(
     ],
   };
 }
+
+/** Where a bought wish is logged: its own category if it still exists, else Shopping. */
+export function wishCategory(item: WishItem, categoryIds: readonly string[]): string {
+  return item.category && categoryIds.includes(item.category) ? item.category : "shopping";
+}
+
+/** The key that says "told about this wish this month" — on Today and in a push alike. */
+export function wishMonthKey(id: string, month: number, year: number): string {
+  return `${id}@${year}-${String(month).padStart(2, "0")}`;
+}
+
+/** The first wish that fits today and hasn't been shown this month, if any. */
+export function wishToShow(verdicts: readonly WishVerdict[], shown: ReadonlySet<string>, month: number, year: number): WishVerdict | null {
+  return verdicts.find((v) => v.fold === "go" && !shown.has(wishMonthKey(v.item.id, month, year))) ?? null;
+}

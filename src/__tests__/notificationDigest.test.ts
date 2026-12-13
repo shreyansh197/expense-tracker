@@ -71,8 +71,8 @@ describe("pickBudgetAlert", () => {
     const p = buildMonthPicture({ expenses: steady(1800, 15), recurring: [], budget: 40000, month: 12, year: 2026, now: DEC_15_NOON });
     const a = pickBudgetAlert(p, "INR", none)!;
     expect(a.id).toBe("pace-over");
-    expect(a.title).toBe("December is heading over budget");
-    expect(a.body).toMatch(/ends near ₹5[0-9],[0-9]00, about ₹1[0-9],[0-9]00 over your ₹40,000 budget/);
+    expect(a.title).toBe("December is heading over");
+    expect(a.body).toMatch(/ends near ₹5[0-9],[0-9]00 — about ₹1[0-9],[0-9]00 past your ₹40,000/);
     expect(a.body).toMatch(/Keeping to ₹[\d,]+ a day brings it back inside/);
     // 27,000 of 40,000 is under 75%, so that alert stays armed.
     expect(a.settles).toEqual(["pace-over"]);
@@ -88,7 +88,7 @@ describe("pickBudgetAlert", () => {
     const p = buildMonthPicture({ expenses: steady(1700, 15), recurring: [rent], budget: 40000, month: 12, year: 2026, now: DEC_15_NOON });
     const a = pickBudgetAlert(p, "INR", none)!;
     expect(a.id).toBe("pace-over");
-    expect(a.body).toBe("₹25,500 spent plus ₹15,000 of bills still due puts December ₹500 over ₹40,000.");
+    expect(a.body).toBe("₹25,500 spent and ₹15,000 of bills still to come already takes December ₹500 past ₹40,000.");
   });
 
   test("75% with an on-track forecast says so", () => {
@@ -99,15 +99,15 @@ describe("pickBudgetAlert", () => {
     });
     const a = pickBudgetAlert(p, "INR", new Set(["pace-over"]))!;
     expect(a.id).toBe("spent-75");
-    expect(a.title).toBe("75% of December's budget used");
-    expect(a.body.startsWith("75% of ₹40,000 spent with 17 days left.")).toBe(true);
+    expect(a.title).toBe("75% of December is spent");
+    expect(a.body.startsWith("₹30,000 of ₹40,000, with 17 days to go.")).toBe(true);
   });
 
   test("over budget beats everything and settles the rest", () => {
     const p = buildMonthPicture({ expenses: steady(3000, 15), recurring: [rent], budget: 40000, month: 12, year: 2026, now: DEC_15_NOON });
     const a = pickBudgetAlert(p, "INR", none)!;
     expect(a.id).toBe("over");
-    expect(a.body).toBe("You're ₹5,000 past your ₹40,000 budget with 17 days to go. ₹15,000 of bills is still due.");
+    expect(a.body).toBe("₹5,000 past your ₹40,000, with 17 days to go. ₹15,000 of bills is still to come.");
     expect(a.settles).toEqual(["over", "pace-over", "spent-75"]);
   });
 
@@ -128,15 +128,15 @@ describe("scheduled messages", () => {
     const ex = [...steady(800, 14), exp(15, 1000), exp(15, 240)];
     const p = buildMonthPicture({ expenses: ex, recurring: [], budget: 31000, month: 12, year: 2026, now: new Date(2026, 11, 15, 21) });
     const m = composeEvening(p, 15, ex, "INR");
-    expect(m.title).toBe("Today: ₹1,240");
-    expect(m.body).toBe("2 entries, ₹240 over your ₹1,000 day.");
+    expect(m.title).toBe("Today came to ₹1,240");
+    expect(m.body).toBe("2 entries — ₹240 over your ₹1,000 day. The days left take a little less.");
     expect(m.url).toBe("/");
   });
 
   test("evening: nudges when nothing is logged", () => {
     const ex = steady(800, 14);
     const p = buildMonthPicture({ expenses: ex, recurring: [], budget: 31000, month: 12, year: 2026, now: new Date(2026, 11, 15, 21) });
-    expect(composeEvening(p, 15, ex, "INR").title).toBe("Nothing logged today");
+    expect(composeEvening(p, 15, ex, "INR").title).toBe("Nothing on paper today");
   });
 
   test("weekly: week against week, and the month's pace", () => {
@@ -145,13 +145,14 @@ describe("scheduled messages", () => {
     const p = buildMonthPicture({ expenses: ex, recurring: [], budget: 40000, month: 12, year: 2026, now: sun });
     const m = composeWeekly(p, ex, sun, "INR");
     expect(m.body).toMatch(/^₹7,000 this week, the same as last week\. December is on pace for about ₹3[01],[0-9]00 of ₹40,000\.$/);
+    expect(m.title).toBe("Your week on paper");
     expect(m.url).toBe("/analytics");
   });
 
   test("morning: the Month screen's per-day figure; silent once over", () => {
     const ok = buildMonthPicture({ expenses: steady(1000, 14), recurring: [], budget: 40000, month: 12, year: 2026, now: new Date(2026, 11, 15, 9) });
     const m = composeMorning(ok, new Date(2026, 11, 15, 9), "INR")!;
-    expect(m.title).toBe(`₹${(Math.round(ok.spine.freePerDay)).toLocaleString("en-IN")} a day`);
+    expect(m.title).toBe(`₹${(Math.round(ok.spine.freePerDay)).toLocaleString("en-IN")} is yours today`);
     const over = buildMonthPicture({ expenses: steady(3000, 14), recurring: [], budget: 40000, month: 12, year: 2026, now: new Date(2026, 11, 15, 9) });
     expect(composeMorning(over, new Date(2026, 11, 15, 9), "INR")).toBeNull();
   });
@@ -160,7 +161,8 @@ describe("scheduled messages", () => {
     const first = { ...rent, day: 1 };
     const out = composeBills([first], [], new Date(2026, 11, 31, 9), "INR");
     expect(out).toHaveLength(1);
-    expect(out[0].body).toBe("Rent, ₹15,000.");
+    expect(out[0].title).toBe("Due tomorrow: Rent");
+    expect(out[0].body).toBe("₹15,000. It's already counted in today's figure.");
     expect(out[0].tag).toBe("bill-reminder-r1-2027-01-01");
     const logged = composeBills([first], [exp(1, 15000, 1, 2027, { recurringId: "r1" })], new Date(2026, 11, 31, 9), "INR");
     expect(logged).toHaveLength(0);

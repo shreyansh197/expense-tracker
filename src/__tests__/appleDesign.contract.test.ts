@@ -91,10 +91,12 @@ describe("motion and time (HIG: let people cancel; avoid short timers)", () => {
 });
 
 describe("second pass: the rest of the guidelines", () => {
-  test("Launching: the full animation plays once, then launches are quick", () => {
+  test("Launching: the month draws in on every launch, slow enough to read, and a tap ends it", () => {
     const splash = read("components/app/LaunchSplash.tsx");
-    expect(splash).toContain('const SPLASH_SEEN_KEY = "expenstream-splash-seen";');
-    expect(splash).toMatch(/const reduce = seen \|\|/);
+    expect(splash).not.toContain("SPLASH_SEEN_KEY");
+    expect(splash).toContain('const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;');
+    expect(splash).toContain("later(() => tryFly(12), reduce ? 250 : 2400);");
+    expect(splash).toContain('window.addEventListener("pointerdown", skip, { once: true });');
   });
   test("Sheets: swipe down closes, and typed text is not thrown away silently", () => {
     const parts = read("components/you/parts.tsx");
@@ -166,12 +168,12 @@ describe("third pass: what was left over", () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { withoutAmounts } = require("@/lib/notificationDigest");
     const base = { tag: "t", url: "/" };
-    for (const type of ["evening-reminder", "weekly-digest", "smart-nudge", "bill-reminder", "budget-alert", "something-new"]) {
+    for (const type of ["evening-reminder", "weekly-digest", "smart-nudge", "bill-reminder", "budget-alert", "wish-fits", "something-new"]) {
       const out = withoutAmounts({ ...base, type, title: "Today: ₹1,240", body: "Rent, ₹18,000. 3 entries, ₹240 over." });
       expect(out.title + out.body).not.toMatch(/\d/);
       expect(out.tag).toBe("t");
     }
-    const quiet = { ...base, type: "evening-reminder", title: "Nothing logged today", body: "December's forecast is running on yesterday's numbers." };
+    const quiet = { ...base, type: "evening-reminder", title: "Nothing on paper today", body: "Spent something? Log it now — tomorrow's figure is worked out from today's." };
     expect(withoutAmounts(quiet)).toEqual(quiet);
   });
   test("Search reaches every month", () => {

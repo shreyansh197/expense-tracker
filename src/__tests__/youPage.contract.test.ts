@@ -31,7 +31,7 @@ describe("the You page", () => {
   test("delete is out of the card", () => {
     // It was one mis-tap from Take a copy, in the same weight with the
     // same arrow.
-    const card = you.indexOf("Bring entries in");
+    const card = you.indexOf("Bring in a CSV");
     const del = you.indexOf("Delete everything");
     expect(del).toBeGreaterThan(card);
     expect(you.slice(card, del)).toContain("</div>");

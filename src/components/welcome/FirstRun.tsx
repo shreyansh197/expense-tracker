@@ -12,9 +12,8 @@ import { schedule } from "@/lib/recurring";
 import { addMoney, fromMinor, subMoney, sumMoney, toMinor } from "@/lib/money";
 import { FIXED_SUGGESTIONS, categoryForFixed, cleanName, dayOfMonth } from "@/lib/fixedCosts";
 import { AmountField, Btn, Field } from "@/components/you/parts";
-import { reopenDiscover } from "@/lib/discover";
 import { FeatureStory, PencilTitle } from "./FeatureStory";
-import { FEATURES } from "@/lib/discover";
+import { FEATURES, markStorySeen } from "@/lib/features";
 import type { CategoryMeta, RecurringExpense } from "@/types";
 import "@/components/paper/paper.css";
 import "@/components/paper/folds.css";
@@ -34,11 +33,15 @@ export const FIRST_RUN_EVENT = "es:first-run";
 export const TOUR_EVENT = "es:tour";
 
 /**
- * Where it opens. "intro" is a new person: what they are getting first,
- * then the three questions. "setup" is Today's "no budget yet" asking for
- * the questions again. "tour" is the opening page alone, from You.
+ * Where it opens.
+ *   intro  A new person with no budget yet: the story, then the questions.
+ *   story  A new person who gave their budget on the sign-in screen: the
+ *          story alone, then straight in.
+ *   setup  The questions alone — Today's "no budget yet", or anyone who
+ *          has already seen the story on this device.
+ *   tour   The story alone, from You → "What's in ExpenStream".
  */
-export type FirstRunStart = "intro" | "setup" | "tour";
+export type FirstRunStart = "intro" | "story" | "setup" | "tour";
 
 function ordinalDay(d: number): string {
   const s = d % 100 >= 11 && d % 100 <= 13 ? "TH" : (["TH", "ST", "ND", "RD"][d % 10] ?? "TH");
@@ -61,7 +64,10 @@ function ordinalDay(d: number): string {
  * can work the rest out, and the third screen shows it doing so with the
  * same arithmetic Today uses, so the number never changes on arrival.
  */
-export function FirstRun({ onDone, onCommit, start = "intro" }: { onDone: () => void; onCommit?: () => void; start?: FirstRunStart }) {
+export function FirstRun({ onDone, onCommit, start: startProp = "intro" }: { onDone: () => void; onCommit?: () => void; start?: FirstRunStart }) {
+  // Fixed for this showing: leaving the story marks it seen, which would
+  // otherwise turn "intro" into "setup" halfway through.
+  const [start] = useState(startProp);
   const { settings, updateSettings } = useSettings();
   const { user } = useAuth();
   const router = useRouter();
@@ -191,7 +197,11 @@ export function FirstRun({ onDone, onCommit, start = "intro" }: { onDone: () => 
               <PencilTitle text={FEATURES[scene].title} />
             </div>
             <p className="es-fr-note" style={{ margin: "0 0 16px", fontSize: 14, lineHeight: 1.45, color: "var(--ink-3)" }}>
-              {start === "tour" ? "Tap for the next one, hold to pause." : "Half a minute to watch, then three quick questions."}
+              {start === "tour"
+                ? "Tap for the next one, hold to pause."
+                : start === "story"
+                  ? "Half a minute to watch, then you're in."
+                  : "Half a minute to watch, then three quick questions."}
             </p>
             <div className="es-fr-paper">
               <FeatureStory onScene={setScene} />
@@ -200,25 +210,38 @@ export function FirstRun({ onDone, onCommit, start = "intro" }: { onDone: () => 
             <div className="es-fr-gap" style={{ flex: 1, minHeight: 24 }} />
             <div className="es-fr-act" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {start === "tour" ? (
+                <Btn kind="ink" onClick={onDone}>
+                  Back to the app
+                </Btn>
+              ) : start === "story" ? (
+                <Btn
+                  kind="ink"
+                  onClick={() => {
+                    markStorySeen();
+                    onDone();
+                  }}
+                >
+                  Take me to today
+                </Btn>
+              ) : (
                 <>
-                  <Btn kind="ink" onClick={onDone}>
-                    Back to the app
+                  <Btn
+                    kind="ink"
+                    onClick={() => {
+                      markStorySeen();
+                      setStep(1);
+                    }}
+                  >
+                    Set up my month
                   </Btn>
                   <Btn
                     onClick={() => {
-                      reopenDiscover();
-                      onDone();
+                      markStorySeen();
+                      skip();
                     }}
                   >
-                    Show &ldquo;Things to try&rdquo; on Today
+                    I&apos;ll look around first
                   </Btn>
-                </>
-              ) : (
-                <>
-                  <Btn kind="ink" onClick={() => setStep(1)}>
-                    Set up my month
-                  </Btn>
-                  <Btn onClick={skip}>I&apos;ll look around first</Btn>
                 </>
               )}
             </div>

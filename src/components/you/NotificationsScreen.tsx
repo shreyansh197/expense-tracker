@@ -6,15 +6,16 @@ import { SubScreen } from "./SubScreen";
 import { ControlRow, Group, Note, Switch } from "./parts";
 import { useEveningNudge } from "./useEveningNudge";
 
-type Kind = "eveningReminder" | "weeklyDigest" | "budgetAlerts" | "smartNudges" | "billReminders";
+type Kind = "eveningReminder" | "weeklyDigest" | "budgetAlerts" | "smartNudges" | "billReminders" | "wishAlerts";
 
 /** Each kind of notification, said the way it will read when it arrives. */
 const KINDS: { key: Kind; label: string; sub: string; fallback: boolean }[] = [
-  { key: "eveningReminder", label: "Evening summary", sub: "9 pm: today's total, or a note if nothing was logged", fallback: true },
-  { key: "weeklyDigest", label: "Your week", sub: "Sunday evening, in place of the summary", fallback: false },
-  { key: "budgetAlerts", label: "Budget alerts", sub: "At three-quarters spent, and if the month goes over", fallback: true },
-  { key: "smartNudges", label: "Morning figure", sub: "9 am: what a day can hold and stay inside budget", fallback: false },
-  { key: "billReminders", label: "Bills due tomorrow", sub: "9 am, the day before a recurring payment", fallback: true },
+  { key: "smartNudges", label: "Today's figure", sub: "9 am: what is yours to spend today", fallback: false },
+  { key: "billReminders", label: "Bills due tomorrow", sub: "9 am, the day before a repeating payment", fallback: true },
+  { key: "wishAlerts", label: "When a wish fits", sub: "10 am, once a month for each thing on your wishlist", fallback: true },
+  { key: "budgetAlerts", label: "The month's news", sub: "Noon: three-quarters spent, heading over, or over", fallback: true },
+  { key: "eveningReminder", label: "Evening, on paper", sub: "9 pm: what today came to, or a note if nothing was logged", fallback: true },
+  { key: "weeklyDigest", label: "Your week on paper", sub: "Sunday evening, with what's next on your wishlist", fallback: false },
 ];
 
 /**

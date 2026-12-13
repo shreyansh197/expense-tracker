@@ -1,6 +1,11 @@
 /**
  * What the app says in a notification, and when a budget alert is due.
  *
+ * The voice is the app's own: the month is paper you write on, today has
+ * a figure, a wish either fits or waits for its month. Short, plain, and
+ * always ending on what the number means for the days left — never a
+ * scolding, never a percentage without the money beside it.
+ *
  * Every figure here comes from the same model the Month screen draws
  * (`forecastMonth` + `getMonthSpine`), so a push never disagrees with the
  * screen it opens. The module is pure — no React, no Dexie, no Prisma — so
@@ -13,7 +18,8 @@
  * usually one.
  */
 
-import type { Expense, RecurringExpense } from "@/types";
+import type { Expense, RecurringExpense, WishItem } from "@/types";
+import { judgeWish, sortVerdicts, typicalMonthlySurplus, monthName as wishMonthName, type MonthContext, type WishVerdict } from "@/lib/wishlist";
 import { addMoney, subMoney, sumMoney } from "@/lib/money";
 import { formatCurrency } from "@/lib/utils";
 import { getEvenDailyShare, getPlannedByDay } from "@/lib/dayLedger";
@@ -178,15 +184,17 @@ export interface ComposedPush {
 export function withoutAmounts(c: ComposedPush): ComposedPush {
   switch (c.type) {
     case "evening-reminder":
-      return c.title === "Nothing logged today" ? c : { ...c, title: "Today's summary", body: "Today's spending is added up." };
+      return c.title === NOTHING_TODAY ? c : { ...c, title: "Today, added up", body: "Open the app to see how the day went." };
     case "weekly-digest":
-      return { ...c, title: "Your week", body: "This week's summary is ready." };
+      return { ...c, title: "Your week on paper", body: "The week is added up, and the month's pace with it." };
     case "smart-nudge":
-      return { ...c, title: "This morning", body: "Today's daily figure is ready." };
+      return { ...c, title: "Today's figure is ready", body: "What today can hold, worked out for the days left." };
     case "bill-reminder":
-      return { ...c, title: "Due tomorrow", body: "A recurring payment is due." };
+      return { ...c, title: "A bill is due tomorrow", body: "It is already counted in today's figure." };
     case "budget-alert":
-      return { ...c, title: "Budget update", body: "There is news about this month's budget." };
+      return { ...c, title: "News about this month", body: "Open the app to see where the month stands." };
+    case "wish-fits":
+      return { ...c, title: "Something on your wishlist fits", body: "Open your wishlist to see which." };
     default:
       return { ...c, title: "ExpenStream", body: "There is something new." };
   }
@@ -239,12 +247,12 @@ export function pickBudgetAlert(
 
   if (isOver && !sent.has("over")) {
     const by = subMoney(f.spent, budget);
-    const rest = f.remainingDays > 0 ? ` with ${days(daysLeft(f))} to go` : "";
-    const bills = f.committedToCome > 0 ? ` ${$(f.committedToCome)} of bills is still due.` : "";
+    const rest = f.remainingDays > 0 ? `, with ${days(daysLeft(f))} to go` : "";
+    const bills = f.committedToCome > 0 ? ` ${$(f.committedToCome)} of bills is still to come.` : "";
     return make(
       "over",
-      `${mon} is over budget`,
-      `You're ${$(by)} past your ${$(budget)} budget${rest}.${bills}`,
+      `${mon} has gone over`,
+      `${$(by)} past your ${$(budget)}${rest}.${bills}`,
       ["over", "pace-over", "spent-75"],
     );
   }
@@ -254,7 +262,7 @@ export function pickBudgetAlert(
     let body: string;
     if (certain > budget) {
       // Not a forecast any more: the bills alone take it over.
-      body = `${$(f.spent)} spent plus ${$(f.committedToCome)} of bills still due puts ${mon} ${$(subMoney(certain, budget))} over ${$(budget)}.`;
+      body = `${$(f.spent)} spent and ${$(f.committedToCome)} of bills still to come already takes ${mon} ${$(subMoney(certain, budget))} past ${$(budget)}.`;
     } else {
       const end = roughly(f.projected);
       const over = roughly(subMoney(f.projected, budget));
@@ -262,26 +270,26 @@ export function pickBudgetAlert(
         spine.freePerDay > 0
           ? ` Keeping to ${$(spine.freePerDay)} a day brings it back inside.`
           : "";
-      body = `At this pace ${mon} ends near ${$(end)}, about ${$(over)} over your ${$(budget)} budget.${room}`;
+      body = `At this pace it ends near ${$(end)} — about ${$(over)} past your ${$(budget)}.${room}`;
     }
-    return make("pace-over", `${mon} is heading over budget`, body, at75 ? ["pace-over", "spent-75"] : ["pace-over"]);
+    return make("pace-over", `${mon} is heading over`, body, at75 ? ["pace-over", "spent-75"] : ["pace-over"]);
   }
 
   if (at75 && !sent.has("spent-75")) {
     const pct = Math.min(99, Math.floor((100 * f.spent) / budget));
-    const lead = `${pct}% of ${$(budget)} spent with ${days(daysLeft(f))} left.`;
+    const lead = `${$(f.spent)} of ${$(budget)}, with ${days(daysLeft(f))} to go.`;
     let tail = "";
     if (f.confidence !== "low" && f.remainingDays > 0) {
       if (f.high <= budget) {
-        tail = ` You're on track to finish near ${$(roughly(f.projected))}, inside budget.`;
+        tail = ` On track to finish near ${$(roughly(f.projected))} — inside.`;
       } else if (f.projected <= budget) {
-        tail = ` It's likely to finish near ${$(roughly(f.projected))}, close to the line.`;
+        tail = ` Likely to finish near ${$(roughly(f.projected))}, close to the line.`;
       } else {
         const room = spine.freePerDay > 0 ? ` ${$(spine.freePerDay)} a day keeps it inside.` : "";
         tail = ` At this pace it ends near ${$(roughly(f.projected))}.${room}`;
       }
     }
-    return make("spent-75", `${pct}% of ${mon}'s budget used`, lead + tail, ["spent-75"]);
+    return make("spent-75", `${pct}% of ${mon} is spent`, lead + tail, ["spent-75"]);
   }
 
   return null;
@@ -293,7 +301,10 @@ function isLive(e: Expense): boolean {
   return !e.deletedAt;
 }
 
-/** Evening reminder: what today looks like, or a nudge to log it. */
+/** The evening title when nothing was logged; kept as-is even with amounts hidden. */
+export const NOTHING_TODAY = "Nothing on paper today";
+
+/** Evening reminder: what today came to and what it does to the days left, or a nudge to log it. */
 export function composeEvening(p: MonthPicture, today: number, expenses: readonly Expense[], currency: string): ComposedPush {
   const $ = (n: number) => moneyText(n, currency);
   const todays = expenses.filter((e) => isLive(e) && e.year === p.year && e.month === p.month && e.day === today);
@@ -303,24 +314,35 @@ export function composeEvening(p: MonthPicture, today: number, expenses: readonl
   if (todays.length === 0) {
     return {
       ...base,
-      title: "Nothing logged today",
-      body: `${p.monthLabel}'s forecast is running on yesterday's numbers.`,
+      title: NOTHING_TODAY,
+      body: "Spent something? Log it now — tomorrow's figure is worked out from today's.",
     };
   }
   const entries = todays.length === 1 ? "1 entry" : `${todays.length} entries`;
   let compare = "";
   if (p.dailyShare > 0) {
     const diff = subMoney(p.dailyShare, total);
+    const rest = p.forecast.remainingDays > 0;
     compare =
-      diff >= 0
-        ? `, ${$(diff)} under your ${$(p.dailyShare)} day`
-        : `, ${$(-diff)} over your ${$(p.dailyShare)} day`;
+      diff === 0
+        ? ` — exactly your ${$(p.dailyShare)} day.`
+        : diff > 0
+          ? ` — ${$(diff)} under your ${$(p.dailyShare)} day.${rest ? " It spreads over the days left." : ""}`
+          : ` — ${$(-diff)} over your ${$(p.dailyShare)} day.${rest ? " The days left take a little less." : ""}`;
+  } else {
+    compare = ".";
   }
-  return { ...base, title: `Today: ${$(total)}`, body: `${entries}${compare}.` };
+  return { ...base, title: `Today came to ${$(total)}`, body: `${entries}${compare}` };
 }
 
 /** Sunday digest: this week against last, and where the month is heading. */
-export function composeWeekly(p: MonthPicture, expenses: readonly Expense[], now: Date, currency: string): ComposedPush {
+export function composeWeekly(
+  p: MonthPicture,
+  expenses: readonly Expense[],
+  now: Date,
+  currency: string,
+  wishes: readonly WishVerdict[] = [],
+): ComposedPush {
   const $ = (n: number) => moneyText(n, currency);
   const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const t = dayStart(now);
@@ -336,7 +358,7 @@ export function composeWeekly(p: MonthPicture, expenses: readonly Expense[], now
   let first = `${$(thisWeek)} this week`;
   if (lastWeek > 0) {
     const d = subMoney(thisWeek, lastWeek);
-    first += d === 0 ? ", the same as last week" : `, ${$(Math.abs(d))} ${d > 0 ? "more" : "less"} than last week`;
+    first += d === 0 ? ", the same as last week" : `, ${$(Math.abs(d))} ${d > 0 ? "more" : "less"} than the week before`;
   }
   first += ".";
 
@@ -350,7 +372,13 @@ export function composeWeekly(p: MonthPicture, expenses: readonly Expense[], now
     second = ` ${p.monthLabel} is on pace for about ${$(roughly(f.projected))}, ${$(roughly(subMoney(f.projected, p.budget)))} over ${$(p.budget)}.`;
   }
   const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return { title: "Your week", body: first + second, tag: `weekly-digest-${ymd}`, url: "/analytics", type: "weekly-digest" };
+  return {
+    title: "Your week on paper",
+    body: first + second + wishLine(wishes, now),
+    tag: `weekly-digest-${ymd}`,
+    url: "/analytics",
+    type: "weekly-digest",
+  };
 }
 
 /** Morning: today's room, the same per-day figure the Month screen shows. */
@@ -358,11 +386,11 @@ export function composeMorning(p: MonthPicture, now: Date, currency: string): Co
   const f = p.forecast;
   if (p.budget <= 0 || p.spine.overBy > 0 || p.spine.freePerDay <= 0 || f.remainingDays === 0) return null;
   const $ = (n: number) => moneyText(n, currency);
-  const bills = f.committedToCome > 0 ? ` That's after ${$(f.committedToCome)} of bills still to come.` : "";
+  const bills = f.committedToCome > 0 ? ` ${$(f.committedToCome)} of bills is already set aside.` : "";
   const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return {
-    title: `${$(p.spine.freePerDay)} a day`,
-    body: `That's what keeps ${p.monthLabel} inside budget, with ${days(f.remainingDays)} after today.${bills}`,
+    title: `${$(p.spine.freePerDay)} is yours today`,
+    body: `That keeps ${p.monthLabel} inside, with ${days(f.remainingDays)} after today.${bills}`,
     tag: `smart-nudge-morning-${ymd}`,
     url: "/",
     type: "smart-nudge",
@@ -388,13 +416,88 @@ export function composeBills(
   const ymd = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   return items.map(({ recurring: r }) => {
     const amount = formatCurrency(r.amount, currency);
-    const what = r.remark?.trim() || "A recurring payment";
+    const what = r.remark?.trim() || "A repeating payment";
     return {
-      title: "Due tomorrow",
-      body: `${what}, ${amount}.`,
+      title: `Due tomorrow: ${what}`,
+      body: `${amount}. It's already counted in today's figure.`,
       tag: `bill-reminder-${r.id}-${ymd}`,
       url: "/",
       type: "bill-reminder",
     };
   });
+}
+
+// ── The wishlist ────────────────────────────────────────────────────
+
+/**
+ * The month as the wishlist weighs things against it: this month's
+ * picture, and what an ordinary past month has left over. The same
+ * MonthContext the app builds in useMonthContext, from the same model.
+ */
+export function wishContext(
+  p: MonthPicture,
+  expenses: readonly Expense[],
+  budgetOf: (month: number, year: number) => number,
+  lookback = 6,
+): MonthContext {
+  const past: { budget: number; total: number; count: number }[] = [];
+  for (let i = lookback; i >= 1; i--) {
+    const d = new Date(p.year, p.month - 1 - i, 1);
+    const m = d.getMonth() + 1;
+    const y = d.getFullYear();
+    const rows = expenses.filter((e) => e.month === m && e.year === y && !e.deletedAt);
+    past.push({ budget: budgetOf(m, y), total: sumMoney(rows.map((e) => e.amount)), count: rows.length });
+  }
+  return { spine: p.spine, forecast: p.forecast, month: p.month, year: p.year, typicalMonthlySurplus: typicalMonthlySurplus(past) };
+}
+
+/** Every wish, answered against the month, nearest first. */
+export function judgeWishes(items: readonly WishItem[], ctx: MonthContext): WishVerdict[] {
+  return sortVerdicts(items.map((i) => judgeWish(i, ctx)));
+}
+
+/** One tag per wish per month: told once a month at most, and the server dedupes on it. */
+export function wishTag(id: string, month: number, year: number): string {
+  return `wish-fits-${id}-${monthKeyOf(month, year)}`;
+}
+
+/**
+ * The wish to tell someone about this morning, if any: the first one that
+ * fits today and has not been told about this month. One a day at most —
+ * a wishlist that pings five times in a morning stops being read.
+ */
+export function pickWishAlert(
+  verdicts: readonly WishVerdict[],
+  p: MonthPicture,
+  currency: string,
+  sentTags: ReadonlySet<string>,
+  now: Date,
+): ComposedPush | null {
+  const v = verdicts.find((x) => x.fold === "go" && !sentTags.has(wishTag(x.item.id, p.month, p.year)));
+  if (!v) return null;
+  const $ = (n: number) => moneyText(n, currency);
+  const after = Math.max(0, Math.floor(v.answer.freePerDayAfter));
+  const since = new Date(v.item.addedAt);
+  const waited =
+    since.getFullYear() * 12 + since.getMonth() < now.getFullYear() * 12 + now.getMonth()
+      ? ` On your wishlist since ${since.toLocaleString("en", { month: "long" })}.`
+      : "";
+  const leaves = p.forecast.remainingDays > 0 ? `${$(v.item.amount)} still leaves you ${$(after)} a day.` : `${$(v.item.amount)} fits in what is left of ${p.monthLabel}.`;
+  return {
+    // "Yours today", not "<name> fits": a name can be plural ("Headphones").
+    title: `Yours today: ${v.item.name}`,
+    body: leaves + waited,
+    tag: wishTag(v.item.id, p.month, p.year),
+    url: "/wishlist",
+    type: "wish-fits",
+  };
+}
+
+/** The weekly digest's last line: the next thing on the wishlist and when it fits. */
+function wishLine(verdicts: readonly WishVerdict[], now: Date): string {
+  const next = verdicts[0];
+  if (!next) return "";
+  if (next.fold === "go") return ` Yours today, from your wishlist: ${next.item.name}.`;
+  if (next.answer.affordableFrom) return ` Next on your wishlist: ${next.item.name}, from ${wishMonthName(next.answer.affordableFrom, now)}.`;
+  return "";
 }

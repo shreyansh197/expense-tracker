@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Fold } from "@/components/paper/Fold";
-import { FEATURES } from "@/lib/discover";
+import { FEATURES } from "@/lib/features";
 import "./story.css";
 
 /**

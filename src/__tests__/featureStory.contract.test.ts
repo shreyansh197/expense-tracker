@@ -2,53 +2,31 @@
 import { readSource, expectBaselineContract } from "./helpers/contractAssertions";
 
 /**
- * Accessibility contract for TryCard (docs/CONTRACT_TESTS.md), and the
- * promise behind it: everything the app does is said once, up front, and
- * then offered on Today until it has been tried.
+ * The opening story (docs/CONTRACT_TESTS.md): everything the app does is
+ * shown once, to someone new, and can be watched again from You.
  */
-describe("TryCard contract", () => {
-  const src = readSource("components/home/TryCard.tsx");
-
-  test("meets the baseline accessibility contract", () => {
-    expectBaselineContract(src);
-  });
-
-  test("exports the TryCard component", () => {
-    expect(src).toMatch(/export\s+(default\s+)?function\s+TryCard\b/);
-  });
-
-  test("interactive elements keep their accessible names", () => {
-    expect(src).toContain('aria-label="Things to try"');
-    expect(src).toContain('aria-label="Hide things to try"');
-  });
-});
-
 describe("telling people what the app does", () => {
   const firstRun = readSource("components/welcome/FirstRun.tsx");
   const home = readSource("components/home/HomeScreen.tsx");
   const shell = readSource("components/layout/AppShell.tsx");
   const you = readSource("components/you/YouScreen.tsx");
 
-  test("a new person sees what they get before the first question", () => {
+  test("a new person watches the story before the first question", () => {
     expect(firstRun).toContain('useState<0 | 1 | 2 | 3>(start === "setup" ? 1 : 0)');
-    expect(firstRun).toContain("<FeatureStory onScene={setScene} />");
-    expect(shell).toContain('start={setupAsked ? "setup" : "intro"}');
+    expect(shell).toContain('start={setupAsked || storySeen ? "setup" : "intro"}');
   });
 
-  test("Today offers what hasn't been tried, one slip at a time", () => {
-    expect(home).toContain("!slip && <TryCard />");
+  test("a new person whose budget came from sign-in still gets it, once", () => {
+    expect(shell).toContain("if (n === 0) setStoryDue(true);");
+    expect(shell).toContain("else markStorySeen();");
+    expect(shell).toContain('<FirstRun start="story"');
   });
 
-  test("each one ticks itself off where it is used", () => {
-    expect(readSource("components/home/MorphExpenseForm.tsx")).toContain('markDiscovered("ask")');
-    expect(readSource("hooks/useWishlist.ts")).toContain('markDiscovered("wish")');
-    expect(readSource("components/you/StatementImport.tsx")).toContain('markDiscovered("import")');
-    expect(readSource("components/month/HadChose.tsx")).toContain('markDiscovered("hadchose")');
-    expect(readSource("components/close/MonthCard.tsx")).toContain('markDiscovered("card")');
-    expect(readSource("components/year/YearScreen.tsx")).toContain('markDiscovered("year")');
+  test("no checklist nags about features afterwards", () => {
+    expect(home).not.toContain("TryCard");
   });
 
-  test("You can bring the page back", () => {
+  test("You can watch it again", () => {
     expect(you).toContain("window.dispatchEvent(new Event(TOUR_EVENT))");
     expect(shell).toContain('<FirstRun start="tour"');
   });

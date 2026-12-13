@@ -13,7 +13,7 @@ import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { getAllCategories } from "@/lib/categories";
-import { judgeWish, monthName, sortVerdicts, type Fold as Verdict, type WishVerdict } from "@/lib/wishlist";
+import { judgeWish, monthName, sortVerdicts, wishCategory, type Fold as Verdict, type WishVerdict } from "@/lib/wishlist";
 import type { WishItem } from "@/types";
 import "@/components/paper/folds.css";
 
@@ -24,9 +24,12 @@ const NUMBER_WORDS = ["none", "one", "two", "three", "four", "five", "six", "sev
 /**
  * The wishlist: each thing answered against the month you are in.
  *
- * Nothing here is a reminder. The answers are worked out again every time
- * the list is opened, so "comfortable from February" becomes "today" on its
- * own as the months go by. Nothing nags and nothing expires.
+ * What it is for: put something here instead of buying it today, and it
+ * gets the month it fits. The answers are worked out again every time, so
+ * "comfortable from February" becomes "today" on its own as the months go
+ * by — and that morning Today shows a slip ("Yours today: Headphones") and,
+ * with notifications on, a 10 am note says so. One tap there logs it.
+ * Nothing expires; each thing is only mentioned once a month.
  */
 export function WishlistScreen() {
   const { items, add, remove, restore } = useWishlist();
@@ -67,11 +70,13 @@ export function WishlistScreen() {
     setName("");
     setAmount("");
     setError(null);
-    setSaid({ text: `Added ${r.name}.` });
+    setSaid({ text: `Added ${r.name}. Here's when it fits.` });
+    // Answer it straight away: the point of adding is to know when.
+    setPickedId(r.id);
   };
 
   const bought = async (v: WishVerdict) => {
-    const category = v.item.category && categories.some((c) => c.id === v.item.category) ? v.item.category : "shopping";
+    const category = wishCategory(v.item, categories.map((c) => c.id));
     try {
       await addExpense({
         category,
@@ -199,8 +204,8 @@ export function WishlistScreen() {
 
       <Note>
         {count === 0
-          ? "When the log form says NOT YET, keep the thing here. It gets the month it stops costing the month anything."
-          : "Dates move on their own as your months do. Nothing here nags, and nothing expires."}
+          ? "Saving up for something? Put it here instead of buying it today. Each thing gets the month it fits — and when one fits, Today tells you."
+          : "Dates move on their own as your months do. The morning one fits, Today shows it — and a 10 am note says so, if notifications are on. One tap logs it."}
       </Note>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add something">

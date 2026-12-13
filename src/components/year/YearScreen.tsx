@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SubScreen } from "@/components/you/SubScreen";
 import { YearCard } from "./YearCard";
-import { markDiscovered } from "@/lib/discover";
 
 /** The year the card opens on: last year in the first week of January, else this one. */
 export function defaultYear(now: Date = new Date()): number {
@@ -12,8 +10,6 @@ export function defaultYear(now: Date = new Date()): number {
 }
 
 export function YearScreen() {
-  // Seen it: Today's "Things to try" ticks it off.
-  useEffect(() => markDiscovered("year"), []);
   const params = useSearchParams();
   const router = useRouter();
   const now = new Date();
