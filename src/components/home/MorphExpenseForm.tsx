@@ -65,6 +65,11 @@ interface MorphExpenseFormProps {
   onClose: () => void;
   onSave: (draft: FormDraft, editId?: string) => void;
   onDelete: (editId: string) => void;
+  /**
+   * The second exit: "Should I?" asks the month about this amount instead
+   * of logging it. Only offered for a new spend, never an edit.
+   */
+  onAsk?: (draft: FormDraft) => void;
 }
 
 interface Insets {
@@ -134,6 +139,7 @@ export function MorphExpenseForm({
   onClose,
   onSave,
   onDelete,
+  onAsk,
 }: MorphExpenseFormProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
@@ -373,6 +379,23 @@ export function MorphExpenseForm({
   useEffect(() => {
     saveRef.current = save;
   });
+
+  const canAsk = !!onAsk && !seed?.editId && value > 0;
+  const ask = () => {
+    if (!canAsk) return;
+    onAsk!({ category, amount: value, remark: remark.trim(), day, month, year });
+  };
+  const askButton = canAsk ? (
+    <button
+      type="button"
+      className="es-btn es-press"
+      onClick={ask}
+      aria-label={`Should I spend ${symbol}${amountText}? Ask the month first`}
+      style={{ height: 36, padding: "0 14px", borderRadius: 12, background: "var(--on-cat-soft)", color: "var(--on-cat)", fontSize: 13.5, fontWeight: 650, flex: "none" }}
+    >
+      Should I? →
+    </button>
+  ) : null;
 
   const dayOptions = useMemo(() => {
     const now = new Date();
@@ -636,10 +659,11 @@ export function MorphExpenseForm({
                     style={{ transition: "stroke-dasharray .3s" }}
                   />
                 </svg>
-                <span style={{ fontSize: 13.5, lineHeight: 1.35 }}>
+                <span style={{ fontSize: 13.5, lineHeight: 1.35, flex: 1 }}>
                   <span style={{ fontWeight: 600 }}>{impact.head}</span>
                   <span> · {impact.sub}</span>
                 </span>
+                {askButton}
               </div>
 
               <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -875,6 +899,7 @@ export function MorphExpenseForm({
             >
               {afterLine}
             </span>
+            {askButton && <span style={{ marginTop: 10 }}>{askButton}</span>}
           </div>
 
           <input

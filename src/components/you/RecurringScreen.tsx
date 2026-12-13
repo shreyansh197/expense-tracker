@@ -9,6 +9,9 @@ import { FREQUENCY_LABEL, committedPerMonth, isFloating, nextOccurrence, schedul
 import type { CategoryId, CategoryMeta, RecurringExpense, RecurringFrequency } from "@/types";
 import { SubScreen } from "./SubScreen";
 import { withTombstone } from "@/lib/settingsRepair";
+import { useAllExpenses } from "@/hooks/useAllExpenses";
+import "@/components/paper/folds.css";
+import { recurringYear } from "@/lib/recurringYear";
 import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Segmented, Sheet, SheetActions, Stat } from "./parts";
 
 const FREQUENCIES: RecurringFrequency[] = ["monthly", "weekly", "bi-weekly", "quarterly", "annual"];
@@ -47,6 +50,20 @@ export function RecurringScreen() {
   const [said, setSaid] = useState<string | null>(null);
 
   const committed = committedPerMonth(rules);
+
+  // A year of each rule, and any price rise read from what it actually
+  // logged over the last thirteen months.
+  const all = useAllExpenses();
+  const yearView = useMemo(() => {
+    const now = new Date();
+    const from = now.getFullYear() * 12 + now.getMonth() + 1 - 13;
+    const recent = (all ?? []).filter((e) => e.recurringId && e.year * 12 + e.month > from);
+    return recurringYear(rules, recent);
+  }, [all, rules]);
+  const yearOf = (id: string) => yearView.rows.find((r) => r.rule.id === id);
+  const monthLong = (m: number) => new Date(2000, m - 1, 1).toLocaleString("en", { month: "long" });
+  // The line that makes the case: the cheapest-looking monthly rule, a year at a time.
+  const shrug = yearView.rows.filter((r) => r.rule.frequency === "monthly").sort((a, b) => a.perYear - b.perYear)[0];
   const active = rules.filter((r) => r.active);
   const floating = active.filter(isFloating);
   const sorted = [...rules].sort((a, b) => {
@@ -86,6 +103,32 @@ export function RecurringScreen() {
         caption={active.length ? `${active.length} active · yearly ones count a twelfth` : "Nothing repeating yet"}
       />
 
+      {active.length > 0 && (
+        <div>
+          <div className="es-tear-top" />
+          <div style={{ background: "var(--card)", padding: "10px 16px 14px" }}>
+            <p style={{ margin: 0, display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
+              <span className="es-display" style={{ fontSize: 30, letterSpacing: "-0.8px" }}>{formatCurrency(Math.round(yearView.perYear))}</span>
+              <span className="es-mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>A YEAR</span>
+            </p>
+            {yearView.risen > 0 ? (
+              <p style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--over)" }}>
+                {yearView.risen === 1 ? "One of these" : `${yearView.risen === 2 ? "Two" : yearView.risen} of these`} went up without asking.{" "}
+                {formatCurrency(Math.round(yearView.riseCostPerYear))} more a year than before.
+              </p>
+            ) : (
+              <p style={{ margin: "8px 0 0", fontSize: 14, color: "var(--ink-3)" }}>No price has gone up in the last year.</p>
+            )}
+            {shrug && shrug.perMonth < committed / 4 && (
+              <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--ink-3)", fontStyle: "italic" }}>
+                {formatCurrency(Math.round(shrug.rule.amount))} a month is a shrug. {formatCurrency(Math.round(shrug.perYear))} a year is a decision.
+              </p>
+            )}
+          </div>
+          <div className="es-tear-bottom" />
+        </div>
+      )}
+
 
       {floating.length > 0 && (
         <Group label="Needs a date">
@@ -114,6 +157,12 @@ export function RecurringScreen() {
                 <span style={{ display: "block", fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.remark || m?.label}</span>
                 <span style={{ display: "block", fontSize: 11.5, marginTop: 1, color: lost ? "var(--over)" : "var(--ink-3)" }}>
                   {!r.active ? "Paused" : lost ? "No date set" : next ? shortDate(next) : "—"}
+                  {r.active && yearOf(r.id) && <> · {formatCurrency(Math.round(yearOf(r.id)!.perYear))} a year</>}
+                  {r.active && yearOf(r.id)?.rise && (
+                    <span style={{ color: "var(--over)" }}>
+                      {" "}· up {yearOf(r.id)!.rise!.pct}% in {monthLong(yearOf(r.id)!.rise!.month)}
+                    </span>
+                  )}
                 </span>
               </span>
               <span style={{ textAlign: "right", flex: "none" }}>

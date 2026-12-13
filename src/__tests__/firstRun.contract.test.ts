@@ -20,15 +20,21 @@ describe("app shell", () => {
     }
   });
 
-  test("signed out → the paper sign-in; first run → one budget question; locked → the paper keypad", () => {
+  test("signed out → the paper sign-in; first run → three questions; locked → the paper keypad", () => {
     expect(shell).toContain("if (!isAuthenticated) return <SignInScreen />;");
-    expect(shell).toContain("<FirstBudget");
+    expect(shell).toContain("<FirstRun");
     expect(shell).toContain("<PinUnlock");
   });
 
   test("a returning user with a budget is never asked for one again", () => {
     expect(shell).toContain('"expenstream-tutorial-seen"');
-    expect(shell).toContain("!(settings.salary && settings.salary > 0)");
+    expect(shell).toContain("(!setupSeen && !(settings.salary > 0))");
+  });
+
+  test("first run state is worked out during render, not copied into state by an effect", () => {
+    expect(shell).toContain("const needsSetup =");
+    expect(shell).not.toContain("setNeedsSetup");
+    expect(shell).not.toContain("setHydrated");
   });
 
   test("the old screens are gone and their addresses redirect", () => {
@@ -72,14 +78,23 @@ describe("sign-in screen", () => {
   });
 });
 
-describe("first budget", () => {
-  const src = readSource("components/welcome/FirstBudget.tsx");
+describe("first run", () => {
+  const src = readSource("components/welcome/FirstRun.tsx");
   test("baseline contract", () => expectBaselineContract(src));
-  test("asks once, with the currency beside the number, and can be skipped", () => {
-    expect(src).toContain("How much can you");
+  test("asks what comes in, what is spoken for, then shows the number", () => {
+    expect(src).toContain("What lands in your account each month?");
+    expect(src).toContain("What goes out whatever happens?");
+    expect(src).toContain("This is the only number the app will ask you to watch.");
     expect(src).toContain("SUPPORTED_CURRENCIES");
     expect(src).toContain('role="radiogroup"');
-    expect(src).toContain("I&apos;ll set it later");
+    expect(src).toContain("I&apos;ll do this later");
+  });
+  test("the number is worked out the way Today works it out", () => {
+    expect(src).toContain("const perDay = daysLeft > 0 ? Math.floor(yours / daysLeft) : yours;");
+  });
+  test("fixed costs become monthly repeating payments in one settings write", () => {
+    expect(src).toContain('frequency: "monthly"');
+    expect(src.match(/void updateSettings\(updates\)/g)?.length).toBe(1);
   });
 });
 

@@ -73,7 +73,7 @@ describe("the dock", () => {
     expect(css).toMatch(/\.es-home,\n\.es-dock-host \{\n  --paper/);
     expect(css).toMatch(/:root\.dark \.es-home,\n:root\.dark \.es-dock-host \{/);
     // And the shell no longer blanks to paper on a client-side page change.
-    expect(readSource("components/layout/AppShell.tsx")).toContain("useState(startedInThisTab)");
+    expect(readSource("components/layout/AppShell.tsx")).toContain("useSyncExternalStore(noSubscribe, () => true, () => false)");
   });
 
   test("a new spend lands as a tick on the plus", () => {

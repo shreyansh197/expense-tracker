@@ -10,6 +10,55 @@ import {
 } from "@/lib/server/tokens";
 import { refreshSchema } from "@/lib/validators";
 import { setRefreshTokenCookie, getRefreshTokenFromCookie } from "@/lib/server/cookies";
+import { ensureSyncColumns } from "@/lib/server/ensureSyncColumns";
+
+/** How long a just-rotated token still buys an access token (racing tabs, retries). */
+const GRACE_MS = 60_000;
+
+type LiveSession = { id: string; userId: string; deviceId: string; device: { workspaceId: string } };
+
+function accessFor(s: LiveSession): Promise<string> {
+  return signAccessToken({
+    userId: s.userId,
+    sessionId: s.id,
+    deviceId: s.deviceId,
+    workspaceId: s.device.workspaceId,
+  });
+}
+
+async function findRotation(prevHash: string): Promise<{ sessionId: string; rotatedAt: Date } | null> {
+  try {
+    const rows = await prisma.$queryRawUnsafe<{ session_id: string; rotated_at: Date }[]>(
+      `SELECT session_id, rotated_at FROM session_rotations WHERE prev_hash = $1 LIMIT 1`,
+      prevHash,
+    );
+    return rows[0] ? { sessionId: rows[0].session_id, rotatedAt: rows[0].rotated_at } : null;
+  } catch {
+    return null; // table not there yet: behave as before
+  }
+}
+
+async function liveSession(id: string): Promise<LiveSession | null> {
+  const s = await prisma.session.findFirst({
+    where: { id, revokedAt: null, expiresAt: { gt: new Date() } },
+    select: {
+      id: true,
+      userId: true,
+      deviceId: true,
+      user: { select: { deletedAt: true } },
+      device: { select: { workspaceId: true, revokedAt: true } },
+    },
+  });
+  if (!s || s.user.deletedAt || s.device.revokedAt) return null;
+  return s;
+}
+
+async function revokeAllFor(userId: string) {
+  await prisma.session.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
 
 
 export async function POST(req: NextRequest) {
@@ -40,6 +89,7 @@ export async function POST(req: NextRequest) {
   }
 
   const tokenHash = hashToken(refreshTokenValue);
+  await ensureSyncColumns();
 
   // Find the matching session
   const session = await prisma.session.findFirst({
@@ -55,18 +105,28 @@ export async function POST(req: NextRequest) {
   });
 
   if (!session || session.user.deletedAt || session.device.revokedAt) {
-    // Token reuse detection: if we find a revoked session with this hash,
-    // it means the token was already rotated — possible theft. Revoke all
-    // sessions for the user.
-    const revokedMatch = await prisma.session.findFirst({
-      where: { refreshTokenHash: tokenHash, revokedAt: { not: null } },
-      select: { userId: true },
-    });
-    if (revokedMatch) {
-      await prisma.session.updateMany({
-        where: { userId: revokedMatch.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
+    // Not the current token. Was it one this server issued and then rotated?
+    const rotated = await findRotation(tokenHash);
+    if (rotated && Date.now() - rotated.rotatedAt.getTime() <= GRACE_MS) {
+      // Two tabs (or a retry) refreshed with the same cookie at once and the
+      // other one won. The browser already holds the new cookie, so this
+      // caller only needs an access token — not a second rotation, and not
+      // to be signed out for losing a race.
+      const live = await liveSession(rotated.sessionId);
+      if (live) return NextResponse.json({ accessToken: await accessFor(live) });
+    }
+    if (rotated) {
+      // An old token, replayed after its grace: someone else has a copy.
+      // End every session this person has, so the copy is worthless too.
+      const owner = await prisma.session.findUnique({ where: { id: rotated.sessionId }, select: { userId: true } });
+      if (owner) await revokeAllFor(owner.userId);
+    } else {
+      // A token whose session was already revoked: the same signal.
+      const revokedMatch = await prisma.session.findFirst({
+        where: { refreshTokenHash: tokenHash, revokedAt: { not: null } },
+        select: { userId: true },
       });
+      if (revokedMatch) await revokeAllFor(revokedMatch.userId);
     }
     return NextResponse.json(
       { error: "Invalid or expired refresh token" },
@@ -74,15 +134,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Rotate the refresh token
+  // Rotate the refresh token — compare-and-swap, so of two requests holding
+  // the same token exactly one rotates it.
   const newRefreshTokenRaw = generateRefreshToken();
   const newRefreshTokenHash = hashToken(newRefreshTokenRaw);
   const newExpiresAt = new Date(
     Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
   );
 
-  await prisma.session.update({
-    where: { id: session.id },
+  const swapped = await prisma.session.updateMany({
+    where: { id: session.id, refreshTokenHash: tokenHash, revokedAt: null },
     data: {
       refreshTokenHash: newRefreshTokenHash,
       expiresAt: newExpiresAt,
@@ -91,13 +152,17 @@ export async function POST(req: NextRequest) {
       ),
     },
   });
+  if (swapped.count === 0) {
+    // Lost the race to a concurrent refresh: same as the grace path above.
+    return NextResponse.json({ accessToken: await accessFor(session) });
+  }
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO session_rotations (prev_hash, session_id) VALUES ($1, $2::uuid) ON CONFLICT (prev_hash) DO NOTHING`,
+    tokenHash,
+    session.id,
+  );
 
-  const accessToken = await signAccessToken({
-    userId: session.userId,
-    sessionId: session.id,
-    deviceId: session.deviceId,
-    workspaceId: session.device.workspaceId,
-  });
+  const accessToken = await accessFor(session);
 
   // Touch device lastActiveAt
   await prisma.device.update({

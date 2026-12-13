@@ -15,6 +15,8 @@ import { MonthSpine } from "./MonthSpine";
 import { MonthForecastLine } from "./MonthForecastLine";
 import { MonthTips } from "./MonthTips";
 import { CategoryLedger } from "./CategoryLedger";
+import { HadChose } from "./HadChose";
+import { MonthCard } from "@/components/close/MonthCard";
 import { StoodOut } from "./StoodOut";
 import { MonthRidge } from "./MonthRidge";
 import { MonthReceipt } from "./MonthReceipt";
@@ -43,11 +45,15 @@ type Segment = "overview" | "all";
 export function MonthScreen() {
   usePageTitle("Month");
   const ledger = useMonthLedger();
+  // A finished month has a card; the one you are in does not, yet.
+  const todayNow = new Date();
+  const monthIsClosed = ledger.year * 12 + ledger.month < todayNow.getFullYear() * 12 + todayNow.getMonth() + 1;
   const { formatCurrency, symbol } = useCurrency();
   const { currentMonth, currentYear, setMonth } = useUIStore();
   const { updateExpense, deleteExpense, addExpense } = useExpenses(currentMonth, currentYear);
 
   const [segment, setSegment] = useState<Segment>("overview");
+  const [card, setCard] = useState(false);
   /** An iPad wide enough for the standing dock: the hill and the strip. */
   const standing = useStandingDock();
   // The hill reads at any iPad width, portrait included; the entry
@@ -394,18 +400,37 @@ export function MonthScreen() {
             </p>
           </div>
         ) : segment === "overview" && roomy ? (
-          <MonthDesk ledger={ledger} formatCurrency={formatCurrency} onPick={handleEdit} onPickMonth={setMonth} />
+          <MonthDesk
+            ledger={ledger}
+            formatCurrency={formatCurrency}
+            onPick={handleEdit}
+            onPickMonth={setMonth}
+            onCard={monthIsClosed && ledger.budget > 0 ? () => setCard(true) : undefined}
+          />
         ) : segment === "overview" ? (
           <>
             <Arrive at={0}>
               <MonthSpine ledger={ledger} formatCurrency={formatCurrency} />
               <MonthForecastLine ledger={ledger} formatCurrency={formatCurrency} />
+              {monthIsClosed && ledger.budget > 0 && (
+                <div className="es-pad" style={{ marginTop: 14 }}>
+                  <button
+                    type="button"
+                    className="es-btn es-press"
+                    onClick={() => setCard(true)}
+                    style={{ height: 40, padding: "0 14px", borderRadius: 12, border: "1px solid var(--edge)", fontSize: 13.5, fontWeight: 650 }}
+                  >
+                    {ledger.label.split(" ")[0]}&apos;s card →
+                  </button>
+                </div>
+              )}
             </Arrive>
             <Arrive at={1}>
               <MonthTips tips={ledger.tips} />
             </Arrive>
             <Arrive at={2}>
               <CategoryLedger ledger={ledger} formatCurrency={formatCurrency} onPick={handleEdit} />
+              <HadChose ledger={ledger} formatCurrency={formatCurrency} />
             </Arrive>
             <Arrive at={3}>
               <StoodOut ledger={ledger} formatCurrency={formatCurrency} onPick={handleEdit} />
@@ -454,6 +479,8 @@ export function MonthScreen() {
       {toast && (
         <HomeToast text={toast.text} color={toast.color} onUndo={toast.undo ? handleUndo : undefined} />
       )}
+
+      {card && <MonthCard month={ledger.month} year={ledger.year} onClose={() => setCard(false)} />}
 
       <HomeDock morphingOrigin={morphingOrigin} onAdd={handleAdd} />
 

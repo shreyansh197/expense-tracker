@@ -129,7 +129,7 @@ export function useSettings() {
   }, []);
 
   const updateSettings = useCallback(
-    async (updates: Partial<Pick<UserSettings, "salary" | "currency" | "categories" | "customCategories" | "hiddenDefaults" | "categoryBudgets" | "recurringExpenses" | "rolloverEnabled" | "rolloverHistory" | "monthlyBudgets" | "businessMode" | "multiCurrencyEnabled" | "dismissedRecurringSuggestions" | "notificationPrefs">>) => {
+    async (updates: Partial<Pick<UserSettings, "salary" | "currency" | "categories" | "customCategories" | "hiddenDefaults" | "categoryBudgets" | "recurringExpenses" | "rolloverEnabled" | "rolloverHistory" | "monthlyBudgets" | "businessMode" | "multiCurrencyEnabled" | "dismissedRecurringSuggestions" | "notificationPrefs" | "wishlist" | "essentialCategories">>) => {
       const next = { ..._settings, ...updates, updatedAt: Date.now() };
       saveLocal(next);
       _setShared(next);

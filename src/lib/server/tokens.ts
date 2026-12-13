@@ -46,7 +46,12 @@ export async function verifyAccessToken(
 ): Promise<AccessTokenPayload> {
   const { payload } = await jwtVerify(token, getSecret(), {
     issuer: "expenstream",
+    // Only the algorithm this server signs with; never whatever the token claims.
+    algorithms: ["HS256"],
   });
+  // A 2FA-challenge or password-reset token is signed with the same key;
+  // it must never be accepted as a session.
+  if (payload.purpose !== undefined) throw new Error("Not an access token");
   return payload as AccessTokenPayload;
 }
 
@@ -94,6 +99,8 @@ export async function sign2FAChallenge(userId: string): Promise<string> {
 export async function verify2FAChallenge(token: string): Promise<string> {
   const { payload } = await jwtVerify(token, getSecret(), {
     issuer: "expenstream",
+    // Only the algorithm this server signs with; never whatever the token claims.
+    algorithms: ["HS256"],
   });
   if (payload.purpose !== "2fa-challenge" || !payload.sub) {
     throw new Error("Invalid 2FA challenge token");
@@ -117,6 +124,8 @@ export async function signPasswordResetToken(userId: string): Promise<string> {
 export async function verifyPasswordResetToken(token: string): Promise<string> {
   const { payload } = await jwtVerify(token, getSecret(), {
     issuer: "expenstream",
+    // Only the algorithm this server signs with; never whatever the token claims.
+    algorithms: ["HS256"],
   });
   if (payload.purpose !== "password-reset" || !payload.sub) {
     throw new Error("Invalid password reset token");

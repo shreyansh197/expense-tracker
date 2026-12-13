@@ -64,7 +64,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Purge failed", deleted, batches }, { status: 500 });
   }
 
+  // Two tables that only ever grew: one rate-limit row per key ever seen
+  // (keys carry an IP hash, so they churn), and one row per token rotation.
+  // Both are read by primary key, so size never slowed a lookup — it only
+  // cost storage and vacuum time. Best-effort: a failure here is reported
+  // but does not undo the purge above.
+  const housekeeping: Record<string, number | string> = {};
+  try {
+    housekeeping.rateLimits = await prisma.$executeRaw`
+      DELETE FROM rate_limits WHERE ctid IN (
+        SELECT ctid FROM rate_limits WHERE reset_at < now() - interval '1 day' LIMIT 50000
+      )`;
+  } catch (err) {
+    console.error("[admin/maintenance] rate-limit purge failed:", err);
+    housekeeping.rateLimits = "failed";
+  }
+  try {
+    housekeeping.sessionRotations = await prisma.$executeRaw`
+      DELETE FROM session_rotations WHERE ctid IN (
+        SELECT ctid FROM session_rotations WHERE rotated_at < now() - interval '35 days' LIMIT 50000
+      )`;
+  } catch (err) {
+    console.error("[admin/maintenance] rotation purge failed:", err);
+    housekeeping.sessionRotations = "failed";
+  }
+
   return NextResponse.json({
+    housekeeping,
     idempotencyKeys: {
       deleted,
       batches,

@@ -99,6 +99,20 @@ export const notificationPrefsSchema = z
   })
   .passthrough();
 
+/** One wishlist entry, as the client writes it. Unknown keys are refused. */
+export const wishItemSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    name: z.string().trim().min(1).max(80),
+    amount: z.number().min(0.01).max(MAX_AMOUNT),
+    addedAt: z.number().int().min(0),
+    category: z.string().max(60).optional(),
+  })
+  .strict();
+
+/** A wishlist is for a handful of things, not a catalogue. */
+export const MAX_WISHLIST = 100;
+
 const settingsMutationData = z.object({
   salary: z.number().min(0).optional(),
   currency: z.string().max(3).optional(),
@@ -114,6 +128,8 @@ const settingsMutationData = z.object({
   multiCurrencyEnabled: z.boolean().optional(),
   dismissedRecurringSuggestions: z.array(z.unknown()).optional(),
   notificationPrefs: notificationPrefsSchema.optional(),
+  wishlist: z.array(wishItemSchema).max(MAX_WISHLIST).optional(),
+  essentialCategories: z.array(z.string().max(60)).max(200).nullable().optional(),
 });
 
 const ledgerMutationData = z.object({

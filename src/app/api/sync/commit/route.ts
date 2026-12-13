@@ -6,7 +6,7 @@ import { ensureSyncColumns } from "@/lib/server/ensureSyncColumns";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { hashIp } from "@/lib/server/tokens";
 import { audit } from "@/lib/server/audit";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 type Json = Prisma.InputJsonValue;
 
@@ -265,6 +265,8 @@ export async function POST(req: NextRequest) {
             multiCurrencyEnabled: (data.multiCurrencyEnabled as boolean) ?? false,
             dismissedRecurringSuggestions: data.dismissedRecurringSuggestions ?? [],
             notificationPrefs: data.notificationPrefs ?? undefined,
+            wishlist: (data.wishlist as Json) ?? [],
+            essentialCategories: (data.essentialCategories as Json) ?? undefined,
             version: 1,
           },
           update: {
@@ -282,6 +284,11 @@ export async function POST(req: NextRequest) {
             ...(data.multiCurrencyEnabled !== undefined && { multiCurrencyEnabled: data.multiCurrencyEnabled as boolean }),
             ...(data.dismissedRecurringSuggestions !== undefined && { dismissedRecurringSuggestions: data.dismissedRecurringSuggestions as Json }),
             ...(data.notificationPrefs !== undefined && { notificationPrefs: data.notificationPrefs as Json }),
+            ...(data.wishlist !== undefined && { wishlist: data.wishlist as Json }),
+            // null is "back to the defaults", and has to reach the column as SQL NULL.
+            ...(data.essentialCategories !== undefined && {
+              essentialCategories: data.essentialCategories === null ? Prisma.DbNull : (data.essentialCategories as Json),
+            }),
             version: { increment: 1 },
           } as Prisma.WorkspaceSettingsUpdateInput,
         });

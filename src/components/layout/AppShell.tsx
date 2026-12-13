@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { SyncDeadLetterBanner } from "@/components/sync/SyncDeadLetterBanner";
@@ -9,7 +9,7 @@ import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
 import { usePinLock } from "@/hooks/usePinLock";
 import { useSettings } from "@/hooks/useSettings";
 import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
-import { FirstBudget } from "@/components/welcome/FirstBudget";
+import { FirstRun, FIRST_RUN_EVENT } from "@/components/welcome/FirstRun";
 import { PinUnlock } from "@/components/welcome/PinUnlock";
 import { waitForFirstPull } from "@/lib/syncEngine";
 import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
@@ -23,8 +23,52 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-/** Set after the first client render in this tab; read by every later page. */
-let startedInThisTab = false;
+const noSubscribe = () => () => {};
+
+/**
+ * False for the server render and the pass that hydrates it, true after —
+ * and true at once for every screen mounted once the app is running, so a
+ * change of page never blanks to paper first. Read from React itself rather
+ * than set in an effect: the old flag cost a second render of the whole
+ * app on every start.
+ */
+function useHydrated(): boolean {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
+}
+
+/**
+ * Whether this device has been through first run, as a tiny store: writing
+ * it re-renders the shell without the shell keeping its own copy in state.
+ * A budget waiting from the sign-in screen counts as answered — the effect
+ * below applies it, and the question must not flash up meanwhile.
+ */
+const SETUP_EVENT = "es:setup-seen";
+
+function readSetupSeen(): boolean {
+  try {
+    return localStorage.getItem(SETUP_KEY) !== null || localStorage.getItem(PENDING_BUDGET_KEY) !== null;
+  } catch {
+    return true; // no storage: don't ask
+  }
+}
+
+function subscribeSetupSeen(onChange: () => void) {
+  window.addEventListener(SETUP_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SETUP_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function markSetupSeen() {
+  try {
+    localStorage.setItem(SETUP_KEY, "1");
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event(SETUP_EVENT));
+}
 
 /**
  * What every screen sits inside: who you are, whether you are let in, and
@@ -42,20 +86,27 @@ export function AppShell({ children }: AppShellProps) {
   // Once the app has started in this tab, a change of page is a client
   // render and must not blank to paper first — that flash read as every
   // screen "loading". Only the very first, server-rendered paint waits.
-  const [hydrated, setHydrated] = useState(startedInThisTab);
-  const [needsSetup, setNeedsSetup] = useState(false);
+  const hydrated = useHydrated();
+  const setupSeen = useSyncExternalStore(subscribeSetupSeen, readSetupSeen, () => true);
+  /** Opened again from Today's "no budget yet" panel. */
+  const [setupAsked, setSetupAsked] = useState(false);
+  /** Set once the first run has saved its answers: from then on only the
+   *  person closes it, so the budget arriving does not snatch away the
+   *  screen that shows what it means. */
+  const [setupPinned, setSetupPinned] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
 
+  // First run: asked once per device, and never of someone who already has
+  // a budget (a returning user on a new device). Worked out, not stored.
+  const needsSetup =
+    hydrated && isAuthenticated && (setupAsked || setupPinned || (!setupSeen && !(settings.salary > 0)));
+
   useEffect(() => {
-    startedInThisTab = true;
-    setHydrated(true);
     migrateOldKeys();
   }, []);
 
-  // First run: one question, once. A budget entered on the sign-in screen,
-  // before the account existed, is applied here so the question isn't asked
-  // again; someone who already has a budget (a returning user on a new
-  // device) is never asked either.
+  // A budget entered on the sign-in screen, before the account existed, is
+  // applied here, so the first run isn't asked for it again.
   useEffect(() => {
     if (!hydrated || !isAuthenticated) return;
 
@@ -80,28 +131,25 @@ export function AppShell({ children }: AppShellProps) {
           });
         }
       } catch {
-        /* malformed: fall through to the question */
+        /* malformed: nothing to apply */
       }
       try {
-        localStorage.setItem(SETUP_KEY, "1");
         localStorage.removeItem(PENDING_BUDGET_KEY);
       } catch {
         /* ignore */
       }
-      setNeedsSetup(false);
-      return;
+      markSetupSeen();
     }
-
-    let seen: string | null = "1";
-    try {
-      seen = localStorage.getItem(SETUP_KEY);
-    } catch {
-      /* no storage: don't ask */
-    }
-    setNeedsSetup(!seen && !(settings.salary && settings.salary > 0));
-  }, [hydrated, isAuthenticated, settings.salary, updateSettings]);
+  }, [hydrated, isAuthenticated, updateSettings]);
 
   useEffect(() => onWorkspaceAccessDenied(() => setAccessDenied(true)), []);
+
+  // Today's "no budget yet" panel asks for the first run again.
+  useEffect(() => {
+    const open = () => setSetupAsked(true);
+    window.addEventListener(FIRST_RUN_EVENT, open);
+    return () => window.removeEventListener(FIRST_RUN_EVENT, open);
+  }, []);
 
   // Paper underneath while the client takes over, so there is no flash of
   // a different background before the first screen paints.
@@ -149,14 +197,12 @@ export function AppShell({ children }: AppShellProps) {
       </ErrorBoundary>
 
       {needsSetup && (
-        <FirstBudget
+        <FirstRun
+          onCommit={() => setSetupPinned(true)}
           onDone={() => {
-            try {
-              localStorage.setItem(SETUP_KEY, "1");
-            } catch {
-              /* ignore */
-            }
-            setNeedsSetup(false);
+            setSetupPinned(false);
+            setSetupAsked(false);
+            markSetupSeen();
           }}
         />
       )}

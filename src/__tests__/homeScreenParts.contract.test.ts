@@ -28,8 +28,9 @@ describe("home — hero number (HeroOdometer)", () => {
   });
 });
 
-describe("home — month recap film", () => {
-  const src = readSource("components/home/MonthRecapFilm.tsx");
+describe("home — month card", () => {
+  const src = readSource("components/close/MonthCard.tsx");
+  const dialog = readSource("hooks/useDialog.ts");
   const css = readSource("components/paper/paper.css");
 
   test("meets the baseline contract", () => expectBaselineContract(src));
@@ -37,21 +38,26 @@ describe("home — month recap film", () => {
   test("is a named modal dialog", () => {
     expect(src).toContain('role="dialog"');
     expect(src).toContain('aria-modal="true"');
-    expect(src).toContain("aria-label={`${data.monthLabel} recap`}");
+    expect(src).toContain("aria-label={`${c?.name ?? \"Month\"} is closed`}");
   });
 
   test("behaves like a modal: focus in, Escape out, focus back", () => {
-    expect(src).toContain("dialog.current?.focus()");
-    expect(src).toContain('e.key === "Escape"');
-    expect(src).toContain('document.body.style.overflow = "hidden"');
-    expect(src).toContain("back?.focus?.()");
+    expect(src).toContain("useDialog<HTMLDivElement>(onClose)");
+    expect(dialog).toContain("ref.current?.focus()");
+    expect(dialog).toContain('e.key === "Escape"');
+    expect(dialog).toContain('document.body.style.overflow = "hidden"');
+    expect(dialog).toContain("back?.focus?.()");
     expect(src).toContain("tabIndex={-1}");
-    // The focused container shows no ring; its buttons keep theirs.
     expect(css).toMatch(/\.es-recap:focus\s*\{\s*outline: none;/);
   });
 
-  test("reduced motion skips straight to the final frame", () => {
-    expect(src).toContain("prefers-reduced-motion: reduce");
+  test("a month that held folds a crane; one that got away, a grey crumple", () => {
+    expect(src).toContain('kind={c.held ? "crane" : "crumple"}');
+    expect(src).toContain('c.held ? "var(--ok)" : "var(--ink-3)"');
+  });
+
+  test("reduced motion stops the folds and the scraps", () => {
+    expect(readSource("components/paper/folds.css")).toContain("prefers-reduced-motion: reduce");
   });
 });
 

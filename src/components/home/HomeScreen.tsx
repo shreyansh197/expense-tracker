@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRecurringExpenses, type AutoLogged } from "@/hooks/useRecurringExpenses";
 import { sumMoney } from "@/lib/money";
@@ -27,9 +26,12 @@ import { HomeDock } from "./HomeDock";
 import { MonthBadge } from "./MonthBadge";
 import { HomeToast } from "./HomeToast";
 import { HomeSlipCard } from "./HomeSlipCard";
-import { useHomeSlip, useRecapFilmData } from "./useHomeSlip";
-import { MonthRecapFilm } from "./MonthRecapFilm";
+import { useHomeSlip } from "./useHomeSlip";
+import { MonthCard } from "@/components/close/MonthCard";
 import { MORPH_CLOSE_MS, MorphExpenseForm, type FormDraft, type FormSeed } from "./MorphExpenseForm";
+import { FIRST_RUN_EVENT } from "@/components/welcome/FirstRun";
+import { AffordSheet, type AskDraft } from "@/components/afford/AffordSheet";
+import { YearSlip } from "./YearSlip";
 import "@/components/paper/paper.css";
 
 /** How long the close animation runs before the panel is hidden again. */
@@ -82,6 +84,8 @@ export function HomeScreen() {
 
   const [seed, setSeed] = useState<FormSeed | null>(null);
   const [open, setOpen] = useState(false);
+  /** "Should I?" — the amount on the form, asked of the month instead of logged. */
+  const [asking, setAsking] = useState<(AskDraft & { draft: FormDraft }) | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -130,7 +134,6 @@ export function HomeScreen() {
   useRecurringExpenses(currentMonth, currentYear, onAutoLogged);
 
   const { slip, dismiss: dismissSlip } = useHomeSlip(ledger.expenses);
-  const recapFilm = useRecapFilmData(slip, ledger.colors, ledger.categoryName, symbol);
   const router = useRouter();
 
   // ── opening and closing the form ──────────────────────────────
@@ -288,6 +291,20 @@ export function HomeScreen() {
       }
     },
     [ledger, closeForm, updateExpense, addExpense, flash, formatCurrency, currentMonth, currentYear],
+  );
+
+  const handleAsk = useCallback(
+    (draft: FormDraft) => {
+      closeForm();
+      setAsking({
+        amount: draft.amount,
+        category: draft.category,
+        remark: draft.remark,
+        label: ledger.categoryName(draft.category),
+        draft,
+      });
+    },
+    [closeForm, ledger],
   );
 
   const handleDelete = useCallback(
@@ -518,9 +535,10 @@ export function HomeScreen() {
               <br />
               spend this month?
             </span>
-            <Link
-              href="/settings/budget"
-              className="es-press"
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(FIRST_RUN_EVENT))}
+              className="es-btn es-press"
               style={{
                 height: 44,
                 padding: "0 18px",
@@ -534,8 +552,8 @@ export function HomeScreen() {
                 textDecoration: "none",
               }}
             >
-              Set a monthly budget
-            </Link>
+              Set up the number
+            </button>
             <p style={{ margin: 0, fontSize: 13, color: "var(--ink-3)" }}>
               {user?.name ? `${user.name}, once` : "Once"} there&apos;s a budget, this screen shows what you can
               spend a day for the rest of the month.
@@ -566,10 +584,13 @@ export function HomeScreen() {
           />
         )}
 
-        {slip && slip.kind === "recap" && recapFilm && !needsBudget && ledger.isCurrentMonth && (
-          <MonthRecapFilm
+        {mounted && !needsBudget && ledger.isCurrentMonth && slip?.kind !== "recap" && <YearSlip />}
+
+        {slip && slip.kind === "recap" && !needsBudget && ledger.isCurrentMonth && (
+          <MonthCard
             key={slip.key}
-            data={recapFilm}
+            month={slip.month}
+            year={slip.year}
             onClose={() => dismissSlip(slip)}
             onSeeMonth={() => {
               setMonth(slip.month, slip.year);
@@ -659,6 +680,18 @@ export function HomeScreen() {
         onClose={closeForm}
         onSave={handleSave}
         onDelete={handleDelete}
+        onAsk={ledger.isCurrentMonth ? handleAsk : undefined}
+      />
+
+      <AffordSheet
+        draft={asking}
+        money={(n) => formatCurrency(Math.round(n))}
+        onClose={() => setAsking(null)}
+        onLog={() => {
+          const a = asking;
+          setAsking(null);
+          if (a) void handleSave(a.draft);
+        }}
       />
     </div>
   );

@@ -7,6 +7,7 @@ import type { Expense } from "@/types";
 import type { MonthLedger } from "./useMonthLedger";
 import { MonthHill } from "./MonthHill";
 import { CategoryLedger } from "./CategoryLedger";
+import { HadChose } from "./HadChose";
 import { StoodOut } from "./StoodOut";
 import { MonthRidge } from "./MonthRidge";
 
@@ -15,6 +16,8 @@ interface MonthDeskProps {
   formatCurrency: (n: number) => string;
   onPick: (expense: Expense, el: HTMLElement) => void;
   onPickMonth: (month: number, year: number) => void;
+  /** A finished month: open its card. */
+  onCard?: () => void;
 }
 
 /** 1 → "1st", 22 → "22nd": a date the way it is said. */
@@ -53,7 +56,7 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: s
  * Every figure here is the phone's own (the spine, the forecast, the
  * category ledger); this only lays them out for a wider page.
  */
-export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth }: MonthDeskProps) {
+export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth, onCard }: MonthDeskProps) {
   const { forecast, spine, budget, categories, colors, categoryName } = ledger;
   const [pick, setPick] = useState(0);
   const sel = categories[Math.min(pick, Math.max(0, categories.length - 1))];
@@ -86,6 +89,17 @@ export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth }: Month
                 {budget > 0 && (spare >= 0 ? ` · ${formatCurrency(spare)} to spare` : ` · ${formatCurrency(-spare)} over`)}
               </span>
             </div>
+          )}
+          {/* Where "heading for" would be, a finished month offers its card. */}
+          {!ahead && onCard && (
+            <button
+              type="button"
+              className="es-btn es-press"
+              onClick={onCard}
+              style={{ height: 44, padding: "0 16px", borderRadius: 12, border: "1px solid var(--edge)", fontSize: 14, fontWeight: 650 }}
+            >
+              {ledger.label.split(" ")[0]}&apos;s card →
+            </button>
           )}
         </div>
         <div style={{ marginTop: 14 }}>
@@ -193,6 +207,7 @@ export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth }: Month
       <div className="es-month-desk-lists">
         <div>
           <CategoryLedger ledger={ledger} formatCurrency={formatCurrency} onPick={onPick} />
+          <HadChose ledger={ledger} formatCurrency={formatCurrency} />
         </div>
         <div>
           <StoodOut ledger={ledger} formatCurrency={formatCurrency} onPick={onPick} />

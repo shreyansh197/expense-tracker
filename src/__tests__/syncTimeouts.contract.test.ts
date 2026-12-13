@@ -94,11 +94,12 @@ describe("sync network budgets", () => {
     // A fixed 10s idle poll is six requests a minute from every open tab,
     // almost all answered "nothing". Cross-device changes arrive on the
     // broadcast channel; the poll is only the net under a missed one.
-    expect(sync).toContain("nextPollDelay(Date.now() - _lastMutationAt, _quietPulls, _consecutiveErrors)");
+    expect(sync).toContain("nextPollDelay(Date.now() - _lastMutationAt, _quietPulls, _consecutiveErrors, _realtimeLive)");
     expect(sync).toContain("_quietPulls += 1");
     // Reset by: a broadcast, coming back online, the tab being looked at,
     // a cross-tab message, and switching workspace.
-    expect(sync.match(/_wakePoll\(\)/g)?.length).toBe(6); // the definition + five wakes
+    // …and the realtime channel dropping, which puts the fast poll back.
+    expect(sync.match(/_wakePoll\(\)/g)?.length).toBe(7); // the definition + six wakes
   });
 
   test("development gets the slack, production does not", () => {
@@ -131,5 +132,15 @@ describe("sync network budgets", () => {
     expect(sync).toContain('_recordFailure("pull"');
     expect(sync).toContain('_recordFailure("push"');
     expect(sync).toContain("_recordBatchFailure(batch, undefined, err)");
+  });
+});
+
+describe("polling while the realtime channel is live", () => {
+  test("a recent change no longer means polling every 3 s: the broadcast covers it", () => {
+    expect(nextPollDelay(0, 0, 0, true)).toBe(10_000);
+    expect(nextPollDelay(0, 4, 0, true)).toBe(120_000);
+  });
+  test("without the channel, the fast poll is unchanged", () => {
+    expect(nextPollDelay(0, 0, 0, false)).toBe(3_000);
   });
 });

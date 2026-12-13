@@ -10,11 +10,31 @@ import { prisma } from "./prisma";
 
 let _ran = false;
 
+/**
+ * The last thing this file adds. If it is there, everything before it is
+ * too, and the DDL below is skipped. That matters under load: even
+ * `ADD COLUMN IF NOT EXISTS` and `ENABLE ROW LEVEL SECURITY` take an
+ * ACCESS EXCLUSIVE lock on the table, and every cold start of every
+ * function instance used to take one on users, expenses and
+ * workspace_settings — the hottest tables there are — so a burst of new
+ * instances queued live traffic behind their own schema checks.
+ */
+async function schemaIsCurrent(): Promise<boolean> {
+  const rows = await prisma.$queryRawUnsafe<{ ok: number }[]>(
+    `SELECT 1 AS ok FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relname = 'session_rotations' AND n.nspname = current_schema() AND c.relrowsecurity
+      LIMIT 1`,
+  );
+  return rows.length > 0;
+}
+
 export async function ensureSyncColumns(): Promise<void> {
   if (_ran) return;
   _ran = true;
 
   try {
+    if (await schemaIsCurrent()) return;
     // All statements use IF NOT EXISTS — safe to run repeatedly
     await prisma.$executeRawUnsafe(`
       -- Migration 003: Google OAuth
@@ -65,6 +85,25 @@ export async function ensureSyncColumns(): Promise<void> {
       -- Migration 016: Spending challenges — persist across sync pulls
       ALTER TABLE workspace_settings
         ADD COLUMN IF NOT EXISTS active_challenges JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+      -- Migration 018: Wishlist and the had-to / chose-to split
+      ALTER TABLE workspace_settings
+        ADD COLUMN IF NOT EXISTS wishlist JSONB NOT NULL DEFAULT '[]'::jsonb,
+        ADD COLUMN IF NOT EXISTS essential_categories JSONB;
+
+      -- A table made here, outside the migrations, must not be readable
+      -- through Supabase's public REST API: row-level security on, no policies.
+      ALTER TABLE processed_idempotency_keys ENABLE ROW LEVEL SECURITY;
+
+      -- Migration 019: refresh-token rotation history, for reuse detection
+      -- (see /api/auth/refresh). Last on purpose: schemaIsCurrent() looks for it.
+      CREATE TABLE IF NOT EXISTS session_rotations (
+        prev_hash   VARCHAR(128) PRIMARY KEY,
+        session_id  UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        rotated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS session_rotations_rotated_at_idx ON session_rotations (rotated_at);
+      ALTER TABLE session_rotations ENABLE ROW LEVEL SECURITY;
     `);
     console.log("[ensureSyncColumns] Schema migration check complete");
   } catch (err) {

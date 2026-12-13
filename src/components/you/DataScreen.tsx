@@ -13,6 +13,7 @@ import { spanLabel, splitDuplicates, toCopyCSV, withDateColumn } from "@/lib/dat
 import { wipeLocalWorkspace } from "@/lib/localWipe";
 import type { ExpenseInput } from "@/types";
 import { SubScreen } from "./SubScreen";
+import { StatementImport } from "./StatementImport";
 import { ActionRow, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
 
 const MAX_FILE = 10 * 1024 * 1024;
@@ -221,6 +222,9 @@ export function DataScreen() {
           onClick={() => void takeCopy()}
         />
         <ActionRow label="Bring entries in" sub="From a CSV. Duplicates are skipped." onClick={() => fileRef.current?.click()} />
+      </Group>
+      <Group label="Missed a week?">
+        <StatementImport />
       </Group>
       <input
         ref={fileRef}

@@ -9,6 +9,7 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/refresh",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
+  "/api/auth/verify-email",  // GET from the link in the email: no session yet; the token is the proof
   // Google OAuth
   "/api/auth/google",
   "/api/auth/google/callback",

@@ -6,11 +6,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { addMoney, subMoney, sumMoney } from "@/lib/money";
-import { getDaySummaries, getEvenDailyShare } from "@/lib/dayLedger";
-import { getDaysInMonth } from "@/lib/utils";
-import { toExpense } from "@/lib/mappers";
-import type { Expense, CategoryId } from "@/types";
-import type { RecapData } from "./MonthRecapFilm";
+import type { Expense } from "@/types";
 
 /**
  * At most one slip on Home at a time, and each one shows once.
@@ -138,70 +134,4 @@ export function useHomeSlip(expenses: Expense[]) {
   }, []);
 
   return { slip, dismiss };
-}
-
-/**
- * The recap *film's* data — the breakdown the full-screen recap needs on top
- * of the slip's spent/budget/diff: the top categories, the biggest, and how
- * many days came in under the even daily share. Computed only while the recap
- * slip is the one on Home, from the same closed month, so the film and the
- * slip can never disagree. Labels and colours come from the live ledger.
- */
-export function useRecapFilmData(
-  slip: HomeSlip | null,
-  colors: Record<string, string>,
-  categoryName: (id: CategoryId) => string,
-  symbol: string,
-): RecapData | null {
-  const wid = getActiveWorkspaceId();
-  const active = slip && slip.kind === "recap" ? slip : null;
-  const month = active?.month ?? 0;
-  const year = active?.year ?? 0;
-  const budget = active?.budget ?? 0;
-
-  const rows = useDexieQuery<{ byCat: [string, number][]; daysUnder: number; daysInMonth: number } | null>(
-    async () => {
-      if (!wid || !active) return null;
-      const all = await db.expenses.where("[workspaceId+month+year]").equals([wid, month, year]).toArray();
-      const live = all.filter((r) => !r.deletedAt);
-
-      const byCat = new Map<string, number>();
-      for (const r of live) byCat.set(r.category, addMoney(byCat.get(r.category) ?? 0, Number(r.amount)));
-
-      const daysInMonth = getDaysInMonth(month, year);
-      const share = getEvenDailyShare(budget, daysInMonth);
-      const summaries = getDaySummaries(live.map(toExpense), month, year, share);
-      const daysUnder = summaries.filter((s) => !s.over).length;
-
-      return { byCat: Array.from(byCat.entries()), daysUnder, daysInMonth };
-    },
-    [wid, month, year, budget, !!active],
-    null,
-  );
-
-  if (!active || !rows) return null;
-
-  const sorted = rows.byCat.slice().sort((a, b) => b[1] - a[1]);
-  const categories = sorted.slice(0, 4).map(([id, amount]) => ({
-    label: categoryName(id as CategoryId),
-    amount,
-    tint: colors[id] ?? "var(--ink)",
-  }));
-  const biggest = categories[0]
-    ? { label: categories[0].label, amount: categories[0].amount }
-    : { label: "—", amount: 0 };
-
-  return {
-    monthLabel: active.label,
-    stampMonth: active.label.slice(0, 3).toUpperCase(),
-    year: active.year,
-    spent: active.spent,
-    budget: active.budget,
-    biggest,
-    categories,
-    daysUnder: rows.daysUnder,
-    daysInMonth: rows.daysInMonth,
-    diff: active.over ? -active.diff : active.diff,
-    symbol,
-  };
 }

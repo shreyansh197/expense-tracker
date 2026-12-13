@@ -133,7 +133,7 @@ export function SignInScreen() {
         localStorage.removeItem(PENDING_BUDGET_KEY);
       }
     } catch {
-      /* no storage: FirstBudget asks again after sign-in */
+      /* no storage: the first run asks again after sign-in */
     }
   };
 

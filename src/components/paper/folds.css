@@ -1,0 +1,425 @@
+/*
+  The folds: one sheet of the month's paper, folded four ways.
+
+    crane   — it went well; today can hold it      (lifts and turns)
+    plane   — not yet, but it is on its way        (glides, nothing to celebrate)
+    crumple — it went over                         (drops, squashes once, settles)
+    balloon — the year is done                     (blows up from flat, then bobs)
+
+  They are printed paper like everything else in the app, not creatures: no
+  faces, no eyes. They appear only where there is a verdict to give — a
+  month card, a year card, a wishlist answer, "can I afford it" — never on a
+  working screen, where they would become wallpaper.
+*/
+
+.es-tokens,
+.es-home {
+  --fold-ok-a: #e3f0e8;
+  --fold-ok-b: #c9e0d2;
+  --fold-warm-a: #f6e3d8;
+  --fold-warm-b: #edcdb9;
+  --fold-plain: #efe7da;
+  --fold-crease: #a89f8c;
+  /* A ticket is lighter than the sheet it is handed over on. */
+  --ticket: #fdfbf7;
+}
+:root.dark .es-tokens,
+:root.dark .es-home {
+  --fold-ok-a: #1f3a2c;
+  --fold-ok-b: #2a4a39;
+  --fold-warm-a: #3d2519;
+  --fold-warm-b: #4f2f1f;
+  --fold-plain: #2c2920;
+  --fold-crease: #6b6556;
+  --ticket: #2e2b23;
+}
+
+.es-fold {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.es-fold svg {
+  display: block;
+  overflow: visible;
+}
+
+.es-fold-float { animation: es-fold-float 3.4s ease-in-out infinite; }
+.es-fold-glide { animation: es-fold-glide 3.6s ease-in-out infinite; }
+.es-fold-drop { animation: es-fold-drop 1.15s cubic-bezier(0.3, 0.9, 0.4, 1) both; }
+.es-fold-puff {
+  animation:
+    es-fold-puff 1.1s cubic-bezier(0.3, 1.5, 0.4, 1) var(--fold-delay, 0s) both,
+    es-fold-bob 2.6s ease-in-out calc(var(--fold-delay, 0s) + 1.1s) infinite;
+}
+
+@keyframes es-fold-float {
+  0%, 100% { transform: translateY(3px) rotate(-3deg); }
+  50% { transform: translateY(-11px) rotate(3deg); }
+}
+@keyframes es-fold-glide {
+  0%, 100% { transform: translate(-6px, 4px) rotate(-7deg); }
+  50% { transform: translate(8px, -8px) rotate(-1deg); }
+}
+@keyframes es-fold-drop {
+  0% { transform: translateY(-34px); opacity: 0; }
+  20% { opacity: 1; }
+  52% { transform: translateY(0) scale(1); }
+  64% { transform: translateY(0) scale(1.13, 0.85); }
+  80% { transform: translateY(-8px) scale(0.97, 1.04); }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes es-fold-puff {
+  0% { transform: translateY(46px) scale(0.32, 0.16); opacity: 0; }
+  25% { opacity: 1; }
+  55% { transform: translateY(-6px) scale(1.13, 1.09); }
+  74% { transform: translateY(1px) scale(0.96, 1.02); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes es-fold-bob {
+  0%, 100% { transform: translateY(1px) rotate(-3.5deg); }
+  50% { transform: translateY(-11px) rotate(3.5deg); }
+}
+
+/* Paper scraps thrown past a crane or a balloon. Three throws, then still. */
+.es-scrap {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 8px;
+  height: 11px;
+  border-radius: 1px;
+  opacity: 0;
+  pointer-events: none;
+  animation: var(--scrap-path, es-scrap-a) 2.1s ease-out var(--scrap-delay, 0s) 3 both;
+}
+@keyframes es-scrap-a {
+  0% { transform: none; opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(-56px, -70px) rotate(280deg); opacity: 0; }
+}
+@keyframes es-scrap-b {
+  0% { transform: none; opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(6px, -90px) rotate(-230deg); opacity: 0; }
+}
+@keyframes es-scrap-c {
+  0% { transform: none; opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(60px, -62px) rotate(320deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-fold-float,
+  .es-fold-glide,
+  .es-fold-drop,
+  .es-fold-puff {
+    animation: none;
+  }
+  .es-scrap {
+    display: none;
+  }
+}
+
+/* ── Paper furniture shared by the verdict cards ───────────────── */
+
+/* A tear line along the top or bottom of a card: the scallops are
+   transparent, so whatever the card sits on shows through the bites. */
+.es-tear-top,
+.es-tear-bottom {
+  height: 10px;
+  background-size: 12px 10px;
+  background-repeat: repeat-x;
+}
+.es-tear-top {
+  background-image: radial-gradient(circle at 6px 0, transparent 5px, var(--tear-fill, var(--card)) 5.5px);
+}
+.es-tear-bottom {
+  background-image: radial-gradient(circle at 6px 10px, transparent 5px, var(--tear-fill, var(--card)) 5.5px);
+}
+
+/* Ruled like a notebook page, one line per row of the list on it. */
+.es-ruled {
+  background-image: repeating-linear-gradient(var(--card) 0 var(--ruled-row, 57px), var(--rule-2) var(--ruled-row, 57px) calc(var(--ruled-row, 57px) + 1px));
+}
+
+/* A ticket's perforation: a dashed rule with a punched notch each end. */
+.es-perf {
+  position: relative;
+  border-top: 2px dashed var(--rule);
+  margin: 0 18px;
+}
+.es-perf::before,
+.es-perf::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--notch-fill, var(--paper));
+}
+.es-perf::before { left: -28px; }
+.es-perf::after { right: -28px; }
+
+/* A stamp that lands: drawn big and tilted, then pressed down. */
+.es-slam {
+  display: inline-block;
+  border: 2.5px solid currentColor;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 1px;
+  transform: rotate(var(--slam-tilt, -9deg));
+  animation: es-slam 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) var(--slam-delay, 0.25s) both;
+}
+@keyframes es-slam {
+  0% { transform: rotate(-18deg) scale(2.7); opacity: 0; }
+  70% { transform: rotate(var(--slam-tilt, -9deg)) scale(0.92); opacity: 1; }
+  100% { transform: rotate(var(--slam-tilt, -9deg)) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-slam { animation: none; }
+}
+
+/* ── The year card: a tear-off calendar ────────────────────────── */
+
+.es-tokens,
+.es-home {
+  --year-board: #e9e1d2;
+  --year-sheet: #fdfbf7;
+  --year-ring: #cdc4b1;
+  --year-pale: #e0d8c7;
+}
+:root.dark .es-tokens,
+:root.dark .es-home {
+  --year-board: #24211a;
+  --year-sheet: #2e2b23;
+  --year-ring: #4a4538;
+  --year-pale: #3a362c;
+}
+
+.es-year-stage {
+  position: relative;
+  height: 268px;
+  perspective: 1000px;
+  overflow: hidden;
+  background: var(--year-board);
+  border-radius: 8px;
+}
+.es-year-ring {
+  position: absolute;
+  top: -6px;
+  width: 9px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--year-ring);
+  z-index: 30;
+}
+.es-year-sheet {
+  position: absolute;
+  inset: 6px 10px;
+  box-sizing: border-box;
+  padding: 15px 16px 14px;
+  background: var(--year-sheet);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 rgba(42, 39, 33, 0.18);
+  transform-origin: top center;
+  backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  /* Accelerating, like paper that gives at the binding and then goes. */
+  animation: es-year-flip 0.9s cubic-bezier(0.42, 0.02, 0.72, 0.24) var(--sheet-delay, 0s) both;
+}
+@keyframes es-year-flip {
+  0% { transform: rotateX(0); }
+  100% { transform: rotateX(-118deg); }
+}
+.es-year-perf {
+  width: 100%;
+  height: 5px;
+  background-image: radial-gradient(circle at 3px 2.5px, var(--year-ring) 1.7px, transparent 1.9px);
+  background-size: 13px 5px;
+}
+.es-year-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 10px);
+  gap: 5px;
+}
+.es-year-grid > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+}
+.es-year-reveal {
+  animation: es-year-reveal 0.8s cubic-bezier(0.2, 1.25, 0.4, 1) var(--reveal-delay, 6.4s) both;
+}
+@keyframes es-year-reveal {
+  0% { opacity: 0; transform: translateY(16px) scale(0.88); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-year-sheet { display: none; }
+  .es-year-reveal { animation: none; }
+}
+
+/* ── First run on iPad ──────────────────────────────────────────
+   Phone: one column, the buttons at the foot of the screen.
+   Portrait iPad: the same column, wider, with the question set large
+   and the whole step centred, so the buttons follow the paper instead of
+   sitting a foot below it.
+   Landscape iPad: the question on the left, the paper you write on to its
+   right, the way sign-in puts the brand beside the receipt. */
+.es-fr {
+  display: flex;
+  flex-direction: column;
+  max-width: 440px;
+}
+@media (min-width: 700px) {
+  .es-fr {
+    max-width: 580px;
+    justify-content: center;
+    padding-top: 48px !important;
+    padding-bottom: 48px !important;
+  }
+  .es-fr-q:is(h1) {
+    font-size: 46px !important;
+    letter-spacing: -1.6px !important;
+  }
+  .es-fr-big {
+    font-size: 132px !important;
+    letter-spacing: -5px !important;
+  }
+  .es-fr-gap {
+    flex: 0 0 36px !important;
+    min-height: 0 !important;
+  }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-fr {
+    max-width: 1080px;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    /* A fixed gap above the buttons, not a stretching one: the step is
+       one block, centred, rather than a question at the top of the window
+       and its buttons at the bottom. */
+    /* The flexible rows above and below take whatever the paper's height
+       adds, so the question stays one block, centred against the paper. */
+    grid-template-rows: 1fr auto auto auto 40px auto 1fr;
+    grid-template-areas:
+      ".     paper"
+      "kick  paper"
+      "q     paper"
+      "note  paper"
+      "gap   paper"
+      "act   paper"
+      ".     paper";
+    column-gap: 88px;
+    align-content: center;
+    padding-left: 56px !important;
+    padding-right: 56px !important;
+  }
+  .es-fr-kick { grid-area: kick; }
+  .es-fr-q { grid-area: q; }
+  .es-fr-note { grid-area: note; }
+  .es-fr-gap { grid-area: gap; flex: none !important; min-height: 0 !important; }
+  .es-fr-act { grid-area: act; max-width: 420px; }
+  .es-fr-paper {
+    grid-area: paper;
+    align-self: center;
+  }
+  /* The number's explanation is a card of its own on the right. */
+  .es-fr-card {
+    background: var(--card);
+    border-radius: 4px;
+    padding: 6px 30px 30px;
+  }
+}
+/* iPad mini and 11-inch in landscape: 744–834pt tall. */
+@media (min-width: 1000px) and (orientation: landscape) and (max-height: 860px) {
+  .es-fr {
+    padding-top: 28px !important;
+    padding-bottom: 28px !important;
+  }
+  .es-fr-q:is(h1) { font-size: 40px !important; }
+  .es-fr-big { font-size: 112px !important; }
+}
+
+/* The wishlist's answer needs a ticket's width beside the list, not the
+   300 an entry's inspector uses. */
+@media (min-width: 1000px) and (orientation: landscape) {
+  body:has(.es-inspector-wide) .es-home.es-split {
+    padding-right: 380px !important;
+  }
+}
+.es-inspector.es-inspector-wide {
+  width: 380px;
+  --raised: var(--card);
+}
+
+/* ── The month card on iPad ─────────────────────────────────────
+   Phone: the ticket, the buttons under it. Portrait iPad: a larger
+   ticket. Landscape: the ticket, and beside it a few words and the
+   buttons — a phone's ticket alone in the middle of a 13-inch screen
+   read as something that had failed to load. */
+.es-close { max-width: 380px; }
+.es-close-aside { display: none; }
+@media (min-width: 700px) {
+  .es-close { max-width: 450px; }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-close {
+    max-width: 860px;
+    display: grid;
+    grid-template-columns: 450px 300px;
+    column-gap: 72px;
+    align-items: center;
+    justify-content: center;
+  }
+  .es-close-aside {
+    display: block;
+    margin: 0 0 18px;
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .es-close-act > :is(p:not(.es-close-aside)) { text-align: left !important; }
+}
+/* Short landscape: the ticket must fit 744pt without scrolling. */
+@media (min-width: 1000px) and (orientation: landscape) and (max-height: 860px) {
+  .es-close { grid-template-columns: 400px 300px; }
+}
+
+/* ── The year on iPad ───────────────────────────────────────────
+   Phone: the card. iPad: the card, and the twelve months as a list — the
+   figures the sheets flashed past, to read at leisure. They arrive after
+   the last sheet like everything else, so nothing gives the year away. */
+.es-year-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+}
+.es-year-list { width: 100%; max-width: 440px; }
+@media (min-width: 700px) {
+  .es-year-layout .es-year-card { max-width: 420px !important; }
+  .es-year-list { max-width: 560px; }
+  .es-year-list .es-year-rows { columns: 2; column-gap: 28px; }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .es-year-layout {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 36px;
+  }
+  .es-year-layout .es-year-card { flex: none; width: 380px !important; }
+  .es-year-list { max-width: 280px; margin-top: 46px; }
+  .es-year-list .es-year-rows { columns: 1; }
+}

@@ -73,6 +73,13 @@ let tableReady: Promise<void> | null = null;
 function ensureRateLimitTable(): Promise<void> {
   if (!tableReady) {
     tableReady = (async () => {
+      // Already there, with row-level security: skip the DDL (and its
+      // ACCESS EXCLUSIVE lock on the one table every request writes to).
+      const ready = await prisma.$queryRawUnsafe<{ ok: number }[]>(
+        `SELECT 1 AS ok FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE c.relname = 'rate_limits' AND n.nspname = current_schema() AND c.relrowsecurity LIMIT 1`,
+      );
+      if (ready.length > 0) return;
       await prisma.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS rate_limits (
         "key"      VARCHAR(255) NOT NULL,

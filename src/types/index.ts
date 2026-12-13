@@ -44,11 +44,30 @@ export interface UserSettings {
   multiCurrencyEnabled?: boolean;
   dismissedRecurringSuggestions?: string[];
   notificationPrefs?: NotificationPrefs;
+  /** Things the person would like to buy, each answered against the month. */
+  wishlist?: WishItem[];
+  /**
+   * Categories the person counts as "had to" (rent, groceries, bills).
+   * Undefined means the defaults in lib/essentials; an empty list means
+   * the person has moved every one of them to "chose to".
+   */
+  essentialCategories?: CategoryId[] | null;
   createdAt: number;
   updatedAt: number;
 }
 
 export type CategoryId = string;
+
+/** One thing on the wishlist. Synced inside the workspace settings. */
+export interface WishItem {
+  id: string;
+  name: string;
+  amount: number;
+  /** Epoch ms. */
+  addedAt: number;
+  /** Where it is logged when bought; Shopping when absent. */
+  category?: CategoryId;
+}
 
 export interface CategoryMeta {
   id: CategoryId;

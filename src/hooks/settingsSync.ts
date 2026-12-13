@@ -58,6 +58,8 @@ export async function pushToApi(s: UserSettings, keys?: readonly (keyof UserSett
     multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
     dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
     notificationPrefs: s.notificationPrefs,
+    wishlist: s.wishlist ?? [],
+    essentialCategories: s.essentialCategories ?? null,
   };
 
   await db.settings.put({
@@ -127,6 +129,8 @@ export async function loadSettingsFromIDB(): Promise<UserSettings | null> {
       multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
       dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
       notificationPrefs: s.notificationPrefs,
+      wishlist: s.wishlist ?? [],
+      essentialCategories: s.essentialCategories ?? null,
       createdAt: Date.now(),
       updatedAt: s.updatedAt,
     };
@@ -175,6 +179,8 @@ export async function _fetchSettingsFromApi(): Promise<UserSettings | null> {
       multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
       dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
       notificationPrefs: s.notificationPrefs,
+      wishlist: Array.isArray(s.wishlist) ? s.wishlist : [],
+      essentialCategories: Array.isArray(s.essentialCategories) ? s.essentialCategories : null,
       createdAt: Date.now(),
       updatedAt: new Date(s.updatedAt).getTime(),
     };
@@ -195,6 +201,8 @@ export async function _fetchSettingsFromApi(): Promise<UserSettings | null> {
       multiCurrencyEnabled: settings.multiCurrencyEnabled ?? false,
       dismissedRecurringSuggestions: settings.dismissedRecurringSuggestions ?? [],
       notificationPrefs: settings.notificationPrefs,
+      wishlist: settings.wishlist ?? [],
+      essentialCategories: settings.essentialCategories ?? null,
       updatedAt: settings.updatedAt,
     });
 

@@ -194,6 +194,16 @@ export function YouScreen() {
           <Row href="/settings/currency" label="Currency" value={settings.currency} />
         </Group>
 
+        <Group label="Plans" delay=".12s">
+          <Row
+            href="/wishlist"
+            label="Wishlist"
+            sub="What you'd like, and when it fits"
+            value={settings.wishlist?.length ? `${settings.wishlist.length} ${settings.wishlist.length === 1 ? "thing" : "things"}` : "Empty"}
+          />
+          <Row href="/year" label="Your year" sub="The year on paper, to keep or share" value={String(new Date().getFullYear())} />
+        </Group>
+
         <Group label="Work" delay=".14s">
           <div className="es-srow" style={{ padding: "4px 0" }}>
             <span style={{ flex: 1, fontSize: 14.5 }}>
@@ -296,6 +306,7 @@ export function YouScreen() {
           <div className="es-set">
             <Row href="/settings/data#copy" label="Take a copy" value="Spreadsheet" />
             <Row href="/settings/data#import" label="Bring entries in" value="From a CSV" />
+            <Row href="/settings/data#statement" label="Catch up from a statement" value="Bank CSV" />
           </div>
           {/* Out of the card on purpose. It was one mis-tap from Take a
               copy, in the same weight, with the same arrow. */}

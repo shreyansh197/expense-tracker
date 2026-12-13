@@ -839,6 +839,8 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
               multiCurrencyEnabled: s.multiCurrencyEnabled ?? false,
               dismissedRecurringSuggestions: s.dismissedRecurringSuggestions ?? [],
               notificationPrefs: s.notificationPrefs ?? undefined,
+              wishlist: Array.isArray(s.wishlist) ? s.wishlist : [],
+              essentialCategories: Array.isArray(s.essentialCategories) ? s.essentialCategories : null,
               updatedAt: new Date(s.updatedAt as string).getTime(),
             };
             // Only write if settings actually changed (avoids unnecessary
@@ -857,7 +859,9 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
               || existingSettings.rolloverEnabled !== incoming.rolloverEnabled
               || existingSettings.businessMode !== incoming.businessMode
               || existingSettings.multiCurrencyEnabled !== incoming.multiCurrencyEnabled
-              || JSON.stringify(existingSettings.notificationPrefs) !== JSON.stringify(incoming.notificationPrefs);
+              || JSON.stringify(existingSettings.notificationPrefs) !== JSON.stringify(incoming.notificationPrefs)
+              || JSON.stringify(existingSettings.wishlist ?? []) !== JSON.stringify(incoming.wishlist)
+              || JSON.stringify(existingSettings.essentialCategories ?? null) !== JSON.stringify(incoming.essentialCategories);
             if (hasPendingSettingsMutation) {
               // Local settings mutations are queued but not yet pushed — do not
               // overwrite IDB with potentially stale server data before the push.
@@ -1435,6 +1439,8 @@ const MAX_BACKOFF_MS = 60_000; // max 60s between retries on error
 const FAST_POLL_WINDOW = 120_000; // fast-poll for 2 minutes after last mutation
 
 let _measuredRtt = 0; // Rolling average of push RTT in ms (used for adaptive polling)
+/** True while the Supabase broadcast channel is subscribed; polling relaxes. */
+let _realtimeLive = false;
 let _consecutiveErrors = 0;
 
 // ── Realtime channel setup (auth-aware, can be called multiple times) ──
@@ -1444,6 +1450,7 @@ function _setupRealtimeChannel(wid: string | null) {
     supabase.removeChannel(_realtimeChannel);
     _realtimeChannel = null;
   }
+  _realtimeLive = false;
   if (!wid) return;
 
   syncLog("realtime", `Setting up Supabase channel for workspace=${wid.slice(0,8)}…`);
@@ -1455,11 +1462,45 @@ function _setupRealtimeChannel(wid: string | null) {
     .on("broadcast", { event: "sync" }, () => {
       syncLog("realtime", "Received broadcast sync event → pulling");
       _wakePoll();
-      pullChanges(wid);
+      _coalescedPull(wid);
     })
     .subscribe((status) => {
       syncLog("realtime", `Supabase channel status: ${status}`);
+      const wasLive = _realtimeLive;
+      _realtimeLive = status === "SUBSCRIBED";
+      // Dropped (over the plan's connection limit, network, sleep): the next
+      // poll is back on the fast schedule, and a quiet streak starts over.
+      if (wasLive && !_realtimeLive) _wakePoll();
     });
+}
+
+/**
+ * One pull per burst of broadcasts, not one per broadcast.
+ *
+ * Another phone pushing ten edits sends ten broadcasts; each used to start
+ * a pull, so one person's burst became ten reads of the database. The
+ * channel is also a public Supabase broadcast channel: anyone who learned a
+ * workspace id could send "sync" as fast as they liked and make every
+ * device in it pull at that rate. Now the first broadcast pulls at once,
+ * anything else inside the window is folded into a single trailing pull.
+ */
+const BROADCAST_PULL_WINDOW_MS = 2_000;
+let _lastBroadcastPullAt = 0;
+let _trailingPull: ReturnType<typeof setTimeout> | null = null;
+
+export function _coalescedPull(wid: string, now: number = Date.now()) {
+  const wait = _lastBroadcastPullAt + BROADCAST_PULL_WINDOW_MS - now;
+  if (wait <= 0) {
+    _lastBroadcastPullAt = now;
+    void pullChanges(wid);
+    return;
+  }
+  if (_trailingPull) return;
+  _trailingPull = setTimeout(() => {
+    _trailingPull = null;
+    _lastBroadcastPullAt = Date.now();
+    void pullChanges(wid);
+  }, wait);
 }
 
 // ── Broadcast to other devices/tabs after a successful push ──
@@ -1495,9 +1536,15 @@ export function nextPollDelay(
   sinceLastMutation: number,
   quietPulls: number,
   consecutiveErrors: number,
+  realtimeLive = false,
 ): number {
   let delay = FAST_POLL_MS;
-  if (sinceLastMutation >= FAST_POLL_WINDOW) {
+  // The fast poll exists to see another phone's change within seconds. When
+  // the realtime channel is up, that phone broadcasts after every push and
+  // this one pulls on hearing it, so polling every 3 s only re-asked the
+  // server "anything new?" ~40 times per logging session — most of every
+  // user's requests, and most of the plan's invocation allowance.
+  if (sinceLastMutation >= FAST_POLL_WINDOW || realtimeLive) {
     // 10s, 20s, 40s, 80s, then 120s for as long as nothing comes back.
     delay = Math.min(SLOW_POLL_MS * 2 ** Math.min(quietPulls, 4), IDLE_MAX_MS);
   }
@@ -1513,7 +1560,7 @@ export function nextPollDelay(
 
 function _schedulePoll() {
   if (_syncTimeout) { clearTimeout(_syncTimeout); _syncTimeout = null; }
-  const delay = nextPollDelay(Date.now() - _lastMutationAt, _quietPulls, _consecutiveErrors);
+  const delay = nextPollDelay(Date.now() - _lastMutationAt, _quietPulls, _consecutiveErrors, _realtimeLive);
   _syncTimeout = setTimeout(async () => {
     try {
       if (document.visibilityState === "visible" && navigator.onLine) {
