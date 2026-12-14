@@ -1,88 +1,111 @@
-import { delayDays, keyWords, matchPurchase, roomFor, roomToReach, wishSavings, whenWords } from "@/lib/wishSavings";
+/// <reference types="jest" />
+import {
+  WAIT_DAYS,
+  askChips,
+  byChoices,
+  cleanWish,
+  matchPurchase,
+  monthBefore,
+  monthlyAsk,
+  perMonthFor,
+  whenWords,
+  wishState,
+} from "@/lib/wishSavings";
 import type { WishItem } from "@/types";
 
-const at = (y: number, m: number, d = 1) => new Date(y, m - 1, d).getTime();
-const wish = (id: string, name: string, amount: number, added = at(2026, 9, 3), extra: Partial<WishItem> = {}): WishItem => ({ id, name, amount, addedAt: added, ...extra });
-const NOW = new Date(2026, 11, 14);
+const DAY = 86_400_000;
+const NOW = new Date(2026, 11, 14, 12);
+const wish = (id: string, name: string, amount: number, extra: Partial<WishItem> = {}): WishItem => ({
+  id,
+  name,
+  amount,
+  addedAt: NOW.getTime() - 30 * DAY,
+  ...extra,
+});
 
-// Sept–Nov 2026, each with a ₹40,000 budget: left over ₹5,000, ₹0 (went over), ₹8,000.
-const months: Record<string, { budget: number; spent: number; count: number }> = {
-  "2026-9": { budget: 40000, spent: 35000, count: 40 },
-  "2026-10": { budget: 40000, spent: 42000, count: 44 },
-  "2026-11": { budget: 40000, spent: 32000, count: 38 },
-};
-const tally = (m: number, y: number) => months[`${y}-${m}`] ?? { budget: 40000, spent: 0, count: 0 };
-const base = { now: NOW, tally, thisMonthLeftover: 3000, typicalLeftover: 4000 };
-
-describe("the wishlist's money", () => {
-  test("what months left over since the list began, less what was bought", () => {
-    const s = wishSavings({ ...base, wishlist: [wish("cam", "Camera", 45000), wish("hp", "Headphones", 5000, at(2026, 9, 5), { boughtAt: at(2026, 11, 2), fromSavings: 4000 })] });
-    expect(s.earned).toBe(13000);
-    expect(s.used).toBe(4000);
-    expect(s.available).toBe(9000);
-    expect(s.months.map((m) => m.leftover)).toEqual([5000, 0, 8000]);
+describe("a wish's state", () => {
+  test("new and nothing put by: it waits a week", () => {
+    const w = wish("a", "Camera", 45000, { addedAt: NOW.getTime() - 2 * DAY });
+    expect(wishState(w, NOW.getTime())).toEqual({ kind: "waiting", daysLeft: WAIT_DAYS - 2 });
   });
-
-  test("a month with nothing logged isn't a month that saved its whole budget", () => {
-    const s = wishSavings({ ...base, wishlist: [wish("cam", "Camera", 45000, at(2026, 6, 1))] });
-    expect(s.months.map((m) => `${m.month}`)).toEqual(["9", "10", "11"]);
+  test("putting money by ends the wait early", () => {
+    const w = wish("a", "Camera", 45000, { addedAt: NOW.getTime() - DAY, saved: 1000 });
+    expect(wishState(w, NOW.getTime())).toEqual({ kind: "saving", saved: 1000, rest: 44000 });
   });
-
-  test("it fills top-down, and says when the rest should be ready", () => {
-    const s = wishSavings({ ...base, wishlist: [wish("hp", "Headphones", 5000), wish("cam", "Camera", 45000)] });
-    expect(s.progress[0]).toMatchObject({ saved: 5000, ready: true, readyIn: null });
-    // Camera: 8,000 of 45,000 now; needs 37,000 more = 3,000 (Dec) + 4,000 × 9 months.
-    expect(s.progress[1]).toMatchObject({ saved: 8000, rest: 37000, ready: false, readyIn: { month: 10, year: 2027 } });
+  test("after the week it is saving, even with nothing put by", () => {
+    expect(wishState(wish("a", "Camera", 45000), NOW.getTime()).kind).toBe("saving");
   });
-
-  test("with roll-over on, leftovers go to next month instead, so nothing is saved here", () => {
-    const s = wishSavings({ ...base, rollover: true, wishlist: [wish("cam", "Camera", 45000)] });
-    expect(s).toMatchObject({ off: "rollover", available: 0, pace: 0 });
-    expect(s.progress[0].readyIn).toBeNull();
-  });
-
-  test("making room adds to the pace, from the month it starts", () => {
-    const list = [wish("cam", "Camera", 45000, at(2026, 9, 3), { room: { perMonth: 6000, since: { month: 12, year: 2026 } } })];
-    expect(roomFor(list, 11, 2026)).toBe(0);
-    expect(roomFor(list, 12, 2026)).toBe(6000);
-    const s = wishSavings({ ...base, wishlist: list });
-    expect(s.pace).toBe(10000);
-    // 32,000 to go: 3,000 (Dec) + 10,000 × 3 → covered by March's close, ready in April.
-    expect(s.progress[0].readyIn).toEqual({ month: 4, year: 2027 });
-  });
-
-  test("what a month must keep back to have it by a chosen month", () => {
-    const s = wishSavings({ ...base, wishlist: [wish("cam", "Camera", 45000)] });
-    // 13,000 saved, 32,000 to go. By April: closes Dec, Jan, Feb, Mar = 4.
-    // Coming anyway 3,000 + 4,000 × 3 = 15,000; short 17,000 → 4,250 → 4,300 a month.
-    expect(roomToReach(s, 0, { month: 4, year: 2027 }, NOW)).toBe(4300);
-    // By next October it comes anyway.
-    expect(roomToReach(s, 0, { month: 11, year: 2027 }, NOW)).toBe(0);
-  });
-
-  test("how far a spend puts it back", () => {
-    expect(delayDays(2000, 4000)).toBe(15);
-    expect(delayDays(2000, 0)).toBeNull();
+  test("all of it put by: ready", () => {
+    expect(wishState(wish("a", "Camera", 45000, { saved: 45000 }), NOW.getTime())).toEqual({ kind: "ready" });
   });
 });
 
-describe("recognising the purchase", () => {
-  const list = [wish("cam", "Sony camera", 45000), wish("ph", "Phone", 18000)];
-  const ess = new Set(["rent", "groceries"]);
-  test("a shared word is a match, whatever else the note says", () => {
-    expect(matchPurchase(list, { amount: 43000, remark: "bought the camera finally", category: "shopping" }, ess)?.item.id).toBe("cam");
-    expect(keyWords("The new A7 camera!")).toEqual(["camera"]);
+describe("by when", () => {
+  test("from December, by March is three goes, rounded up to ₹100", () => {
+    const w = wish("a", "Goa", 26000, { by: { month: 3, year: 2027 }, saved: 1000 });
+    expect(perMonthFor(w, NOW)).toEqual({ amount: 8400, months: 3 });
   });
-  test("no word: a chose-to spend near a price is a guess", () => {
-    expect(matchPurchase(list, { amount: 17000, remark: "", category: "shopping" }, ess)).toMatchObject({ item: { id: "ph" }, by: "price" });
+  test("a month already here or past asks for the rest at once", () => {
+    const w = wish("a", "Goa", 26000, { by: { month: 12, year: 2026 } });
+    expect(perMonthFor(w, NOW)).toEqual({ amount: 26000, months: 1 });
   });
-  test("never the rent, a repeating payment, or small change", () => {
-    expect(matchPurchase(list, { amount: 18000, remark: "", category: "rent" }, ess)).toBeNull();
-    expect(matchPurchase(list, { amount: 18000, remark: "", category: "shopping", isRecurring: true }, ess)).toBeNull();
-    expect(matchPurchase([wish("m", "Mug", 400)], { amount: 400, remark: "", category: "shopping" }, ess)).toBeNull();
+  test("no date, or nothing left to put by: nothing to say", () => {
+    expect(perMonthFor(wish("a", "Goa", 26000), NOW)).toBeNull();
+    expect(perMonthFor(wish("a", "Goa", 26000, { by: { month: 3, year: 2027 }, saved: 26000 }), NOW)).toBeNull();
   });
-  test("months read as a person says them", () => {
-    expect(whenWords({ month: 4, year: 2027 }, NOW)).toBe("April");
-    expect(whenWords({ month: 4, year: 2028 }, NOW)).toBe("April 2028");
+  test("the months offered start next month and run a year", () => {
+    const c = byChoices(NOW);
+    expect(c[0]).toEqual({ month: 1, year: 2027 });
+    expect(c).toHaveLength(12);
+    expect(c[11]).toEqual({ month: 12, year: 2027 });
   });
+});
+
+describe("the monthly question", () => {
+  const list = [wish("cam", "Camera", 45000, { saved: 40000 }), wish("goa", "Goa", 26000)];
+  test("asks about the first thing that still needs money — and proposes no amount", () => {
+    expect(monthlyAsk(list, 16374)).toEqual({ item: list[0] });
+  });
+  test("the amounts to tap are small and round, never more than the month left or the thing needs", () => {
+    expect(askChips(16374, 26000)).toEqual([500, 1000, 2000, 5000]);
+    expect(askChips(16374, 1500)).toEqual([500, 1000]);
+    expect(askChips(800, 26000)).toEqual([500]);
+  });
+  test("skips what is ready or bought", () => {
+    const l = [wish("a", "A", 100, { saved: 100 }), wish("b", "B", 500, { boughtAt: 1 }), wish("c", "C", 900)];
+    expect(monthlyAsk(l, 2000)?.item.id).toBe("c");
+  });
+  test("a month that left under ₹100, or nothing, asks nothing", () => {
+    expect(monthlyAsk(list, 99)).toBeNull();
+    expect(monthlyAsk(list, 0)).toBeNull();
+    expect(monthlyAsk([], 5000)).toBeNull();
+  });
+  test("the month before January is last December", () => {
+    expect(monthBefore({ month: 1, year: 2027 })).toEqual({ month: 12, year: 2026 });
+    expect(monthBefore({ month: 7, year: 2027 })).toEqual({ month: 6, year: 2027 });
+  });
+});
+
+describe("telling a bought thing apart", () => {
+  const list = [wish("cam", "Camera", 45000), wish("hp", "Headphones", 2500)];
+  test("a shared word in the note is enough", () => {
+    expect(matchPurchase(list, { remark: "sony a7 CAMERA" })?.id).toBe("cam");
+  });
+  test("the price alone never matches", () => {
+    expect(matchPurchase(list, { remark: "" })).toBeNull();
+    expect(matchPurchase(list, { remark: "rent" })).toBeNull();
+  });
+  test("recurring payments are never a wish", () => {
+    expect(matchPurchase(list, { remark: "camera", isRecurring: true })).toBeNull();
+  });
+});
+
+test("old fields from earlier builds are dropped before a write", () => {
+  const old = { ...wish("a", "Camera", 45000, { saved: 10 }), room: { perMonth: 5 }, plan: {} } as unknown as WishItem;
+  expect(cleanWish(old)).toEqual({ id: "a", name: "Camera", amount: 45000, addedAt: old.addedAt, saved: 10 });
+});
+
+test("months read as words", () => {
+  expect(whenWords({ month: 3, year: 2027 }, NOW)).toBe("March");
+  expect(whenWords({ month: 3, year: 2028 }, NOW)).toBe("March 2028");
 });

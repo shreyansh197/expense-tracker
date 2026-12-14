@@ -3,10 +3,7 @@
 import { useEffect, useState } from "react";
 import { Btn } from "@/components/you/parts";
 import { useWishlist } from "@/hooks/useWishlist";
-import { useWishSavings } from "@/hooks/useWishSavings";
-import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
-import { effectiveEssentials } from "@/lib/essentials";
 import { subMoney } from "@/lib/money";
 import { matchPurchase } from "@/lib/wishSavings";
 import type { WishItem } from "@/types";
@@ -24,16 +21,14 @@ export interface SpendLogged {
 /**
  * "Was this the Camera from your wishlist?"
  *
- * Nobody types the wish's exact name into the note when they finally buy
- * it. So after any new spend, from any screen, the list is checked: a word
- * the note shares with a name, or — with no such word — a chose-to spend
- * within a fifth of a wish's price. A match is asked about, never assumed.
- * Yes: it moves to "Got it", and the part the wishlist's savings paid is
- * added back to that month's budget, so the month carries only the rest.
+ * After any new spend, from any screen, the note is checked against the
+ * list: one shared word is enough ("sony a7 camera" finds "Camera"). The
+ * price is never used to guess. A match is asked about, never assumed.
+ * Yes: it moves to "Got it", and what was put by for it is added to that
+ * month's budget, so the month carries only the rest.
  */
 export function WishBoughtPrompt() {
   const { items, markBought } = useWishlist();
-  const { settings } = useSettings();
   const { formatCurrency } = useCurrency();
   const [ask, setAsk] = useState<{ item: WishItem; spend: SpendLogged } | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -42,14 +37,13 @@ export function WishBoughtPrompt() {
     const onSpend = (e: Event) => {
       const spend = (e as CustomEvent<SpendLogged>).detail;
       if (!spend || items.length === 0) return;
-      const essentials = effectiveEssentials(settings.essentialCategories, settings.recurringExpenses ?? []);
-      const m = matchPurchase(items, spend, essentials);
+      const m = matchPurchase(items, spend);
       // After the form has folded away, not over it.
-      if (m) setTimeout(() => setAsk({ item: m.item, spend }), 520);
+      if (m) setTimeout(() => setAsk({ item: m, spend }), 520);
     };
     window.addEventListener(SPEND_EVENT, onSpend);
     return () => window.removeEventListener(SPEND_EVENT, onSpend);
-  }, [items, settings.essentialCategories, settings.recurringExpenses]);
+  }, [items]);
 
   useEffect(() => {
     if (!done) return;
@@ -61,7 +55,6 @@ export function WishBoughtPrompt() {
   return <PromptCard ask={ask} done={done} onDone={setDone} onClose={() => setAsk(null)} markBought={markBought} formatCurrency={formatCurrency} />;
 }
 
-/** Mounted only while there is something to ask, so the savings sum isn't worked out on every screen. */
 function PromptCard({
   ask,
   done,
@@ -74,10 +67,9 @@ function PromptCard({
   done: string | null;
   onDone: (s: string) => void;
   onClose: () => void;
-  markBought: (id: string, fromSavings: number, when: { month: number; year: number }) => void;
+  markBought: (id: string, when: { month: number; year: number }, paid?: number) => number;
   formatCurrency: (n: number) => string;
 }) {
-  const savings = useWishSavings();
   const money = (n: number) => formatCurrency(Math.round(n));
 
   return (
@@ -118,14 +110,12 @@ function PromptCard({
                 kind="ink"
                 style={{ flex: 1 }}
                 onClick={() => {
-                  const saved = savings?.progress.find((p) => p.item.id === ask.item.id)?.saved ?? 0;
-                  const fromSavings = Math.min(saved, ask.spend.amount);
-                  markBought(ask.item.id, fromSavings, { month: ask.spend.month, year: ask.spend.year });
+                  const fromSavings = markBought(ask.item.id, { month: ask.spend.month, year: ask.spend.year }, ask.spend.amount);
                   onDone(
                     fromSavings >= ask.spend.amount
-                      ? `${ask.item.name} is yours. Savings paid for it, so this month's figure doesn't move.`
+                      ? `${ask.item.name} is yours, paid with what you put by — this month's figure doesn't move.`
                       : fromSavings > 0
-                        ? `${ask.item.name} is yours. ${money(fromSavings)} came from savings; this month carries ${money(subMoney(ask.spend.amount, fromSavings))}.`
+                        ? `${ask.item.name} is yours. The ${money(fromSavings)} you put by covers part of it; this month carries ${money(subMoney(ask.spend.amount, fromSavings))}.`
                         : `${ask.item.name} is yours. Off the list.`,
                   );
                   onClose();

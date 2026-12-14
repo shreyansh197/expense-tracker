@@ -12,7 +12,7 @@ type Kind = "eveningReminder" | "weeklyDigest" | "budgetAlerts" | "smartNudges" 
 const KINDS: { key: Kind; label: string; sub: string; fallback: boolean }[] = [
   { key: "smartNudges", label: "Today's figure", sub: "9 am: what is yours to spend today", fallback: false },
   { key: "billReminders", label: "Bills due tomorrow", sub: "9 am, the day before a repeating payment", fallback: true },
-  { key: "wishAlerts", label: "When a wish fits", sub: "10 am, once a month for each thing on your wishlist", fallback: true },
+  { key: "wishAlerts", label: "Still want it?", sub: "10 am, a week after you add something to your wishlist", fallback: true },
   { key: "budgetAlerts", label: "The month's news", sub: "Noon: three-quarters spent, heading over, or over", fallback: true },
   { key: "eveningReminder", label: "Evening, on paper", sub: "9 pm: what today came to, or a note if nothing was logged", fallback: true },
   { key: "weeklyDigest", label: "Your week on paper", sub: "Sunday evening, with what's next on your wishlist", fallback: false },

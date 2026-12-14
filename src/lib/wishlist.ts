@@ -15,7 +15,7 @@
 import type { WishItem } from "@/types";
 import { canAfford, type AffordAnswer, type AffordInput } from "./affordability";
 import { fromMinor, subMoney, sumMoney, toMinor } from "./money";
-import { keyWords, nearestByPrice } from "./wishSavings";
+import { keyWords } from "./wishSavings";
 
 export type Fold = "go" | "wait" | "over";
 
@@ -149,19 +149,12 @@ export function wishToShow(verdicts: readonly WishVerdict[], shown: ReadonlySet<
 }
 
 /**
- * Is what "Should I?" is asking about already on the wishlist? A word the
- * note shares with a name finds it ("sony camera" and "Camera"); with no
- * such word, something within a fifth of the price is a guess to confirm —
- * "is it this?" — never assumed.
+ * Is what "Should I?" is asking about already on the wishlist? Only by a
+ * word the note shares with a name ("sony camera" finds "Camera"); the
+ * price alone is never taken as a match.
  */
-export function findOnWishlist(
-  items: readonly WishItem[],
-  name: string,
-  amount: number,
-): { item: WishItem; sure: boolean } | null {
+export function findOnWishlist(items: readonly WishItem[], name: string): WishItem | null {
   const said = new Set(keyWords(name));
-  const byName = said.size ? items.find((i) => keyWords(i.name).some((w) => said.has(w))) : undefined;
-  if (byName) return { item: byName, sure: true };
-  const near = nearestByPrice(items, amount);
-  return near ? { item: near, sure: false } : null;
+  if (!said.size) return null;
+  return items.find((i) => keyWords(i.name).some((w) => said.has(w))) ?? null;
 }

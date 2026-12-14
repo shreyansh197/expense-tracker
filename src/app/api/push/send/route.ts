@@ -6,7 +6,6 @@ import { hasValidCronSecret } from "@/lib/server/secrets";
 import { resolveVapidSubject } from "@/lib/server/vapid";
 import { dispatchDueDeliveries, enqueueDeliveries, type EnqueueItem } from "@/lib/server/pushDispatcher";
 import { convert, getFallbackRates } from "@/lib/fxFallback";
-import { roomFor } from "@/lib/wishSavings";
 import {
   buildMonthPicture,
   composeBills,
@@ -16,8 +15,6 @@ import {
   monthKeyOf,
   pickBudgetAlert,
   pickWishAlert,
-  judgeWishes,
-  wishContext,
   resolveMonthBudget,
   withoutAmounts,
   type BudgetAlertId,
@@ -40,9 +37,9 @@ import type { Expense, RecurringExpense, WishItem } from "@/types";
  *  4. Smart nudge      — 09:00 local: the per-day figure that keeps the
  *                        month inside budget
  *  5. Bill reminders   — 09:00 local, for recurring payments due tomorrow
- *  6. Wish fits        — 10:00 local: the first thing on the wishlist that
- *                        fits today, once a month per thing; the weekly
- *                        digest also names what is next on the list
+ *  6. Wish wait        — 10:00 local: "Still want the Camera?" the morning
+ *                        a new wish's week is up, once per wish; the weekly
+ *                        digest also says how far along the top one is
  *
  * Secured by CRON_SECRET header. Call every minute from cron-job.org.
  */
@@ -296,18 +293,12 @@ export async function POST(req: NextRequest) {
         rolloverHistory: row.rollover_history,
       };
       const budget = resolveMonthBudget(budgetSettings, month, year);
-      // The morning figure keeps out what the wishlist's "make room" keeps out, as Today does.
-      const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local, reserve: roomFor(row.wishlist ?? [], month, year) });
-      // The wishlist, answered the way the app answers it — only when a
-      // push that mentions it is due.
-      const wishes =
-        (d.weekly || d.wish) && budget > 0 && (row.wishlist?.length ?? 0) > 0
-          ? judgeWishes(row.wishlist ?? [], wishContext(picture, expenses, (m, y) => resolveMonthBudget(budgetSettings, m, y)))
-          : [];
+      const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });
+      const wishes = row.wishlist ?? [];
 
       if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency, wishes));
       if (d.wish) {
-        const w = pickWishAlert(wishes, picture, currency, sentTags.get(wid) ?? new Set(), local);
+        const w = pickWishAlert(wishes, currency, sentTags.get(wid) ?? new Set(), local);
         if (w) push(wid, w);
       }
       if (d.evening) push(wid, composeEvening(picture, local.getDate(), expenses, currency));

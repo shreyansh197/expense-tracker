@@ -68,14 +68,13 @@ export interface WishItem {
   addedAt: number;
   /** Where it is logged when bought; Shopping when absent. */
   category?: CategoryId;
-  /**
-   * Making room for it: this much a month is kept out of the daily figure
-   * from `since` on, so months end further under and it fills sooner.
-   */
-  room?: { perMonth: number; since: { month: number; year: number } };
+  /** When the person would like to have it. Sets "₹X a month gets you there". */
+  by?: { month: number; year: number };
+  /** What the person has put toward it. Only ever their own choice. */
+  saved?: number;
   /** Epoch ms it was bought; a bought item stays as history ("Got it"). */
   boughtAt?: number;
-  /** How much of its price came out of the wishlist's savings. */
+  /** How much of its price came out of what was put toward it. */
   fromSavings?: number;
 }
 

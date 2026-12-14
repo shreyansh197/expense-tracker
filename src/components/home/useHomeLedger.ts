@@ -1,6 +1,5 @@
 "use client";
 
-import { roomFor } from "@/lib/wishSavings";
 import { useMemo } from "react";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
@@ -44,8 +43,6 @@ export interface HomeLedger {
   /** remaining − committedToCome: the money that is actually free. The same
    *  figure Month calls headroom, so the two screens never disagree. */
   free: number;
-  /** Kept out of `free` this month by the wishlist's "make room". */
-  room: number;
   /** Budget ÷ days in month: the line between a black dot and a red one. */
   dailyShare: number;
   /** What is free per remaining day, after the recurring still to come.
@@ -112,9 +109,7 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
         getPlannedByDay(settings.recurringExpenses ?? [], expenses, month, year, Math.max(1, today)).values(),
       ).map((items) => getPlannedTotal(items)),
     );
-    // The wishlist's "make room" is kept out of what is free to spend.
-    const room = roomFor(settings.wishlist, month, year);
-    const free = subMoney(subMoney(remaining, committedToCome), room);
+    const free = subMoney(remaining, committedToCome);
     const perDay = daysRemaining > 0 ? Math.floor(free / daysRemaining) : free;
 
     const summaries = getDaySummaries(expenses, month, year, dailyShare);
@@ -152,7 +147,6 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       spent,
       remaining,
       committedToCome,
-      room,
       free,
       dailyShare,
       perDay,
@@ -180,7 +174,6 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
     loading,
     categories,
     settings.recurringExpenses,
-    settings.wishlist,
     calcs.effectiveBudget,
     calcs.monthlyTotal,
     calcs.remaining,

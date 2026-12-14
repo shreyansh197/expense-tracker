@@ -19,7 +19,8 @@
  */
 
 import type { Expense, RecurringExpense, WishItem } from "@/types";
-import { judgeWish, sortVerdicts, typicalMonthlySurplus, monthName as wishMonthName, type MonthContext, type WishVerdict } from "@/lib/wishlist";
+import { judgeWish, sortVerdicts, typicalMonthlySurplus, type MonthContext, type WishVerdict } from "@/lib/wishlist";
+import { WAIT_DAYS } from "@/lib/wishSavings";
 import { addMoney, subMoney, sumMoney } from "@/lib/money";
 import { formatCurrency } from "@/lib/utils";
 import { getEvenDailyShare, getPlannedByDay } from "@/lib/dayLedger";
@@ -82,8 +83,6 @@ export interface PictureInput {
   now: Date;
   /** How many earlier months feed the rate. The Month screen uses 6. */
   lookback?: number;
-  /** Kept out of the daily figure (the wishlist's "make room"); the budget itself is unchanged. */
-  reserve?: number;
 }
 
 export function monthName(month: number): string {
@@ -136,7 +135,7 @@ export function buildMonthPicture(input: PictureInput): MonthPicture {
     budget,
     dailyShare: getEvenDailyShare(budget, daysIn(month, year)),
     forecast,
-    spine: getMonthSpine(subMoney(budget, input.reserve ?? 0), forecast.spent, forecast.committedToCome, forecast.remainingDays),
+    spine: getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.remainingDays),
   };
 }
 
@@ -196,7 +195,7 @@ export function withoutAmounts(c: ComposedPush): ComposedPush {
     case "budget-alert":
       return { ...c, title: "News about this month", body: "Open the app to see where the month stands." };
     case "wish-fits":
-      return { ...c, title: "Something on your wishlist fits", body: "Open your wishlist to see which." };
+      return { ...c, title: "From your wishlist", body: "Open your wishlist to see." };
     default:
       return { ...c, title: "ExpenStream", body: "There is something new." };
   }
@@ -343,7 +342,7 @@ export function composeWeekly(
   expenses: readonly Expense[],
   now: Date,
   currency: string,
-  wishes: readonly WishVerdict[] = [],
+  wishes: readonly WishItem[] = [],
 ): ComposedPush {
   const $ = (n: number) => moneyText(n, currency);
   const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -376,7 +375,7 @@ export function composeWeekly(
   const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return {
     title: "Your week on paper",
-    body: first + second + wishLine(wishes, now),
+    body: first + second + wishLine(wishes, currency),
     tag: `weekly-digest-${ymd}`,
     url: "/analytics",
     type: "weekly-digest",
@@ -458,48 +457,46 @@ export function judgeWishes(items: readonly WishItem[], ctx: MonthContext): Wish
   return sortVerdicts(items.filter((i) => !i.boughtAt).map((i) => judgeWish(i, ctx)));
 }
 
-/** One tag per wish per month: told once a month at most, and the server dedupes on it. */
-export function wishTag(id: string, month: number, year: number): string {
-  return `wish-fits-${id}-${monthKeyOf(month, year)}`;
+/** One tag per wish: its week of waiting is told about once. */
+export function wishTag(id: string): string {
+  return `wish-wait-${id}`;
 }
 
 /**
- * The wish to tell someone about this morning, if any: the first one that
- * fits today and has not been told about this month. One a day at most —
- * a wishlist that pings five times in a morning stops being read.
+ * The 30-day rule, kept to a week: the morning a new wish's week is up,
+ * "Still want the Camera?" — once per wish, and only while nothing has been
+ * put toward it (putting money by already answers the question). One a day
+ * at most.
  */
 export function pickWishAlert(
-  verdicts: readonly WishVerdict[],
-  p: MonthPicture,
+  items: readonly WishItem[],
   currency: string,
   sentTags: ReadonlySet<string>,
   now: Date,
 ): ComposedPush | null {
-  const $ = (n: number) => moneyText(n, currency);
-  const v = verdicts.find((x) => x.fold === "go" && !sentTags.has(wishTag(x.item.id, p.month, p.year)));
-  if (!v) return null;
-  const after = Math.max(0, Math.floor(v.answer.freePerDayAfter));
-  const since = new Date(v.item.addedAt);
-  const waited =
-    since.getFullYear() * 12 + since.getMonth() < now.getFullYear() * 12 + now.getMonth()
-      ? ` On your wishlist since ${since.toLocaleString("en", { month: "long" })}.`
-      : "";
-  const leaves = p.forecast.remainingDays > 0 ? `${$(v.item.amount)} still leaves you ${$(after)} a day.` : `${$(v.item.amount)} fits in what is left of ${p.monthLabel}.`;
+  const DAY = 86_400_000;
+  const w = items.find((i) => {
+    if (i.boughtAt || (i.saved ?? 0) > 0 || sentTags.has(wishTag(i.id))) return false;
+    const days = Math.floor((now.getTime() - i.addedAt) / DAY);
+    // Day 7 or 8: a run missed on the day still catches it, and an old wish never does.
+    return days >= WAIT_DAYS && days <= WAIT_DAYS + 1;
+  });
+  if (!w) return null;
   return {
-    // "Yours today", not "<name> fits": a name can be plural ("Headphones").
-    title: `Yours today: ${v.item.name}`,
-    body: leaves + waited,
-    tag: wishTag(v.item.id, p.month, p.year),
+    title: `Still want the ${w.name}?`,
+    body: `It's been on your wishlist a week (${moneyText(w.amount, currency)}). If you do, start putting a little toward it. If not, let it go.`,
+    tag: wishTag(w.id),
     url: "/wishlist",
     type: "wish-fits",
   };
 }
 
-/** The weekly digest's last line: the next thing on the wishlist and when it fits. */
-function wishLine(verdicts: readonly WishVerdict[], now: Date): string {
-  const next = verdicts[0];
+/** The weekly digest's last line: how far along the top thing on the wishlist is. */
+function wishLine(items: readonly WishItem[], currency: string): string {
+  const next = items.find((i) => !i.boughtAt && (i.saved ?? 0) > 0);
   if (!next) return "";
-  if (next.fold === "go") return ` Yours today, from your wishlist: ${next.item.name}.`;
-  if (next.answer.affordableFrom) return ` Next on your wishlist: ${next.item.name}, from ${wishMonthName(next.answer.affordableFrom, now)}.`;
-  return "";
+  const saved = Math.min(next.saved ?? 0, next.amount);
+  return saved >= next.amount
+    ? ` On your wishlist: everything for the ${next.name} is put by.`
+    : ` On your wishlist: ${moneyText(saved, currency)} of ${moneyText(next.amount, currency)} put by for the ${next.name}.`;
 }

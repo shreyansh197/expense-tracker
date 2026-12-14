@@ -1,39 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { SubScreen } from "@/components/you/SubScreen";
 import { AmountField, Btn, Field, Note, Said, Sheet, SheetActions } from "@/components/you/parts";
 import { Fold, type FoldKind } from "@/components/paper/Fold";
 import { useWishlist } from "@/hooks/useWishlist";
-import { useWishSavings } from "@/hooks/useWishSavings";
-import { useMonthContext } from "@/hooks/useMonthContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { getAllCategories } from "@/lib/categories";
-import { subMoney } from "@/lib/money";
-import { judgeWish, wishCategory } from "@/lib/wishlist";
-import { roomToReach, whenWords, type WishProgress, type WishSavings, type YM } from "@/lib/wishSavings";
+import { subMoney, sumMoney } from "@/lib/money";
+import { wishCategory } from "@/lib/wishlist";
+import { WAIT_DAYS, byChoices, perMonthFor, savedOf, restOf, whenWords, wishState, type WishState, type YM } from "@/lib/wishSavings";
+import type { WishItem } from "@/types";
 import "@/components/paper/folds.css";
 
-type State = "ready" | "today" | "saving";
-
 /**
- * The wishlist: things you want, and the money for them.
+ * The wishlist: things you want, and the money you've put toward them.
  *
- * Nothing to pay into and nothing to log. Whatever a month leaves under its
- * budget, once it closes, is saved for the list — the top thing first, then
- * the next. Each row shows how much of it is there and the month it should
- * be ready. Two ways to get there sooner: spend less, or "make room" (keep
- * a little out of the daily figure each month). Buy it, and the part the
- * savings paid doesn't count against the month you bought it in.
+ * Three states and nothing hidden. A new thing waits a week (most urges
+ * pass). After that you put money toward it — when Today asks at the start
+ * of a month, or here, any time. Give it a month and it tells you what a
+ * month gets you there. When all of it is put by, it's ready.
  */
 export function WishlistScreen() {
-  const { items, bought, add, remove, restore, moveToTop, setRoom, markBought } = useWishlist();
-  const savings = useWishSavings();
-  const { ctx } = useMonthContext();
+  const { items, bought, add, remove, restore, moveToTop, putToward, setBy, markBought } = useWishlist();
   const { formatCurrency, symbol } = useCurrency();
   const { settings } = useSettings();
   const now = new Date();
@@ -47,19 +40,11 @@ export function WishlistScreen() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
+  const [by, setNewBy] = useState<YM | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; undo?: () => void } | null>(null);
 
-  const progress = savings?.progress ?? items.map((item) => ({ item, saved: 0, rest: item.amount, ready: false, readyIn: null }));
-  const stateOf = useMemo(() => {
-    return (p: WishProgress): State => {
-      if (p.ready) return "ready";
-      // The rest of it fits this month without leaving the days after short.
-      if (ctx && judgeWish({ ...p.item, amount: p.rest }, ctx).fold === "go") return "today";
-      return "saving";
-    };
-  }, [ctx]);
-  const picked = pickedId ? progress.find((p) => p.item.id === pickedId) ?? null : null;
+  const picked = pickedId ? items.find((i) => i.id === pickedId) ?? null : null;
   const close = () => setPickedId(null);
 
   // Escape puts the panel away.
@@ -71,36 +56,29 @@ export function WishlistScreen() {
   }, [pickedId]);
 
   const submit = () => {
-    const r = add(name, Number.parseFloat(amount));
+    const r = add(name, Number.parseFloat(amount), undefined, by ?? undefined);
     if (typeof r === "string") return setError(r);
     setAdding(false);
     setName("");
     setAmount("");
+    setNewBy(null);
     setError(null);
-    setSaid({ text: `Added ${r.name}.` });
-    setPickedId(r.id);
+    setSaid({ text: `Added ${r.name}. Give it a week — if you still want it then, start putting money toward it.` });
   };
 
-  const buy = async (p: WishProgress) => {
-    const category = wishCategory(p.item, categories.map((c) => c.id));
-    const fromSavings = Math.min(p.saved, p.item.amount);
+  const buy = async (item: WishItem) => {
+    const category = wishCategory(item, categories.map((c) => c.id));
+    const when = { month: now.getMonth() + 1, year: now.getFullYear() };
     try {
-      await addExpense({
-        category,
-        amount: p.item.amount,
-        remark: p.item.name,
-        day: now.getDate(),
-        month: now.getMonth() + 1,
-        year: now.getFullYear(),
-      });
-      markBought(p.item.id, fromSavings, { month: now.getMonth() + 1, year: now.getFullYear() });
+      await addExpense({ category, amount: item.amount, remark: item.name, day: now.getDate(), ...when });
+      const fromSavings = markBought(item.id, when);
       setSaid({
         text:
-          fromSavings >= p.item.amount
-            ? `${p.item.name} is yours. Your savings paid for it, so this month's figure doesn't move.`
+          fromSavings >= item.amount
+            ? `${item.name} is yours, paid with what you put by. This month's budget goes up by the same, so today's figure doesn't move.`
             : fromSavings > 0
-              ? `${p.item.name} is yours. ${money(fromSavings)} came from savings; this month carries ${money(subMoney(p.item.amount, fromSavings))}.`
-              : `${p.item.name} is yours, logged to this month.`,
+              ? `${item.name} is yours. The ${money(fromSavings)} you put by paid for part of it (this month's budget goes up by that much); this month carries ${money(subMoney(item.amount, fromSavings))}.`
+              : `${item.name} is yours, logged to this month.`,
       });
     } catch (err) {
       setSaid({ text: err instanceof Error ? err.message : "Could not log it." });
@@ -108,34 +86,28 @@ export function WishlistScreen() {
     close();
   };
 
-  const label = (p: WishProgress) => {
-    const s = stateOf(p);
-    if (s === "ready") return "READY";
-    if (s === "today") return "TODAY";
-    if (!p.readyIn) return "—";
-    return tier === "phone"
-      ? new Date(p.readyIn.year, p.readyIn.month - 1, 1).toLocaleString("en", { month: "short" }).toUpperCase()
-      : whenWords(p.readyIn, now).toUpperCase();
-  };
+  const label = (s: WishState, i: WishItem) =>
+    s.kind === "ready" ? "READY" : s.kind === "waiting" ? `WAIT ${s.daysLeft}D` : `${Math.floor((savedOf(i) / i.amount) * 100)}% PUT BY`;
 
   const panel = picked ? (
     <WishPanel
-      key={picked.item.id}
-      p={picked}
-      state={stateOf(picked)}
-      first={progress[0]?.item.id === picked.item.id}
-      index={progress.findIndex((x) => x.item.id === picked.item.id)}
-      savings={savings}
-      remainingDays={ctx?.forecast.remainingDays ?? 0}
+      key={picked.id}
+      item={picked}
+      first={items[0]?.id === picked.id}
       money={money}
+      symbol={symbol}
+      onPut={(n) => {
+        putToward(picked.id, n);
+        setSaid({ text: n > 0 ? `${money(n)} put toward ${picked.name}.` : `${money(-n)} taken back from ${picked.name}.` });
+      }}
+      onBy={(b) => setBy(picked.id, b)}
       onBuy={() => void buy(picked)}
       onTop={() => {
-        moveToTop(picked.item.id);
-        setSaid({ text: `${picked.item.name} fills first now.` });
+        moveToTop(picked.id);
+        setSaid({ text: `${picked.name} is first now — the monthly question asks about it first.` });
       }}
-      onRoom={(perMonth) => setRoom(picked.item.id, perMonth)}
       onRemove={() => {
-        const gone = picked.item;
+        const gone = picked;
         remove(gone.id);
         close();
         setSaid({ text: `Removed ${gone.name}.`, undo: () => (restore(gone), setSaid(null)) });
@@ -144,48 +116,62 @@ export function WishlistScreen() {
   ) : null;
 
   const count = items.length;
+  const total = sumMoney(items.map(savedOf));
   return (
     <SubScreen title="Wishlist">
-      <SavingsCard savings={savings} count={count} money={money} now={now} />
-
-      {!ctx && count > 0 && <Said tone="err">Set a monthly budget and the list can start filling.</Said>}
+      {count > 0 && (
+        <section aria-label="Put by for your wishlist" style={{ borderRadius: 16, background: "var(--card)", padding: "16px 18px", boxShadow: "0 1px 0 var(--rule-2)" }}>
+          <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
+            PUT BY FOR YOUR WISHLIST
+          </p>
+          <p className="es-display" style={{ margin: "6px 0 4px", fontSize: 34, letterSpacing: "-1px", lineHeight: 1 }}>
+            {money(total)}
+          </p>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "var(--ink-2)" }}>
+            {total > 0 ? `Toward ${count === 1 ? "1 thing" : `${count} things`}, of ${money(sumMoney(items.map((i) => i.amount)))}.` : "Nothing yet. Tap a thing to put money toward it."}
+          </p>
+        </section>
+      )}
 
       <div>
         <div className="es-tear-top" />
         <div className="es-ruled" style={{ ["--ruled-row" as string]: "61px", padding: "0 14px" }}>
-          {progress.map((p) => {
-            const s = stateOf(p);
-            const on = pickedId === p.item.id;
-            const pct = Math.min(100, Math.round((p.saved / Math.max(p.item.amount, 0.01)) * 100));
+          {items.map((i) => {
+            const s = wishState(i);
+            const on = pickedId === i.id;
+            const pct = Math.min(100, Math.round((savedOf(i) / Math.max(i.amount, 0.01)) * 100));
             return (
               <button
-                key={p.item.id}
+                key={i.id}
                 type="button"
                 className="es-btn es-press"
                 // Tapping the open one again puts it away.
-                onClick={() => setPickedId(on ? null : p.item.id)}
+                onClick={() => setPickedId(on ? null : i.id)}
                 aria-expanded={on}
-                aria-label={`${p.item.name}, ${money(p.item.amount)}, ${money(p.saved)} saved, ${s === "ready" ? "ready" : s === "today" ? "fits today" : p.readyIn ? `ready in ${whenWords(p.readyIn, now)}` : "no date yet"}`}
+                aria-label={`${i.name}, ${money(i.amount)}, ${s.kind === "ready" ? "ready" : s.kind === "waiting" ? `waiting, ${s.daysLeft} days left` : `${money(savedOf(i))} put by`}`}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   gap: 11,
                   width: "100%",
-                  height: 62,
+                  minHeight: 62,
                   textAlign: "left",
                   ...(on ? { boxShadow: "inset 3px 0 0 var(--ink)", background: "color-mix(in srgb, var(--ink) 6%, transparent)", margin: "0 -14px", padding: "0 14px", width: "calc(100% + 28px)" } : null),
                 }}
               >
-                <Fold kind={FOLD[s]} size={30} still />
+                <Fold kind={FOLD[s.kind]} size={30} still />
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 15, fontWeight: 600, lineHeight: 1.25, overflowWrap: "anywhere" }}>{p.item.name}</span>
+                  <span style={{ display: "block", fontSize: 15, fontWeight: 600, lineHeight: 1.25, overflowWrap: "break-word", hyphens: "auto" }}>{i.name}</span>
                   <span aria-hidden="true" style={{ display: "block", height: 4, marginTop: 6, borderRadius: 2, overflow: "hidden", background: "color-mix(in srgb, var(--ink) 10%, transparent)" }}>
-                    <span style={{ display: "block", height: "100%", width: `${pct}%`, background: s === "ready" ? "var(--ok)" : "var(--ink)" }} />
+                    <span style={{ display: "block", height: "100%", width: `${pct}%`, background: s.kind === "ready" ? "var(--ok)" : "var(--ink)" }} />
                   </span>
                 </span>
-                <span className="es-mono" style={{ fontSize: 14 }}>{money(p.item.amount)}</span>
-                <span className="es-mono" style={{ fontSize: 11, minWidth: 48, textAlign: "right", color: s === "saving" ? "var(--ink-2)" : "var(--ok)" }}>
-                  {label(p)}
+                {/* Price over status, so a narrow column (iPad split) still leaves the name room. */}
+                <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, flex: "none" }}>
+                  <span className="es-mono" style={{ fontSize: 14 }}>{money(i.amount)}</span>
+                  <span className="es-mono" style={{ fontSize: 11, color: s.kind === "ready" ? "var(--ok)" : "var(--ink-3)" }}>
+                    {label(s, i)}
+                  </span>
                 </span>
               </button>
             );
@@ -218,7 +204,7 @@ export function WishlistScreen() {
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</span>
               <span className="es-mono" style={{ fontSize: 11 }}>
                 {new Date(b.boughtAt ?? 0).toLocaleString("en", { month: "short", year: "numeric" }).toUpperCase()}
-                {b.fromSavings ? ` · ${money(b.fromSavings)} SAVED` : ""}
+                {b.fromSavings ? ` · ${money(b.fromSavings)} PUT BY` : ""}
               </span>
             </div>
           ))}
@@ -226,14 +212,13 @@ export function WishlistScreen() {
       )}
 
       <Note>
-        {count === 0
-          ? "Add what you want. Whatever a month leaves under its budget fills this list, top first — no separate account, nothing extra to log."
-          : "Whatever a month leaves under its budget fills this list, top first. Tap a thing to move it up or make room for it. When you buy it, log it as usual — the app asks if it was this."}
+        New things wait {WAIT_DAYS} days — if you still want it then, it&apos;s worth saving for. When a month ends under budget, Today asks how much to put toward the top thing; you can also add money here any time. Bought it? Tap it and say so, or log it with its name in the note.
       </Note>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add something">
         <Field label="What is it" value={name} onChange={setName} placeholder="Camera" maxLength={80} autoFocus />
         <AmountField label="About how much" symbol={symbol} value={amount} onChange={setAmount} onEnter={submit} />
+        <MonthPick value={by} onChange={setNewBy} />
         {error && <Said tone="err">{error}</Said>}
         <SheetActions>
           <Btn kind="ink" onClick={submit} style={{ flex: 1 }} disabled={!name.trim() || !(Number.parseFloat(amount) > 0)}>
@@ -249,10 +234,10 @@ export function WishlistScreen() {
         // makes "fixed" mean "fixed to the page" instead of to the window.
         createPortal(
           <div className="es-tokens">
-            <aside className="es-inspector es-inspector-wide" aria-label={picked.item.name}>
+            <aside className="es-inspector es-inspector-wide" aria-label={picked.name}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <h2 className="es-display" style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 26, letterSpacing: "-0.6px", lineHeight: 1.1 }}>
-                  {picked.item.name}
+                  {picked.name}
                 </h2>
                 <button
                   type="button"
@@ -272,7 +257,7 @@ export function WishlistScreen() {
           document.body,
         )
       ) : (
-        <Sheet open={!!picked} onClose={close} title={picked?.item.name ?? ""}>
+        <Sheet open={!!picked} onClose={close} title={picked?.name ?? ""}>
           {panel}
         </Sheet>
       )}
@@ -280,179 +265,149 @@ export function WishlistScreen() {
   );
 }
 
-const FOLD: Record<State, FoldKind> = { ready: "crane", today: "crane", saving: "balloon" };
+const FOLD: Record<WishState["kind"], FoldKind> = { waiting: "plane", saving: "balloon", ready: "crane" };
 
-function monthsNames(list: YM[], now: Date): string {
-  // Past months: the name alone within the last year ("October"), with the year before that.
-  const ago = (m: YM) => now.getFullYear() * 12 + now.getMonth() - (m.year * 12 + m.month - 1);
-  const names = list.map((m) => (ago(m) < 12 ? new Date(m.year, m.month - 1, 1).toLocaleString("en", { month: "long" }) : whenWords(m, now)));
-  if (names.length <= 2) return names.join(" and ");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
+const ymKey = (m: YM) => `${m.year}-${m.month}`;
 
-/** The money at the top: what's saved, where it came from, what this month adds. */
-function SavingsCard({ savings, count, money, now }: { savings: WishSavings | null; count: number; money: (n: number) => string; now: Date }) {
-  if (count === 0 && !savings?.available) return null;
-  const monthName = now.toLocaleString("en", { month: "long" });
-  const gave = (savings?.months ?? []).filter((m) => m.leftover > 0);
+/** "When do you want it?" — a month up to a year out, or none. */
+function MonthPick({ value, onChange }: { value: YM | null; onChange: (v: YM | null) => void }) {
+  const now = new Date();
+  const choices = byChoices(now);
+  // A date set earlier that is now past still shows, so the field never lies.
+  const list = value && !choices.some((c) => ymKey(c) === ymKey(value)) ? [value, ...choices] : choices;
   return (
-    <section aria-label="Saved for your wishlist" style={{ borderRadius: 16, background: "var(--card)", padding: "16px 18px", boxShadow: "0 1px 0 var(--rule-2)" }}>
-      <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
-        SAVED FOR YOUR WISHLIST
-      </p>
-      {savings?.off === "rollover" ? (
-        <p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.45 }}>
-          Roll-over is on, so what a month leaves goes into the next month instead. Turn it off in Budget and leftovers fill this list.
-        </p>
-      ) : (
-        <>
-          <p className="es-display" style={{ margin: "6px 0 4px", fontSize: 34, letterSpacing: "-1px", lineHeight: 1 }}>
-            {money(savings?.available ?? 0)}
-          </p>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "var(--ink-2)" }}>
-            {gave.length
-              ? `What ${monthsNames(gave.slice(-3), now)} left over${gave.length > 3 ? ", and earlier months" : ""}.`
-              : "Nothing yet. When a month ends under its budget, what's left lands here."}{" "}
-            {savings && savings.thisMonth > 0 ? `${monthName} is on track to add ${money(savings.thisMonth)}.` : `${monthName} looks set to use all of its budget.`}
-          </p>
-        </>
-      )}
-    </section>
+    <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <span className="es-mono" style={{ fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
+        WHEN DO YOU WANT IT? (OPTIONAL)
+      </span>
+      <select
+        className="es-btn"
+        value={value ? ymKey(value) : ""}
+        onChange={(e) => {
+          const hit = list.find((c) => ymKey(c) === e.target.value);
+          onChange(hit ?? null);
+        }}
+        style={{ height: 46, borderRadius: 13, padding: "0 14px", fontSize: 15, background: "var(--card)", color: "var(--ink)", border: "1px solid var(--rule-2)" }}
+      >
+        <option value="">No particular month</option>
+        {list.map((c) => (
+          <option key={ymKey(c)} value={ymKey(c)}>
+            By {whenWords(c, now)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
-/** One wish: how far along, when, and what to do about it. */
+/** One wish: how far along, putting money toward it, and when. */
 function WishPanel({
-  p,
-  state,
+  item,
   first,
-  index,
-  savings,
-  remainingDays,
   money,
+  symbol,
+  onPut,
+  onBy,
   onBuy,
   onTop,
-  onRoom,
   onRemove,
 }: {
-  p: WishProgress;
-  state: State;
+  item: WishItem;
   first: boolean;
-  index: number;
-  savings: WishSavings | null;
-  remainingDays: number;
   money: (n: number) => string;
+  symbol: string;
+  onPut: (amount: number) => void;
+  onBy: (by: YM | null) => void;
   onBuy: () => void;
   onTop: () => void;
-  onRoom: (perMonth: number) => void;
   onRemove: () => void;
 }) {
-  const now = new Date();
-  const pct = Math.min(100, Math.round((p.saved / Math.max(p.item.amount, 0.01)) * 100));
-  // Months it could be ready by sooner, with what that takes.
-  const choices = useMemo(() => {
-    if (!savings || savings.off || p.ready || p.item.room) return [];
-    const out: { by: YM; perMonth: number }[] = [];
-    for (let k = 1; k <= 8 && out.length < 4; k++) {
-      const d = new Date(now.getFullYear(), now.getMonth() + k, 1);
-      const by = { month: d.getMonth() + 1, year: d.getFullYear() };
-      if (p.readyIn && by.year * 12 + by.month >= p.readyIn.year * 12 + p.readyIn.month) break;
-      const perMonth = roomToReach(savings, index, by, now);
-      if (perMonth > 0) out.push({ by, perMonth });
-    }
-    return out.slice(-3);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savings, index, p]);
-  const [chosen, setChosen] = useState(0);
-  const c = choices[Math.min(chosen, choices.length - 1)];
+  const s = wishState(item);
+  const saved = savedOf(item);
+  const rest = restOf(item);
+  const pct = Math.min(100, Math.round((saved / Math.max(item.amount, 0.01)) * 100));
+  const plan = perMonthFor(item);
+  const [put, setPut] = useState("");
+  const n = Number.parseFloat(put);
+  const ok = Number.isFinite(n) && n > 0;
 
   const line =
-    state === "ready"
-      ? "All of it is saved — what your months left over paid for it. Go and get it."
-      : state === "today"
-        ? `${p.saved > 0 ? `With ${money(p.saved)} saved, the` : "The"} rest fits this month and still keeps you on pace.`
-        : p.readyIn
-          ? `At what your months usually leave over, it's ready in ${whenWords(p.readyIn, now)}.`
-          : "Your months haven't been leaving anything over yet. Make room for it, or spend a little under the daily figure.";
+    s.kind === "ready"
+      ? "You've put by all of it. Go and get it."
+      : s.kind === "waiting"
+        ? `Added ${WAIT_DAYS - s.daysLeft === 0 ? "today" : `${WAIT_DAYS - s.daysLeft} ${WAIT_DAYS - s.daysLeft === 1 ? "day" : "days"} ago`}. If you still want it in ${s.daysLeft} ${s.daysLeft === 1 ? "day" : "days"}, start putting money toward it — or remove it if the urge has passed.`
+        : plan && item.by
+          ? `${money(rest)} to go. Put ${money(plan.amount)} a month toward it and it's yours by ${whenWords(item.by)}.`
+          : `${money(rest)} to go.`;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ borderRadius: 6, background: "var(--ticket, var(--card))", padding: "16px 18px", boxShadow: "0 1px 0 var(--rule-2)" }}>
-        <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: state === "saving" ? "var(--ink-3)" : "var(--ok)" }}>
-          {state === "ready" ? "READY" : state === "today" ? "FITS TODAY" : first ? "FILLING FIRST" : `NUMBER ${index + 1} IN LINE`}
+        <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: s.kind === "ready" ? "var(--ok)" : "var(--ink-3)" }}>
+          {s.kind === "ready" ? "READY" : s.kind === "waiting" ? `WAITING · ${s.daysLeft} ${s.daysLeft === 1 ? "DAY" : "DAYS"} LEFT` : "SAVING FOR IT"}
         </p>
         <p className="es-display" style={{ margin: "8px 0 2px", fontSize: 30, letterSpacing: "-0.8px", lineHeight: 1 }}>
-          {money(p.saved)}
-          <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink-3)", letterSpacing: 0 }}> of {money(p.item.amount)} saved</span>
+          {money(saved)}
+          <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink-3)", letterSpacing: 0 }}> of {money(item.amount)} put by</span>
         </p>
         <div
           role="progressbar"
-          aria-label="Saved so far"
+          aria-label="Put by so far"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
           style={{ height: 10, borderRadius: 5, margin: "12px 0 10px", overflow: "hidden", background: "color-mix(in srgb, var(--ink) 10%, transparent)" }}
         >
-          <span style={{ display: "block", height: "100%", width: `${pct}%`, borderRadius: 5, background: state === "ready" ? "var(--ok)" : "var(--ink)" }} />
+          <span style={{ display: "block", height: "100%", width: `${pct}%`, borderRadius: 5, background: s.kind === "ready" ? "var(--ok)" : "var(--ink)" }} />
         </div>
         <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.45 }}>{line}</p>
       </div>
 
-      {p.item.room ? (
-        <section aria-label="Making room" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
-            MAKING ROOM FOR IT
-          </p>
-          <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.45 }}>
-            {money(p.item.room.perMonth)} a month is kept out of today&apos;s figure, so each month ends that much further under.
-          </p>
-          <Btn small onClick={() => onRoom(0)}>
-            Stop making room
-          </Btn>
+      {s.kind !== "ready" && (
+        <section aria-label="Put money toward it" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <AmountField
+            label="Put money toward it"
+            symbol={symbol}
+            value={put}
+            onChange={setPut}
+            onEnter={() => {
+              if (!ok) return;
+              onPut(Math.min(n, rest));
+              setPut("");
+            }}
+          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <Btn
+              kind="ink"
+              style={{ flex: 1 }}
+              disabled={!ok}
+              onClick={() => {
+                onPut(Math.min(n, rest));
+                setPut("");
+              }}
+            >
+              {ok ? `Put ${money(Math.min(n, rest))} by` : "Put it by"}
+            </Btn>
+            {saved > 0 && (
+              <Btn
+                disabled={!ok}
+                onClick={() => {
+                  onPut(-Math.min(n, saved));
+                  setPut("");
+                }}
+              >
+                Take back
+              </Btn>
+            )}
+          </div>
         </section>
-      ) : (
-        choices.length > 0 &&
-        c && (
-          <section aria-label="Make room for it" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
-              WANT IT SOONER?
-            </p>
-            <div role="radiogroup" aria-label="Ready by" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {choices.map((x, i) => (
-                <button
-                  key={`${x.by.year}-${x.by.month}`}
-                  type="button"
-                  role="radio"
-                  aria-checked={i === chosen}
-                  className="es-btn es-press"
-                  onClick={() => setChosen(i)}
-                  style={{
-                    padding: "8px 12px",
-                    borderRadius: 12,
-                    fontSize: 13.5,
-                    fontWeight: 600,
-                    background: i === chosen ? "var(--ink)" : "color-mix(in srgb, var(--ink) 7%, transparent)",
-                    color: i === chosen ? "var(--paper)" : "var(--ink)",
-                  }}
-                >
-                  By {whenWords(x.by, now)}
-                </button>
-              ))}
-            </div>
-            <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.45 }}>
-              Make room for <strong style={{ fontWeight: 650 }}>{money(c.perMonth)}</strong> a month.{" "}
-              <span style={{ color: "var(--ink-3)" }}>
-                Today&apos;s figure drops by about {money(c.perMonth / Math.max(1, remainingDays + 1))} a day — nothing moves anywhere, you just spend that much less.
-              </span>
-            </p>
-            <Btn onClick={() => onRoom(c.perMonth)}>Make room for it</Btn>
-          </section>
-        )
       )}
 
+      {s.kind !== "ready" && <MonthPick value={item.by ?? null} onChange={onBy} />}
+
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Btn kind={state === "saving" ? "quiet" : "ink"} onClick={onBuy} style={{ flex: "1 0 100%" }}>
-          {state === "saving" ? "Bought it anyway" : "I bought it"}
+        <Btn kind={s.kind === "ready" ? "ink" : "quiet"} onClick={onBuy} style={{ flex: "1 0 100%" }}>
+          I bought it
         </Btn>
         {!first && <Btn onClick={onTop}>Move to top</Btn>}
         <Btn onClick={onRemove}>Remove</Btn>
@@ -460,4 +415,3 @@ function WishPanel({
     </div>
   );
 }
-

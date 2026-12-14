@@ -67,11 +67,11 @@ describe("should I? and the verdict ticket", () => {
 describe("wishlist", () => {
   const src = readSource(FILES.wishlist);
   test("each row says its name, price and when, out loud", () => {
-    expect(src).toContain("aria-label={`${p.item.name}, ${money(p.item.amount)}, ${money(p.saved)} saved");
+    expect(src).toContain("aria-label={`${i.name}, ${money(i.amount)}, ${s.kind === \"ready\" ? \"ready\"");
   });
   test("removing can be undone", () => expect(src).toContain("restore(gone)"));
-  test("buying logs it, then moves it to Got it — what savings paid not counted against the month", () => {
-    expect(src).toMatch(/await addExpense\([\s\S]*markBought\(p\.item\.id, fromSavings/);
+  test("buying logs it, then moves it to Got it — what was put by not counted against the month", () => {
+    expect(src).toMatch(/await addExpense\([\s\S]*const fromSavings = markBought\(item\.id, when\)/);
   });
 });
 

@@ -28,8 +28,6 @@ import {
   type Outlier,
 } from "@/lib/monthModel";
 import type { CategoryId, CategoryMeta, Expense } from "@/types";
-import { subMoney } from "@/lib/money";
-import { roomFor } from "@/lib/wishSavings";
 
 /** One bar of the six-month ridge. */
 export interface RidgeMonth {
@@ -52,8 +50,6 @@ export interface MonthLedger {
   /** Of `budget`, what rolled over from last month (0 when rollover is off).
    *  The rest is the month's own plan. */
   carried: number;
-  /** Kept out of the daily figure this month by the wishlist's "make room". */
-  room: number;
   dailyShare: number;
   loading: boolean;
 
@@ -125,10 +121,7 @@ export function useMonthLedger(): MonthLedger {
       history,
     });
 
-    // The wishlist's "make room" is kept out of the daily figure — not out
-    // of the budget: going into it isn't going over.
-    const room = roomFor(settings.wishlist, month, year);
-    const spine = getMonthSpine(subMoney(budget, room), forecast.spent, forecast.committedToCome, forecast.remainingDays);
+    const spine = getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.remainingDays);
 
     // Compare like with like: on the 8th, measure last month's first 8 days.
     const prevMonth = month === 1 ? 12 : month - 1;
@@ -176,7 +169,6 @@ export function useMonthLedger(): MonthLedger {
       daysInMonth,
       budget,
       carried,
-      room,
       dailyShare,
       loading,
       expenses,
@@ -219,7 +211,6 @@ export function useMonthLedger(): MonthLedger {
     calcs.effectiveBudget,
     settings.rolloverEnabled,
     settings.rolloverHistory,
-    settings.wishlist,
     historical.months,
   ]);
 }

@@ -284,9 +284,9 @@ function AskScene() {
 
 function WishScene() {
   const wants: [string, string, string, string][] = [
-    ["Headphones", "₹4,999", "THIS MONTH", "var(--ok)"],
-    ["A trip to Goa", "₹18,000", "MARCH", "var(--edge)"],
-    ["New phone", "₹32,000", "JUNE", "var(--over)"],
+    ["Headphones", "₹4,999", "READY", "var(--ok)"],
+    ["A trip to Goa", "₹18,000", "60% PUT BY", "var(--edge)"],
+    ["New phone", "₹32,000", "WAIT 5 DAYS", "var(--ink-3)"],
   ];
   return (
     <div className="es-st-pad es-st-wish">
