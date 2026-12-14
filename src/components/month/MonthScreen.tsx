@@ -303,6 +303,9 @@ export function MonthScreen() {
               paddingTop: `calc(26px + env(safe-area-inset-top, 0px))`,
               display: "flex",
               alignItems: "flex-end",
+              // With an entry open beside it the row is narrow: the tabs and
+              // arrows move under the month instead of running under the panel.
+              flexWrap: "wrap",
               gap: 14,
               animation: "es-fade-up .5s ease-out backwards",
             }}

@@ -2310,6 +2310,18 @@ button.es-srow {
     border-width: 2px;
   }
 }
+/* A small iPad (or a laptop window) in landscape: two settings columns
+   beside the card left each about 220px, and labels ran into their values.
+   One column, and a narrower card. */
+@media (min-width: 1000px) and (max-width: 1239px) and (orientation: landscape) {
+  .es-you {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    column-gap: 26px;
+  }
+  .es-you-list {
+    columns: 1;
+  }
+}
 
 /* ── iPad settings: split view ─────────────────────────────────── */
 @media (min-width: 1000px) and (orientation: landscape) {
@@ -2421,6 +2433,9 @@ button.es-srow {
   border-left: 1px solid var(--rule-2);
   padding: calc(30px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  /* Scrolling over the panel stays in the panel: without this, a panel
+     shorter than the window handed the scroll to the page behind it. */
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 16px;

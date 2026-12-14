@@ -35,7 +35,10 @@ export function WishlistScreen() {
   const categories = getAllCategories(settings.customCategories, settings.hiddenDefaults);
 
   const tier = useLayoutTier();
-  const beside = tier === "desk" || tier === "wide";
+  // Beside the list only on a wide screen. On a smaller landscape iPad the
+  // You list already takes the left, and a third column left the wishlist
+  // a sliver; there it opens as a sheet over the page.
+  const beside = tier === "wide";
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");

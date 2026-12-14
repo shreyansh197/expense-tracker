@@ -126,12 +126,18 @@ describe("on iPad", () => {
     expect(css).toMatch(/@media \(min-width: 1000px\) and \(orientation: landscape\) \{\s*\.es-fr \{[\s\S]*?grid-template-areas/);
     expect(css).toMatch(/max-height: 860px\) \{\s*\.es-fr \{/);
   });
-  test("wishlist: in landscape the answer stands beside the list, outside the sliding page", () => {
+  test("wishlist: on a wide screen the answer stands beside the list, outside the sliding page; smaller iPads get a sheet", () => {
     const src = readSource(FILES.wishlist);
-    expect(src).toContain('const beside = tier === "desk" || tier === "wide";');
+    expect(src).toContain('const beside = tier === "wide";');
     expect(src).toContain("createPortal(");
     expect(src).toContain('className="es-inspector es-inspector-wide"');
     expect(css).toContain("body:has(.es-inspector-wide) .es-home.es-split");
+  });
+  test("iPad mini: a panel keeps its own scroll, the Month header wraps, You is one column", () => {
+    const paper = readSource("components/paper/paper.css");
+    expect(paper).toMatch(/\.es-inspector \{[\s\S]{0,700}overscroll-behavior: contain;/);
+    expect(readSource("components/month/MonthScreen.tsx")).toContain('flexWrap: "wrap",');
+    expect(paper).toMatch(/max-width: 1239px\) and \(orientation: landscape\) \{\s*\.es-you \{/);
   });
   test("month card: larger in portrait, words and buttons beside it in landscape", () => {
     expect(readSource("components/close/MonthCard.tsx")).toContain('className="es-close-act"');
