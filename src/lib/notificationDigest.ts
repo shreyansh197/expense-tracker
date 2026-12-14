@@ -19,7 +19,7 @@
  */
 
 import type { Expense, RecurringExpense, WishItem } from "@/types";
-import { judgeWish, sortVerdicts, typicalMonthlySurplus, monthName as wishMonthName, type MonthContext, type WishVerdict } from "@/lib/wishlist";
+import { judgeWish, savedFor, sortVerdicts, typicalMonthlySurplus, monthName as wishMonthName, type MonthContext, type WishVerdict } from "@/lib/wishlist";
 import { addMoney, subMoney, sumMoney } from "@/lib/money";
 import { formatCurrency } from "@/lib/utils";
 import { getEvenDailyShare, getPlannedByDay } from "@/lib/dayLedger";
@@ -417,9 +417,11 @@ export function composeBills(
   return items.map(({ recurring: r }) => {
     const amount = formatCurrency(r.amount, currency);
     const what = r.remark?.trim() || "A repeating payment";
+    // A wishlist share reads as what it is, not as a bill.
+    const putBy = what.startsWith("Put by · ") ? what.slice("Put by · ".length) : null;
     return {
-      title: `Due tomorrow: ${what}`,
-      body: `${amount}. It's already counted in today's figure.`,
+      title: putBy ? `Tomorrow ${amount} goes by for ${putBy}` : `Due tomorrow: ${what}`,
+      body: putBy ? "Your share toward it. Already counted in today's figure." : `${amount}. It's already counted in today's figure.`,
       tag: `bill-reminder-${r.id}-${ymd}`,
       url: "/",
       type: "bill-reminder",
@@ -472,10 +474,24 @@ export function pickWishAlert(
   currency: string,
   sentTags: ReadonlySet<string>,
   now: Date,
+  expenses: readonly Expense[] = [],
 ): ComposedPush | null {
-  const v = verdicts.find((x) => x.fold === "go" && !sentTags.has(wishTag(x.item.id, p.month, p.year)));
-  if (!v) return null;
   const $ = (n: number) => moneyText(n, currency);
+  // Something saved up for, now all put by, comes first.
+  const paid = verdicts.find(
+    (x) => x.item.plan && savedFor(x.item, expenses) >= x.item.amount && !sentTags.has(wishTag(`${x.item.id}-paid`, p.month, p.year)),
+  );
+  if (paid) {
+    return {
+      title: `Paid for: ${paid.item.name}`,
+      body: `All ${$(paid.item.amount)} is put by. It's yours — go and get it.`,
+      tag: wishTag(`${paid.item.id}-paid`, p.month, p.year),
+      url: "/wishlist",
+      type: "wish-fits",
+    };
+  }
+  const v = verdicts.find((x) => x.fold === "go" && !x.item.plan && !sentTags.has(wishTag(x.item.id, p.month, p.year)));
+  if (!v) return null;
   const after = Math.max(0, Math.floor(v.answer.freePerDayAfter));
   const since = new Date(v.item.addedAt);
   const waited =

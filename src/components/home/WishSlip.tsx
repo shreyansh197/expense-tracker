@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { Stamp } from "@/components/paper/Stamp";
 import { Btn, Said } from "@/components/you/parts";
 import { useWishlist } from "@/hooks/useWishlist";
+import { useWishPlans } from "@/hooks/useWishPlans";
 import { useMonthContext } from "@/hooks/useMonthContext";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
@@ -42,9 +43,10 @@ function markShown(key: string) {
 }
 
 /**
- * The wishlist's payoff, on Today: the morning a thing on it fits, a slip
- * says so — with what it still leaves for each day — and logs it in one tap
- * if you buy it. Once a month per thing, and one thing a day; "Not yet"
+ * The wishlist's payoff, on Today. A thing being saved up for that is now
+ * all put by: "Paid for — go and get it". Otherwise, the morning a thing
+ * fits, a slip says so — with what it still leaves for each day — and logs
+ * it in one tap if you buy it. Once a month per thing, and one thing a day; "Not yet"
  * puts it away till next month. Only when no other slip is up, so Today
  * never stacks them.
  */
@@ -56,6 +58,7 @@ export function WishSlip({ formatCurrency }: { formatCurrency: (n: number) => st
 
 function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurrency: (n: number) => string }) {
   const { remove } = useWishlist();
+  const plans = useWishPlans();
   const { ctx } = useMonthContext();
   const { settings } = useSettings();
   const now = new Date();
@@ -76,8 +79,10 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
   const verdicts = useMemo(() => (ctx ? sortVerdicts(items.map((i) => judgeWish(i, ctx))) : []), [items, ctx]);
   // One wish a day: after "Not yet" or a purchase, the next one waits for tomorrow.
   const today = `day@${year}-${String(month).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const v = raw === "ssr" || shown.has(today) ? null : wishToShow(verdicts, shown, month, year);
-  if (!v && !said) return null;
+  const quiet = raw === "ssr" || shown.has(today);
+  const paid = quiet ? undefined : items.find((i) => i.plan && plans.states.get(i.id)?.paid && !shown.has(wishMonthKey(`${i.id}:paid`, month, year)));
+  const v = quiet || paid ? null : wishToShow(verdicts, shown, month, year);
+  if (!v && !paid && !said) return null;
 
   const money = (n: number) => formatCurrency(Math.round(n));
   const putAway = (key: string) => {
@@ -98,7 +103,30 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
           <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
             FROM YOUR WISHLIST
           </p>
-          {v ? (
+          {paid ? (
+            <>
+              <p style={{ margin: "5px 0 10px", fontSize: 14.5, lineHeight: 1.35 }}>
+                Paid for: <strong style={{ fontWeight: 650 }}>{paid.name}</strong>. All {money(paid.amount)} is put by — go and get it.
+              </p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Btn
+                  small
+                  kind="ink"
+                  onClick={() => {
+                    plans.done(paid);
+                    markShown(today);
+                    setSaid(`${paid.name} is yours. Off the list — the shares already paid for it.`);
+                    setTimeout(() => setSaid(null), 3200);
+                  }}
+                >
+                  I&apos;ve bought it
+                </Btn>
+                <Btn small onClick={() => putAway(wishMonthKey(`${paid.id}:paid`, month, year))}>
+                  Later
+                </Btn>
+              </div>
+            </>
+          ) : v ? (
             <>
               <p style={{ margin: "5px 0 10px", fontSize: 14.5, lineHeight: 1.35 }}>
                 Yours today: <strong style={{ fontWeight: 650 }}>{v.item.name}</strong>. {money(v.item.amount)} still leaves{" "}
@@ -139,9 +167,9 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
             <Said tone="ok">{said}</Said>
           )}
         </div>
-        {v && (
+        {(v || paid) && (
           <Stamp kind="double" tilt={-8} delay={0.4} size={14} style={{ color: "var(--ok)" }}>
-            Fits
+            {paid ? "Paid" : "Fits"}
           </Stamp>
         )}
       </div>

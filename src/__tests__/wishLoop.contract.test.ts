@@ -74,3 +74,91 @@ describe("WishSlip contract", () => {
     expect(route).toContain("recurring_expenses, wishlist");
   });
 });
+
+import { monthlyShare, planChoices, planPayment, planState, savedFor, tendPlan } from "@/lib/wishlist";
+import { composeBills } from "@/lib/notificationDigest";
+
+describe("saving up for a wish", () => {
+  const item: WishItem = { ...wish("h", "Headphones", 4999), plan: { recurringId: "r1", perMonth: 1670, months: 3, startedAt: 0 } };
+  const share = (amount: number, month: number): Expense => ({ ...exp(14, amount, month), recurringId: "r1", isRecurring: true });
+
+  test("each month's share is a round ten, never more than what is left", () => {
+    expect(monthlyShare(4999, 3)).toBe(1670);
+    expect(monthlyShare(4999, 1)).toBe(4999);
+    expect(monthlyShare(25, 6)).toBe(10);
+    expect(monthlyShare(0, 3)).toBe(0);
+  });
+
+  test("the choices say when it is paid for", () => {
+    const c = planChoices(4999, new Date(2026, 11, 14));
+    expect(c.find((x) => x.months === 3)).toEqual({ months: 3, perMonth: 1670, by: { month: 2, year: 2027 } });
+    expect(c[0]).toEqual({ months: 1, perMonth: 4999, by: { month: 12, year: 2026 } });
+  });
+
+  test("the share is an ordinary repeating payment, named for the wish", () => {
+    const p = planPayment(item, 1670, "r1", ["shopping"], new Date(2026, 11, 30));
+    expect(p).toMatchObject({ id: "r1", amount: 1670, day: 28, remark: "Put by · Headphones", frequency: "monthly", active: true, category: "shopping" });
+  });
+
+  test("what is put by is the sum of its shares; the last share is only what is left; then it stops", () => {
+    const pay = planPayment(item, 1670, "r1", ["shopping"]);
+    const two = [share(1670, 12), share(1670, 1)];
+    expect(savedFor(item, two)).toBe(3340);
+    expect(planState(item, 3340, pay)).toMatchObject({ rest: 1659, paid: false, sharesLeft: 1 });
+    expect(tendPlan(item, 3340, pay)).toEqual({ amount: 1659 });
+    expect(tendPlan(item, 4999, { ...pay, amount: 1659 })).toEqual({ active: false });
+    expect(planState(item, 4999, { ...pay, active: false })).toMatchObject({ paid: true, paused: false });
+    expect(planState(item, 1670, { ...pay, active: false })).toMatchObject({ paused: true });
+  });
+
+  test("a wish being saved for isn't offered as 'fits' — it says 'paid for' when it is", () => {
+    const v = judgeWishes([{ ...item, amount: 1500 }], ctx);
+    expect(wishToShow(v, new Set(), 12, 2026)).toBeNull();
+    const a = pickWishAlert(v, p, "INR", new Set(), NOW, [share(1500, 12)])!;
+    expect(a.title).toBe("Paid for: Headphones");
+    expect(a.body).toBe("All ₹1,500 is put by. It's yours — go and get it.");
+  });
+
+  test("tomorrow's share reads as a share, not a bill", () => {
+    const pay = planPayment(item, 1670, "r1", ["shopping"], new Date(2026, 11, 16));
+    const out = composeBills([pay], [], new Date(2026, 11, 15, 9), "INR");
+    expect(out[0].title).toBe("Tomorrow ₹1,670 goes by for Headphones");
+  });
+});
+
+describe("PutBy contract", () => {
+  const src = readSource("components/wishlist/PutBy.tsx");
+  test("meets the baseline accessibility contract", () => expectBaselineContract(src));
+  test("exports SaveUp and PlanTicket", () => {
+    expect(src).toMatch(/export\s+function\s+SaveUp\b/);
+    expect(src).toMatch(/export\s+function\s+PlanTicket\b/);
+  });
+  test("choices are a radio group, progress is a progressbar", () => {
+    expect(src).toContain('role="radiogroup"');
+    expect(src).toContain('role="progressbar"');
+    expect(src).toContain("Start putting it by");
+    expect(src).toContain("Give it back");
+  });
+});
+
+import { findOnWishlist } from "@/lib/wishlist";
+
+describe("keeping something from Should I?", () => {
+  const items: WishItem[] = [wish("a", "Running shoes", 2500), wish("b", "Headphones", 4999)];
+  test("a typed name finds it, whatever the case or spacing", () => {
+    expect(findOnWishlist(items, "  running   SHOES ", 3000)).toEqual({ item: items[0], sure: true });
+  });
+  test("with no name, the same price is only a guess to confirm", () => {
+    expect(findOnWishlist(items, "", 2500)).toEqual({ item: items[0], sure: false });
+    expect(findOnWishlist(items, "", 2501)).toBeNull();
+  });
+  test("a new name is something new", () => {
+    expect(findOnWishlist(items, "Jacket", 1200)).toBeNull();
+  });
+  test("it never names a wish after its category", () => {
+    const src = readSource("components/afford/AffordSheet.tsx");
+    expect(src).not.toContain("draft.remark.trim() || draft.label, draft.amount");
+    expect(src).toContain('label="What is it?"');
+    expect(src).toContain("No, something else");
+  });
+});

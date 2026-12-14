@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Btn, Said, Sheet } from "@/components/you/parts";
+import { Btn, Field, Said, Sheet } from "@/components/you/parts";
 import { useMonthContext } from "@/hooks/useMonthContext";
 import { useWishlist } from "@/hooks/useWishlist";
-import { judgeWish, monthName } from "@/lib/wishlist";
+import { findOnWishlist, judgeWish, monthName } from "@/lib/wishlist";
 import { VerdictTicket } from "./VerdictTicket";
 
 export interface AskDraft {
@@ -38,17 +38,40 @@ export function AffordSheet({
   const { ctx } = useMonthContext();
   const wishlist = useWishlist();
   const [kept, setKept] = useState<string | null>(null);
+  /** Keeping something with no note: it needs a name first, or the list fills with "Shopping". */
+  const [naming, setNaming] = useState(false);
+  const [wishName, setWishName] = useState("");
+  /** "Is it this one?" was answered no: treat it as something new. */
+  const [notThat, setNotThat] = useState(false);
 
   const verdict = useMemo(() => {
     if (!draft || !ctx) return null;
     return judgeWish({ id: "ask", name: draft.remark || draft.label, amount: draft.amount, addedAt: 0 }, ctx);
   }, [draft, ctx]);
 
-  const name = draft ? (draft.remark.trim() || draft.label).toUpperCase() : "";
+  const name = draft ? (draft.remark.trim() || wishName.trim() || draft.label).toUpperCase() : "";
   const close = () => {
     setKept(null);
+    setNaming(false);
+    setWishName("");
+    setNotThat(false);
     onClose();
   };
+
+  // Already on the wishlist? By the note's name, or — with no note — a guess
+  // by price that she confirms.
+  const onList = draft && !kept ? findOnWishlist(wishlist.items, draft.remark, draft.amount) : null;
+  const already = onList && (onList.sure || !notThat) ? onList : null;
+
+  const keep = (what: string) => {
+    if (!draft || !verdict) return;
+    const r = wishlist.add(what, draft.amount, draft.category);
+    if (typeof r === "string") return setKept(r);
+    setNaming(false);
+    const when = verdict.answer.affordableFrom;
+    setKept(when ? `${r.name} is on the wishlist. It should be comfortable from ${monthName(when)}.` : `${r.name} is on the wishlist. Its date moves as your months do.`);
+  };
+  const keepLabel = verdict?.answer.affordableFrom ? `Keep it for ${monthName(verdict.answer.affordableFrom)}` : "Keep it on the wishlist";
 
   return (
     <Sheet open={!!draft} onClose={close} title="Should I?">
@@ -76,19 +99,28 @@ export function AffordSheet({
                 </Btn>
                 <Btn onClick={close}>Close</Btn>
               </>
-            ) : (
+            ) : already ? (
+              // It is already there: say so, don't add it twice.
+              <>
+                <Btn kind="ink" onClick={close} style={{ flex: 1 }}>
+                  {already.sure ? "Leave it there" : "Yes, that's it"}
+                </Btn>
+                <Btn onClick={() => onLog(draft)} label="Log it anyway">
+                  Anyway
+                </Btn>
+              </>
+            ) : naming ? null : (
               <>
                 <Btn
                   kind="ink"
                   style={{ flex: 1 }}
                   onClick={() => {
-                    const r = wishlist.add(draft.remark.trim() || draft.label, draft.amount, draft.category);
-                    if (typeof r === "string") return setKept(r);
-                    const when = verdict.answer.affordableFrom;
-                    setKept(when ? `On the wishlist. It should be comfortable from ${monthName(when)}.` : "On the wishlist. Its date moves as your months do.");
+                    // A note names it; without one, ask — never "Shopping".
+                    if (draft.remark.trim()) keep(draft.remark.trim());
+                    else setNaming(true);
                   }}
                 >
-                  {verdict.answer.affordableFrom ? `Keep it for ${monthName(verdict.answer.affordableFrom)}` : "Keep it on the wishlist"}
+                  {keepLabel}
                 </Btn>
                 <Btn onClick={() => onLog(draft)} label="Log it anyway">
                   Anyway
@@ -96,7 +128,40 @@ export function AffordSheet({
               </>
             )}
           </VerdictTicket>
-          {kept && <Said tone={kept.startsWith("On the") ? "ok" : "err"}>{kept}</Said>}
+
+          {!kept && already && verdict.fold !== "go" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+              <Said tone="ok">
+                {already.sure
+                  ? `Already on your wishlist: ${already.item.name}, ${money(already.item.amount)}.`
+                  : `Is it the ${already.item.name} on your wishlist (${money(already.item.amount)})?`}
+                {already.item.plan
+                  ? " You're saving up for it."
+                  : verdict.answer.affordableFrom
+                    ? ` It's comfortable from ${monthName(verdict.answer.affordableFrom)}.`
+                    : ""}
+              </Said>
+              {!already.sure && (
+                <Btn onClick={() => setNotThat(true)} small>
+                  No, something else
+                </Btn>
+              )}
+            </div>
+          )}
+
+          {naming && !kept && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
+              <Field label="What is it?" value={wishName} onChange={setWishName} placeholder="Headphones" maxLength={80} autoFocus onEnter={() => wishName.trim() && keep(wishName.trim())} />
+              <div style={{ display: "flex", gap: 8 }}>
+                <Btn kind="ink" style={{ flex: 1 }} disabled={!wishName.trim()} onClick={() => keep(wishName.trim())}>
+                  {keepLabel}
+                </Btn>
+                <Btn onClick={() => setNaming(false)}>Back</Btn>
+              </div>
+            </div>
+          )}
+
+          {kept && <Said tone={kept.includes("is on the wishlist") ? "ok" : "err"}>{kept}</Said>}
         </>
       )}
     </Sheet>

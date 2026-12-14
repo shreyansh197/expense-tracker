@@ -1847,7 +1847,7 @@ button.es-srow {
   position: absolute;
   inset: 0;
   background: var(--paper);
-  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .es-launch-ring {
   position: absolute;
@@ -1857,7 +1857,7 @@ button.es-srow {
   height: 150px;
   margin: -75px 0 0 -75px;
   transform-origin: 50% 50%;
-  transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+  transition: transform 0.65s cubic-bezier(0.65, 0, 0.35, 1);
 }
 .es-launch-words {
   position: absolute;
@@ -1872,8 +1872,8 @@ button.es-srow {
 }
 .es-launch-name { font-size: 34px; line-height: 1; opacity: 0; }
 .es-launch-day { font-size: 11px; letter-spacing: 2.6px; color: var(--ink-3); opacity: 0; }
-.es-launch[data-phase="draw"] .es-launch-name { animation: es-launch-in 0.5s 1.05s ease-out forwards; }
-.es-launch[data-phase="draw"] .es-launch-day { animation: es-launch-in 0.5s 1.3s ease-out forwards; }
+.es-launch[data-phase="draw"] .es-launch-name { animation: es-launch-in 0.42s 0.72s ease-out forwards; }
+.es-launch[data-phase="draw"] .es-launch-day { animation: es-launch-in 0.42s 0.88s ease-out forwards; }
 @keyframes es-launch-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -1883,11 +1883,11 @@ button.es-srow {
 .es-launch-solid {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: es-art-draw 0.8s 0.15s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: es-art-draw 0.6s 0.1s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 .es-launch-dot {
   transform: scale(0);
-  animation: es-launch-thump 0.5s 0.95s cubic-bezier(0.3, 1.5, 0.5, 1) forwards;
+  animation: es-launch-thump 0.45s 0.66s cubic-bezier(0.3, 1.5, 0.5, 1) forwards;
 }
 @keyframes es-launch-thump {
   0% { transform: scale(0); }

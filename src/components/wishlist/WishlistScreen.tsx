@@ -7,6 +7,8 @@ import { AmountField, Btn, Field, Note, Said, Sheet, SheetActions } from "@/comp
 import { VerdictTicket } from "@/components/afford/VerdictTicket";
 import { Fold, type FoldKind } from "@/components/paper/Fold";
 import { useWishlist } from "@/hooks/useWishlist";
+import { useWishPlans } from "@/hooks/useWishPlans";
+import { PlanTicket, SaveUp } from "./PutBy";
 import { useMonthContext } from "@/hooks/useMonthContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useExpenses } from "@/hooks/useExpenses";
@@ -22,17 +24,21 @@ const INK: Record<Verdict, string> = { go: "var(--ok)", wait: "var(--over)", ove
 const NUMBER_WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 /**
- * The wishlist: each thing answered against the month you are in.
+ * The wishlist: things you want, and two ways to get them.
  *
- * What it is for: put something here instead of buying it today, and it
- * gets the month it fits. The answers are worked out again every time, so
- * "comfortable from February" becomes "today" on its own as the months go
- * by — and that morning Today shows a slip ("Yours today: Headphones") and,
- * with notifications on, a 10 am note says so. One tap there logs it.
- * Nothing expires; each thing is only mentioned once a month.
+ *   Wait for it. Each thing is answered against the month — "yours today",
+ *   or the month it becomes comfortable from your usual leftover. The
+ *   morning one fits, Today shows a slip and a 10 am note says so.
+ *
+ *   Save up for it. Pick a number of months and a share goes by each month
+ *   as a repeating payment ("Put by · Headphones"): logged on its day,
+ *   counted in the daily figure, on the calendar. The row fills as it goes;
+ *   when it is all put by, Today says it is paid for. Buying it then logs
+ *   nothing more — the shares already paid for it.
  */
 export function WishlistScreen() {
   const { items, add, remove, restore } = useWishlist();
+  const plans = useWishPlans();
   const { ctx } = useMonthContext();
   const { formatCurrency, symbol } = useCurrency();
   const { settings } = useSettings();
@@ -106,35 +112,91 @@ export function WishlistScreen() {
 
   // The answer to the picked item: in a sheet on a phone or portrait iPad,
   // beside the list in landscape.
+  const pickedPlan = picked?.item.plan ? plans.states.get(picked.item.id) : undefined;
   const ticket =
     picked && ctx ? (
-      <VerdictTicket
-        title={`${picked.item.name.toUpperCase()} · ${money(picked.item.amount)}`}
-        fold={picked.fold}
-        answer={picked.answer}
-        remainingDays={ctx.forecast.remainingDays}
-        money={money}
-      >
-        <Btn kind={picked.fold === "go" ? "ink" : "quiet"} onClick={() => void bought(picked)} style={{ flex: 1 }}>
-          {picked.fold === "go" ? "Mark as bought" : "Buy it anyway"}
-        </Btn>
-        <Btn
-          onClick={() => {
-            const gone = picked.item;
-            remove(gone.id);
+      picked.item.plan && pickedPlan ? (
+        <PlanTicket
+          item={picked.item}
+          state={pickedPlan}
+          payment={plans.paymentOf(picked.item)}
+          money={money}
+          onBuyNow={async () => {
+            const item = picked.item;
+            try {
+              if (pickedPlan.rest > 0) {
+                await addExpense({
+                  category: plans.categoryOf(item),
+                  amount: pickedPlan.rest,
+                  remark: item.name,
+                  day: now.getDate(),
+                  month: now.getMonth() + 1,
+                  year: now.getFullYear(),
+                });
+              }
+              plans.done(item);
+              setSaid({ text: `Logged the last ${money(pickedPlan.rest)}. ${item.name} is yours — off the list.` });
+            } catch (err) {
+              setSaid({ text: err instanceof Error ? err.message : "Could not log it." });
+            }
             setPicked(null);
-            setSaid({
-              text: `Removed ${gone.name}.`,
-              undo: () => {
-                restore(gone);
-                setSaid(null);
-              },
-            });
           }}
-        >
-          Remove
-        </Btn>
-      </VerdictTicket>
+          onDone={() => {
+            plans.done(picked.item);
+            setSaid({ text: `${picked.item.name} is yours. Off the list — the shares already paid for it.` });
+            setPicked(null);
+          }}
+          onPause={() => plans.pause(picked.item)}
+          onResume={() => plans.resume(picked.item)}
+          onGiveBack={async () => {
+            const name = picked.item.name;
+            await plans.giveBack(picked.item);
+            setSaid({ text: `Gave back what was put by for ${name}.` });
+          }}
+        />
+      ) : (
+        <>
+          <VerdictTicket
+            title={`${picked.item.name.toUpperCase()} · ${money(picked.item.amount)}`}
+            fold={picked.fold}
+            answer={picked.answer}
+            remainingDays={ctx.forecast.remainingDays}
+            money={money}
+          >
+            <Btn kind={picked.fold === "go" ? "ink" : "quiet"} onClick={() => void bought(picked)} style={{ flex: 1 }}>
+              {picked.fold === "go" ? "Mark as bought" : "Buy it anyway"}
+            </Btn>
+            <Btn
+              onClick={() => {
+                const gone = picked.item;
+                remove(gone.id);
+                setPicked(null);
+                setSaid({
+                  text: `Removed ${gone.name}.`,
+                  undo: () => {
+                    restore(gone);
+                    setSaid(null);
+                  },
+                });
+              }}
+            >
+              Remove
+            </Btn>
+          </VerdictTicket>
+          {picked.fold !== "go" && (
+            <SaveUp
+              key={picked.item.id}
+              rest={picked.item.amount}
+              remainingDays={ctx.forecast.remainingDays}
+              money={money}
+              onStart={async (c) => {
+                await plans.start(picked.item, c);
+                setSaid({ text: `${money(c.perMonth)} put by for ${picked.item.name}. The rest goes by each month.` });
+              }}
+            />
+          )}
+        </>
+      )
     ) : null;
 
   const count = items.length;
@@ -174,13 +236,39 @@ export function WishlistScreen() {
                   : null),
               }}
             >
-              {v ? <Fold kind={FOLD[v.fold]} size={30} still /> : <span style={{ width: 30 }} />}
-              <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
+              {plans.states.get(item.id) ? (
+                <Fold kind={plans.states.get(item.id)!.paid ? "crane" : "balloon"} size={30} still />
+              ) : v ? (
+                <Fold kind={FOLD[v.fold]} size={30} still />
+              ) : (
+                <span style={{ width: 30 }} />
+              )}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
+                {plans.states.get(item.id) && (
+                  <span aria-hidden="true" style={{ display: "block", height: 4, marginTop: 5, borderRadius: 2, overflow: "hidden", background: "color-mix(in srgb, var(--ink) 10%, transparent)" }}>
+                    <span
+                      style={{
+                        display: "block",
+                        height: "100%",
+                        width: `${Math.min(100, Math.round((plans.states.get(item.id)!.saved / item.amount) * 100))}%`,
+                        background: plans.states.get(item.id)!.paid ? "var(--ok)" : "var(--ink)",
+                      }}
+                    />
+                  </span>
+                )}
+              </span>
               <span className="es-mono" style={{ fontSize: 14 }}>{money(item.amount)}</span>
-              {v && (
-                <span className="es-mono" style={{ fontSize: 11, minWidth: 44, textAlign: "right", color: INK[v.fold] }}>
-                  {shortWhen(v)}
+              {plans.states.get(item.id) ? (
+                <span className="es-mono" style={{ fontSize: 11, minWidth: 44, textAlign: "right", color: plans.states.get(item.id)!.paid ? "var(--ok)" : "var(--ink-2)" }}>
+                  {plans.states.get(item.id)!.paid ? "PAID" : `${Math.min(99, Math.round((plans.states.get(item.id)!.saved / item.amount) * 100))}%`}
                 </span>
+              ) : (
+                v && (
+                  <span className="es-mono" style={{ fontSize: 11, minWidth: 44, textAlign: "right", color: INK[v.fold] }}>
+                    {shortWhen(v)}
+                  </span>
+                )
               )}
             </button>
           ))}
@@ -204,8 +292,8 @@ export function WishlistScreen() {
 
       <Note>
         {count === 0
-          ? "Saving up for something? Put it here instead of buying it today. Each thing gets the month it fits — and when one fits, Today tells you."
-          : "Dates move on their own as your months do. The morning one fits, Today shows it — and a 10 am note says so, if notifications are on. One tap logs it."}
+          ? "Want something? Put it here instead of buying it today. Wait for it — each thing gets the month it fits, and Today tells you when — or tap it and save up for it, a share each month."
+          : "Wait for one: its date moves as your months do, and Today tells you the morning it fits. Or tap one and save up for it — a share goes by each month until it's paid for."}
       </Note>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add something">

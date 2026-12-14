@@ -305,7 +305,7 @@ export async function POST(req: NextRequest) {
 
       if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency, wishes));
       if (d.wish) {
-        const w = pickWishAlert(wishes, picture, currency, sentTags.get(wid) ?? new Set(), local);
+        const w = pickWishAlert(wishes, picture, currency, sentTags.get(wid) ?? new Set(), local, expenses);
         if (w) push(wid, w);
       }
       if (d.evening) push(wid, composeEvening(picture, local.getDate(), expenses, currency));

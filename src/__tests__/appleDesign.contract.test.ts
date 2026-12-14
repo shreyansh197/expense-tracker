@@ -95,7 +95,7 @@ describe("second pass: the rest of the guidelines", () => {
     const splash = read("components/app/LaunchSplash.tsx");
     expect(splash).not.toContain("SPLASH_SEEN_KEY");
     expect(splash).toContain('const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;');
-    expect(splash).toContain("later(() => tryFly(12), reduce ? 250 : 2400);");
+    expect(splash).toContain("later(() => tryFly(12), reduce ? 250 : 1750);");
     expect(splash).toContain('window.addEventListener("pointerdown", skip, { once: true });');
   });
   test("Sheets: swipe down closes, and typed text is not thrown away silently", () => {

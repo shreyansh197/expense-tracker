@@ -68,6 +68,24 @@ export interface WishItem {
   addedAt: number;
   /** Where it is logged when bought; Shopping when absent. */
   category?: CategoryId;
+  /** Saving up for it: a monthly amount put by until it is paid for. */
+  plan?: WishPlan;
+}
+
+/**
+ * Putting money by for a wish. Each month's share is a repeating payment
+ * (the recurring entry named here), so it is logged on its day, counted in
+ * the daily figure and shown on the calendar like any other — what has
+ * been put by is simply the sum of those entries.
+ */
+export interface WishPlan {
+  recurringId: string;
+  /** What goes by each month. */
+  perMonth: number;
+  /** How many months it was planned over. */
+  months: number;
+  /** Epoch ms. */
+  startedAt: number;
 }
 
 export interface CategoryMeta {

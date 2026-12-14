@@ -29,8 +29,9 @@ type Phase = "boot" | "draw" | "fly" | "fade" | "gone";
  *           the month as an empty ring of dots — the same picture as the
  *           iOS launch image, so there is no dark screen and no jump.
  *   200     The month draws in, clockwise from the 1st, to today.
- *   1000    Today lands with a thump; the name and the date come in.
- *   2400    Long enough to read both, the ring flies to the screen's mark — the badge in Home's
+ *   700     Today lands with a thump; the name and the date come in.
+ *   1750    Once both have been on screen long enough to read, the ring
+ *           flies to the screen's mark — the badge in Home's
  *           corner, or the ring on the sign-in screen — and the paper
  *           lifts away from the screen underneath. No mark (another
  *           route, still loading): it fades instead.
@@ -58,10 +59,10 @@ export function LaunchSplash() {
       return;
     }
     // The whole draw-in plays on every launch (not on moving between
-    // screens) — it is the month at a glance, not a logo. It used to play
-    // only once per device, too fast to follow; now it is slow enough to
-    // read, and a tap anywhere still ends it at once. Reduced motion gets
-    // the short fade.
+    // screens) — it is the month at a glance, not a logo. About two and a
+    // half seconds: each part — the ring, the name, the flight into Today's
+    // corner — is seen, none lingers. A tap anywhere ends it at once.
+    // Reduced motion gets the short fade.
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
     later(() => {
@@ -89,7 +90,7 @@ export function LaunchSplash() {
           later(() => {
             land();
             setPhase("gone");
-          }, 850);
+          }, 700);
           return;
         }
       }
@@ -105,7 +106,7 @@ export function LaunchSplash() {
     };
     // Up to 1.2s more for the screen to mount its mark (a cold start
     // can still be reading the ledger); after that it simply fades.
-    later(() => tryFly(12), reduce ? 250 : 2400);
+    later(() => tryFly(12), reduce ? 250 : 1750);
 
     // Nobody has to sit through it: a tap or a key ends the splash at once.
     const skip = () => {
