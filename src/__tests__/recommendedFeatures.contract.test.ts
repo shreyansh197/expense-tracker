@@ -135,6 +135,7 @@ describe("on iPad", () => {
   });
   test("iPad mini: a panel keeps its own scroll, the Month header wraps, You is one column", () => {
     const paper = readSource("components/paper/paper.css");
+    expect(paper).toMatch(/\.es-home\.es-split \{[^}]*overflow: clip;/);
     expect(paper).toMatch(/\.es-inspector \{[\s\S]{0,700}overscroll-behavior: contain;/);
     expect(readSource("components/month/MonthScreen.tsx")).toContain('flexWrap: "wrap",');
     expect(paper).toMatch(/max-width: 1239px\) and \(orientation: landscape\) \{\s*\.es-you \{/);

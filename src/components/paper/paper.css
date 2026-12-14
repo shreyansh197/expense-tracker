@@ -2328,6 +2328,10 @@ button.es-srow {
   .es-home.es-split {
     flex-direction: row;
     align-items: flex-start;
+    /* Clip, not hide: "hidden" makes the page its own scroll box, and the
+       You list's sticky column then scrolled away with whatever was beside
+       it. "clip" cuts the same overflow without that. */
+    overflow: clip;
   }
   .es-split > :last-child {
     /* Shares the row with the You list: take what's left, never 100% of
