@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { Btn, Field, Said, Sheet } from "@/components/you/parts";
 import { useMonthContext } from "@/hooks/useMonthContext";
 import { useWishlist } from "@/hooks/useWishlist";
+import { useWishSavings } from "@/hooks/useWishSavings";
+import { delayDays } from "@/lib/wishSavings";
 import { findOnWishlist, judgeWish, monthName } from "@/lib/wishlist";
 import { VerdictTicket } from "./VerdictTicket";
 
@@ -37,6 +39,7 @@ export function AffordSheet({
 }) {
   const { ctx } = useMonthContext();
   const wishlist = useWishlist();
+  const savings = useWishSavings();
   const [kept, setKept] = useState<string | null>(null);
   /** Keeping something with no note: it needs a name first, or the list fills with "Shopping". */
   const [naming, setNaming] = useState(false);
@@ -129,15 +132,31 @@ export function AffordSheet({
             )}
           </VerdictTicket>
 
+          {(() => {
+            // What this does to the wish at the top of the list, unless this is it.
+            const top = savings?.progress.find((x) => !x.ready);
+            if (!top || !savings || kept || (already && already.item.id === top.item.id)) return null;
+            const days = delayDays(draft.amount, savings.pace);
+            if (!days) return null;
+            return (
+              <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: 1.45, color: "var(--ink-2)" }}>
+                Buying this puts <strong style={{ fontWeight: 650, color: "var(--ink)" }}>{top.item.name}</strong> back about{" "}
+                {days < 60 ? `${days} ${days === 1 ? "day" : "days"}` : `${Math.round(days / 30)} months`}.
+              </p>
+            );
+          })()}
+
           {!kept && already && verdict.fold !== "go" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
               <Said tone="ok">
                 {already.sure
                   ? `Already on your wishlist: ${already.item.name}, ${money(already.item.amount)}.`
                   : `Is it the ${already.item.name} on your wishlist (${money(already.item.amount)})?`}
-                {already.item.plan
-                  ? " You're saving up for it."
-                  : verdict.answer.affordableFrom
+                {(() => {
+                  const s = savings?.progress.find((x) => x.item.id === already.item.id);
+                  return s && s.saved > 0 ? ` ${money(s.saved)} of it is saved.` : "";
+                })()}
+                {verdict.answer.affordableFrom
                     ? ` It's comfortable from ${monthName(verdict.answer.affordableFrom)}.`
                     : ""}
               </Said>

@@ -11,6 +11,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
 import { FirstRun, FIRST_RUN_EVENT, TOUR_EVENT } from "@/components/welcome/FirstRun";
 import { PinUnlock } from "@/components/welcome/PinUnlock";
+import { WishBoughtPrompt } from "@/components/wishlist/WishBoughtPrompt";
 import { waitForFirstPull } from "@/lib/syncEngine";
 import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
 import { readStorySeen, subscribeStorySeen, markStorySeen } from "@/lib/features";
@@ -248,6 +249,8 @@ export function AppShell({ children }: AppShellProps) {
 
       {storyDue && !storySeen && !needsSetup && <FirstRun start="story" onDone={() => setStoryDue(false)} />}
       {touring && !needsSetup && <FirstRun start="tour" onDone={() => setTouring(false)} />}
+
+      <WishBoughtPrompt />
 
       {pinLock.isLocked && (
         <PinUnlock

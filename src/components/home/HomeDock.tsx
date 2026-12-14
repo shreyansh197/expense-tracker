@@ -478,6 +478,8 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
 
 /** The screens that show the dock. Sub-pages (a single setting, a ledger) don't. */
 export const DOCK_ROUTES = ["/", "/analytics", "/business", "/settings"] as const;
+/** Pages outside /settings that open in You's split view on an iPad. */
+const SPLIT_ROUTES: readonly string[] = ["/wishlist", "/year"];
 
 interface DockHost {
   id: number;
@@ -505,11 +507,14 @@ export function DockProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({ host, setHost }), [host, setHost]);
   const pathname = usePathname();
   const { isAuthenticated } = useAuth();
-  // On an iPad the dock stands beside a setting too: the split view keeps
-  // the You list on the left, and leaving it is a tap on the dock.
+  // On an iPad the dock stands beside a setting too — and beside the
+  // Wishlist and the year, which open in the same split view: the You list
+  // stays on the left, and leaving is a tap on the dock.
   const standing = useStandingDock();
   const show =
-    isAuthenticated && ((DOCK_ROUTES as readonly string[]).includes(pathname) || (standing && pathname.startsWith("/settings/")));
+    isAuthenticated &&
+    ((DOCK_ROUTES as readonly string[]).includes(pathname) ||
+      (standing && (pathname.startsWith("/settings/") || SPLIT_ROUTES.includes(pathname))));
   // What the plus opens belongs to the screen on show; until that screen
   // has said, a tap does nothing rather than opening the last one's form.
   const onAdd = useCallback((el: HTMLElement) => host?.onAdd(el), [host]);

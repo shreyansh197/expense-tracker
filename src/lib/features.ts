@@ -22,7 +22,7 @@ export interface Feature {
 export const FEATURES: readonly Feature[] = [
   { key: "number", title: "One number a day", short: "What is yours to spend today." },
   { key: "ask", title: "Should I?", short: "Ask the month before you buy." },
-  { key: "wish", title: "A wishlist that waits", short: "Each want shows the month it fits." },
+  { key: "wish", title: "A wishlist that fills", short: "What your months leave over pays for it." },
   { key: "hadchose", title: "Had to, or chose to", short: "Bills on one side. You on the other." },
   { key: "import", title: "Bring in a statement", short: "Your bank's CSV fills the gaps." },
   { key: "card", title: "Close the month on one card", short: "Where it went, on one card to keep." },

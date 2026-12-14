@@ -39,7 +39,7 @@ describe("settings on an iPad: split view", () => {
   });
 
   test("the dock stands beside a setting too, with You lit", () => {
-    expect(dock).toContain('(standing && pathname.startsWith("/settings/"))');
+    expect(dock).toContain('(standing && (pathname.startsWith("/settings/") || SPLIT_ROUTES.includes(pathname)))');
     expect(dock).toContain('(l.href === "/settings" && pathname.startsWith("/settings/"))');
   });
 

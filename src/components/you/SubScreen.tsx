@@ -5,6 +5,10 @@ import { markBack, usePageEnter } from "@/components/paper/usePageEnter";
 import type { ReactNode } from "react";
 import { useStandingDock } from "@/hooks/useLayoutTier";
 import { YouNav } from "./YouNav";
+import { HomeDock } from "@/components/home/HomeDock";
+import { HomeToast } from "@/components/home/HomeToast";
+import { MorphExpenseForm } from "@/components/home/MorphExpenseForm";
+import { useQuickAdd } from "@/components/home/useQuickAdd";
 import "@/components/paper/paper.css";
 
 /**
@@ -58,6 +62,7 @@ export function SubScreen({
   return (
     <div className={split ? "es-home es-split" : "es-home"} style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       {split && <YouNav />}
+      {split && <SplitQuickAdd />}
       <div
         className={enter}
         style={{
@@ -119,5 +124,30 @@ export function SubScreen({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The dock's plus, on an iPad's split view: the dock stands beside every
+ * page of You there (and the Wishlist and the year), so its plus must open
+ * the log form there too — before, it was a button that did nothing.
+ */
+function SplitQuickAdd() {
+  const quick = useQuickAdd();
+  return (
+    <>
+      {quick.toast && <HomeToast text={quick.toast.text} color={quick.toast.color} />}
+      <HomeDock morphingOrigin={quick.morphingOrigin} onAdd={quick.handleAdd} />
+      <MorphExpenseForm
+        seed={quick.seed}
+        open={quick.open}
+        ledger={quick.ledger}
+        symbol={quick.symbol}
+        formatCurrency={quick.formatCurrency}
+        onClose={quick.closeForm}
+        onSave={quick.handleSave}
+        onDelete={() => {}}
+      />
+    </>
   );
 }

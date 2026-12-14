@@ -140,7 +140,7 @@ describe("error pages", () => {
 describe("one daily number", () => {
   test("Home divides what is free after recurring still to come, like Month", () => {
     const home = readSource("components/home/useHomeLedger.ts");
-    expect(home).toContain("const free = subMoney(remaining, committedToCome);");
+    expect(home).toContain("const free = subMoney(subMoney(remaining, committedToCome), room);");
     expect(home).toContain("Math.floor(free / daysRemaining)");
     expect(readSource("components/month/MonthScreen.tsx")).toContain("free: ledger.spine.headroom - ledger.spine.overBy");
   });

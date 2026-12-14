@@ -3,6 +3,7 @@
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AffordSheet, type AskDraft } from "@/components/afford/AffordSheet";
+import { SPEND_EVENT, type SpendLogged } from "@/components/wishlist/WishBoughtPrompt";
 import { getAllowanceAfter } from "@/lib/dayLedger";
 import { getDaysInMonth } from "@/lib/utils";
 import type { CategoryId, CategoryMeta } from "@/types";
@@ -404,6 +405,11 @@ export function MorphExpenseForm({
     // A new spend folds back into the dock's plus, which then shows
     // a tick for a moment. Edits fold back into their row instead.
     if (!seed?.editId && seed?.origin === "ADD") window.dispatchEvent(new Event(LOGGED_EVENT));
+    // Any new spend, from any screen: the wishlist listens, to ask whether
+    // this was something on it (WishBoughtPrompt).
+    if (!seed?.editId) {
+      window.dispatchEvent(new CustomEvent<SpendLogged>(SPEND_EVENT, { detail: { amount: value, remark: remark.trim(), category, month, year } }));
+    }
   };
   useEffect(() => {
     saveRef.current = save;

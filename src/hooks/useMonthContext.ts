@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useHistoricalData } from "@/hooks/useHistoricalData";
 import { buildMonthPicture, resolveMonthBudget, type MonthPicture } from "@/lib/notificationDigest";
 import { typicalMonthlySurplus, type MonthContext } from "@/lib/wishlist";
+import { roomFor } from "@/lib/wishSavings";
 
 /**
  * The month you are living in, as the affordability check needs it: what is
@@ -33,6 +34,7 @@ export function useMonthContext(): { ctx: MonthContext | null; picture: MonthPic
       month,
       year,
       now: new Date(),
+      reserve: roomFor(settings.wishlist, month, year),
     });
     const past = hist.months
       .filter((m) => !(m.month === month && m.year === year))

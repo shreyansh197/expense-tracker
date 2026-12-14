@@ -4,13 +4,13 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { Stamp } from "@/components/paper/Stamp";
 import { Btn, Said } from "@/components/you/parts";
 import { useWishlist } from "@/hooks/useWishlist";
-import { useWishPlans } from "@/hooks/useWishPlans";
+import { useWishSavings } from "@/hooks/useWishSavings";
 import { useMonthContext } from "@/hooks/useMonthContext";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { getAllCategories } from "@/lib/categories";
-import { judgeWish, sortVerdicts, wishCategory, wishMonthKey, wishToShow } from "@/lib/wishlist";
-import type { WishItem } from "@/types";
+import { judgeWish, wishCategory, wishMonthKey } from "@/lib/wishlist";
+import type { WishProgress } from "@/lib/wishSavings";
 
 /** Wishes already shown on Today this month, so each is offered once a month. */
 const SHOWN_KEY = "expenstream-wish-shown";
@@ -34,7 +34,6 @@ function subscribeShown(cb: () => void) {
 function markShown(key: string) {
   try {
     const list = JSON.parse(readShown()) as string[];
-    // The last fifty are plenty: a key is only ever for this month.
     localStorage.setItem(SHOWN_KEY, JSON.stringify([...list.filter((k) => k !== key), key].slice(-50)));
   } catch {
     /* private mode: it shows again next time */
@@ -43,22 +42,22 @@ function markShown(key: string) {
 }
 
 /**
- * The wishlist's payoff, on Today. A thing being saved up for that is now
- * all put by: "Paid for — go and get it". Otherwise, the morning a thing
- * fits, a slip says so — with what it still leaves for each day — and logs
- * it in one tap if you buy it. Once a month per thing, and one thing a day; "Not yet"
- * puts it away till next month. Only when no other slip is up, so Today
- * never stacks them.
+ * The wishlist's moment on Today. When everything a wish costs has been
+ * saved — "The money for Camera is there" — or when this month can cover
+ * the rest of it today, a slip says so, and buying it is one tap: it's
+ * logged, and the part savings paid doesn't count against this month.
+ * Once a month per thing, one thing a day, and only when no other slip
+ * is up.
  */
 export function WishSlip({ formatCurrency }: { formatCurrency: (n: number) => string }) {
   const { items } = useWishlist();
   if (items.length === 0) return null;
-  return <WishSlipFor items={items} formatCurrency={formatCurrency} />;
+  return <WishSlipFor formatCurrency={formatCurrency} />;
 }
 
-function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurrency: (n: number) => string }) {
-  const { remove } = useWishlist();
-  const plans = useWishPlans();
+function WishSlipFor({ formatCurrency }: { formatCurrency: (n: number) => string }) {
+  const { markBought } = useWishlist();
+  const savings = useWishSavings();
   const { ctx } = useMonthContext();
   const { settings } = useSettings();
   const now = new Date();
@@ -76,13 +75,19 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
       return new Set<string>();
     }
   }, [raw]);
-  const verdicts = useMemo(() => (ctx ? sortVerdicts(items.map((i) => judgeWish(i, ctx))) : []), [items, ctx]);
-  // One wish a day: after "Not yet" or a purchase, the next one waits for tomorrow.
+
   const today = `day@${year}-${String(month).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const quiet = raw === "ssr" || shown.has(today);
-  const paid = quiet ? undefined : items.find((i) => i.plan && plans.states.get(i.id)?.paid && !shown.has(wishMonthKey(`${i.id}:paid`, month, year)));
-  const v = quiet || paid ? null : wishToShow(verdicts, shown, month, year);
-  if (!v && !paid && !said) return null;
+  const quiet = raw === "ssr" || shown.has(today) || !savings;
+  // Saved in full first; then one this month can finish today.
+  const pick: { p: WishProgress; why: "ready" | "fits" } | null = (() => {
+    if (quiet || !savings) return null;
+    const unseen = (p: WishProgress) => !shown.has(wishMonthKey(p.item.id, month, year));
+    const ready = savings.progress.find((p) => p.ready && unseen(p));
+    if (ready) return { p: ready, why: "ready" };
+    const fits = ctx ? savings.progress.find((p) => unseen(p) && judgeWish({ ...p.item, amount: p.rest }, ctx).fold === "go") : undefined;
+    return fits ? { p: fits, why: "fits" } : null;
+  })();
+  if (!pick && !said) return null;
 
   const money = (n: number) => formatCurrency(Math.round(n));
   const putAway = (key: string) => {
@@ -103,54 +108,38 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
           <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
             FROM YOUR WISHLIST
           </p>
-          {paid ? (
+          {pick ? (
             <>
               <p style={{ margin: "5px 0 10px", fontSize: 14.5, lineHeight: 1.35 }}>
-                Paid for: <strong style={{ fontWeight: 650 }}>{paid.name}</strong>. All {money(paid.amount)} is put by — go and get it.
-              </p>
-              <div style={{ display: "flex", gap: 8 }}>
-                <Btn
-                  small
-                  kind="ink"
-                  onClick={() => {
-                    plans.done(paid);
-                    markShown(today);
-                    setSaid(`${paid.name} is yours. Off the list — the shares already paid for it.`);
-                    setTimeout(() => setSaid(null), 3200);
-                  }}
-                >
-                  I&apos;ve bought it
-                </Btn>
-                <Btn small onClick={() => putAway(wishMonthKey(`${paid.id}:paid`, month, year))}>
-                  Later
-                </Btn>
-              </div>
-            </>
-          ) : v ? (
-            <>
-              <p style={{ margin: "5px 0 10px", fontSize: 14.5, lineHeight: 1.35 }}>
-                Yours today: <strong style={{ fontWeight: 650 }}>{v.item.name}</strong>. {money(v.item.amount)} still leaves{" "}
-                {ctx && ctx.forecast.remainingDays > 0 ? `${money(Math.max(0, Math.floor(v.answer.freePerDayAfter)))} a day.` : "room this month."}
+                {pick.why === "ready" ? (
+                  <>
+                    The money for <strong style={{ fontWeight: 650 }}>{pick.p.item.name}</strong> is there — {money(pick.p.item.amount)}, saved from what your months left over.
+                  </>
+                ) : (
+                  <>
+                    Yours today: <strong style={{ fontWeight: 650 }}>{pick.p.item.name}</strong>.{" "}
+                    {pick.p.saved > 0 ? `${money(pick.p.saved)} is saved; this month can cover the rest.` : `${money(pick.p.item.amount)} fits this month and keeps you on pace.`}
+                  </>
+                )}
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <Btn
                   small
                   kind="ink"
                   onClick={async () => {
+                    const item = pick.p.item;
                     const ids = getAllCategories(settings.customCategories, settings.hiddenDefaults).map((c) => c.id);
+                    const fromSavings = Math.min(pick.p.saved, item.amount);
                     try {
-                      await addExpense({
-                        category: wishCategory(v.item, ids),
-                        amount: v.item.amount,
-                        remark: v.item.name,
-                        day: now.getDate(),
-                        month,
-                        year,
-                      });
-                      remove(v.item.id);
+                      await addExpense({ category: wishCategory(item, ids), amount: item.amount, remark: item.name, day: now.getDate(), month, year });
+                      markBought(item.id, fromSavings, { month, year });
                       markShown(today);
-                      setSaid(`Logged ${money(v.item.amount)}. Off the list — enjoy it.`);
-                      setTimeout(() => setSaid(null), 3200);
+                      setSaid(
+                        fromSavings >= item.amount
+                          ? `${item.name} is yours. Savings paid for it, so today's figure doesn't move.`
+                          : `${item.name} is yours — logged.`,
+                      );
+                      setTimeout(() => setSaid(null), 3600);
                     } catch (err) {
                       setSaid(err instanceof Error ? err.message : "Could not log it.");
                     }
@@ -158,7 +147,7 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
                 >
                   I bought it
                 </Btn>
-                <Btn small onClick={() => putAway(wishMonthKey(v.item.id, month, year))}>
+                <Btn small onClick={() => putAway(wishMonthKey(pick.p.item.id, month, year))}>
                   Not yet
                 </Btn>
               </div>
@@ -167,9 +156,9 @@ function WishSlipFor({ items, formatCurrency }: { items: WishItem[]; formatCurre
             <Said tone="ok">{said}</Said>
           )}
         </div>
-        {(v || paid) && (
+        {pick && (
           <Stamp kind="double" tilt={-8} delay={0.4} size={14} style={{ color: "var(--ok)" }}>
-            {paid ? "Paid" : "Fits"}
+            {pick.why === "ready" ? "Saved" : "Fits"}
           </Stamp>
         )}
       </div>

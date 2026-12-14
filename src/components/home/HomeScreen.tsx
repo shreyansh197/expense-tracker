@@ -32,6 +32,7 @@ import { MORPH_CLOSE_MS, MorphExpenseForm, type FormDraft, type FormSeed } from 
 import { FIRST_RUN_EVENT } from "@/components/welcome/FirstRun";
 import { YearSlip } from "./YearSlip";
 import { WishSlip } from "./WishSlip";
+import { WishLine } from "./WishLine";
 import "@/components/paper/paper.css";
 
 /** How long the close animation runs before the panel is hidden again. */
@@ -551,6 +552,7 @@ export function HomeScreen() {
               onFlip={() => setMode((m) => (m === "day" ? "month" : "day"))}
               flipLabel={flipLabel}
             />
+            {mounted && ledger.isCurrentMonth && <WishLine formatCurrency={formatCurrency} room={ledger.room} />}
           </div>
         )}
 

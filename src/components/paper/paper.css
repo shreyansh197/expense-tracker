@@ -2318,6 +2318,11 @@ button.es-srow {
     align-items: flex-start;
   }
   .es-split > :last-child {
+    /* Shares the row with the You list: take what's left, never 100% of
+       the row on top of it (which pushed the right edge under a side panel). */
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto !important;
     max-width: 720px !important;
     margin-inline: 0 !important;
     padding: 30px 32px 30px !important;

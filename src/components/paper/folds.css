@@ -407,20 +407,16 @@
   gap: 26px;
 }
 .es-year-list { width: 100%; max-width: 440px; }
+/* On an iPad the card is drawn bigger, whole — zoom keeps the tear-off,
+   the numbers and the balloon in proportion, where a wider box would only
+   stretch the paper around phone-sized type. The months go underneath in
+   two columns: beside the card they squeezed it in the split view. */
 @media (min-width: 700px) {
-  .es-year-layout .es-year-card { max-width: 420px !important; }
-  .es-year-list { max-width: 560px; }
-  .es-year-list .es-year-rows { columns: 2; column-gap: 28px; }
+  .es-year-layout .es-year-card { max-width: 380px !important; zoom: 1.3; }
+  .es-year-list { max-width: 600px; }
+  .es-year-list .es-year-rows { columns: 2; column-gap: 32px; }
 }
-@media (min-width: 1000px) and (orientation: landscape) {
-  .es-year-layout {
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 36px;
-  }
-  .es-year-layout .es-year-card { flex: none; width: 380px !important; }
-  .es-year-list { max-width: 280px; margin-top: 46px; }
-  .es-year-list .es-year-rows { columns: 1; }
+@media (min-width: 1300px) {
+  .es-year-layout .es-year-card { zoom: 1.42; }
 }
 

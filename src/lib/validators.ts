@@ -108,15 +108,15 @@ export const wishItemSchema = z
     amount: z.number().min(0.01).max(MAX_AMOUNT),
     addedAt: z.number().int().min(0),
     category: z.string().max(60).optional(),
-    plan: z
+    room: z
       .object({
-        recurringId: z.string().min(1).max(64),
         perMonth: z.number().min(0.01).max(MAX_AMOUNT),
-        months: z.number().int().min(1).max(24),
-        startedAt: z.number().int().min(0),
+        since: z.object({ month: z.number().int().min(1).max(12), year: z.number().int().min(2000).max(2200) }).strict(),
       })
       .strict()
       .optional(),
+    boughtAt: z.number().int().min(0).optional(),
+    fromSavings: z.number().min(0).max(MAX_AMOUNT).optional(),
   })
   .strict();
 

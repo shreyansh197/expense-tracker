@@ -19,7 +19,7 @@
  */
 
 import type { Expense, RecurringExpense, WishItem } from "@/types";
-import { judgeWish, savedFor, sortVerdicts, typicalMonthlySurplus, monthName as wishMonthName, type MonthContext, type WishVerdict } from "@/lib/wishlist";
+import { judgeWish, sortVerdicts, typicalMonthlySurplus, monthName as wishMonthName, type MonthContext, type WishVerdict } from "@/lib/wishlist";
 import { addMoney, subMoney, sumMoney } from "@/lib/money";
 import { formatCurrency } from "@/lib/utils";
 import { getEvenDailyShare, getPlannedByDay } from "@/lib/dayLedger";
@@ -82,6 +82,8 @@ export interface PictureInput {
   now: Date;
   /** How many earlier months feed the rate. The Month screen uses 6. */
   lookback?: number;
+  /** Kept out of the daily figure (the wishlist's "make room"); the budget itself is unchanged. */
+  reserve?: number;
 }
 
 export function monthName(month: number): string {
@@ -134,7 +136,7 @@ export function buildMonthPicture(input: PictureInput): MonthPicture {
     budget,
     dailyShare: getEvenDailyShare(budget, daysIn(month, year)),
     forecast,
-    spine: getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.remainingDays),
+    spine: getMonthSpine(subMoney(budget, input.reserve ?? 0), forecast.spent, forecast.committedToCome, forecast.remainingDays),
   };
 }
 
@@ -417,11 +419,9 @@ export function composeBills(
   return items.map(({ recurring: r }) => {
     const amount = formatCurrency(r.amount, currency);
     const what = r.remark?.trim() || "A repeating payment";
-    // A wishlist share reads as what it is, not as a bill.
-    const putBy = what.startsWith("Put by · ") ? what.slice("Put by · ".length) : null;
     return {
-      title: putBy ? `Tomorrow ${amount} goes by for ${putBy}` : `Due tomorrow: ${what}`,
-      body: putBy ? "Your share toward it. Already counted in today's figure." : `${amount}. It's already counted in today's figure.`,
+      title: `Due tomorrow: ${what}`,
+      body: `${amount}. It's already counted in today's figure.`,
       tag: `bill-reminder-${r.id}-${ymd}`,
       url: "/",
       type: "bill-reminder",
@@ -453,9 +453,9 @@ export function wishContext(
   return { spine: p.spine, forecast: p.forecast, month: p.month, year: p.year, typicalMonthlySurplus: typicalMonthlySurplus(past) };
 }
 
-/** Every wish, answered against the month, nearest first. */
+/** Every wish still wanted (not bought), answered against the month, nearest first. */
 export function judgeWishes(items: readonly WishItem[], ctx: MonthContext): WishVerdict[] {
-  return sortVerdicts(items.map((i) => judgeWish(i, ctx)));
+  return sortVerdicts(items.filter((i) => !i.boughtAt).map((i) => judgeWish(i, ctx)));
 }
 
 /** One tag per wish per month: told once a month at most, and the server dedupes on it. */
@@ -474,23 +474,9 @@ export function pickWishAlert(
   currency: string,
   sentTags: ReadonlySet<string>,
   now: Date,
-  expenses: readonly Expense[] = [],
 ): ComposedPush | null {
   const $ = (n: number) => moneyText(n, currency);
-  // Something saved up for, now all put by, comes first.
-  const paid = verdicts.find(
-    (x) => x.item.plan && savedFor(x.item, expenses) >= x.item.amount && !sentTags.has(wishTag(`${x.item.id}-paid`, p.month, p.year)),
-  );
-  if (paid) {
-    return {
-      title: `Paid for: ${paid.item.name}`,
-      body: `All ${$(paid.item.amount)} is put by. It's yours — go and get it.`,
-      tag: wishTag(`${paid.item.id}-paid`, p.month, p.year),
-      url: "/wishlist",
-      type: "wish-fits",
-    };
-  }
-  const v = verdicts.find((x) => x.fold === "go" && !x.item.plan && !sentTags.has(wishTag(x.item.id, p.month, p.year)));
+  const v = verdicts.find((x) => x.fold === "go" && !sentTags.has(wishTag(x.item.id, p.month, p.year)));
   if (!v) return null;
   const after = Math.max(0, Math.floor(v.answer.freePerDayAfter));
   const since = new Date(v.item.addedAt);
