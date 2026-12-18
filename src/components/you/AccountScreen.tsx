@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { authFetch, clearAuthState, getAuthState, setAuthState } from "@/lib/authClient";
-import { wipeEverythingLocal } from "@/lib/localWipe";
+import { markLeavingForGood, wipeEverythingLocal } from "@/lib/localWipe";
 import { SubScreen } from "./SubScreen";
 import { ActionRow, Btn, Field, Group, Note, Row, Said, Sheet, SheetActions } from "./parts";
 import { PhotoMount } from "./PhotoMount";
@@ -114,15 +114,20 @@ export function AccountScreen() {
   };
 
   const leave = async () => {
-    if (typed.trim().toLowerCase() !== user.email.toLowerCase()) return;
+    if (typed.trim().toLowerCase() !== "delete") return;
     setLeaving(true);
     setLeaveError(null);
     try {
       const res = await authFetch("/api/auth/delete-account", { method: "DELETE" });
       if (!res.ok) throw new Error("The account was not deleted. Nothing was removed.");
-      await wipeEverythingLocal();
-      clearAuthState();
-      window.location.replace("/");
+      markLeavingForGood(); // the app unmounts first, so nothing reads the database as it goes
+      await new Promise((r) => setTimeout(r, 60));
+      try {
+        await wipeEverythingLocal();
+        clearAuthState();
+      } finally {
+        window.location.replace("/");
+      }
     } catch (err) {
       setLeaveError(err instanceof Error ? err.message : "The account was not deleted.");
       setLeaving(false);
@@ -248,10 +253,10 @@ export function AccountScreen() {
           Your account, every ledger it owns and everything in them — from the server and this phone. No undo.
         </p>
         <Note>Take a copy from Your data first if you might want it.</Note>
-        <Field label="Type your email" value={typed} onChange={setTyped} type="email" inputMode="email" autoComplete="off" autoFocus onEnter={() => void leave()} />
+        <Field label={'Type "delete" to confirm'} value={typed} onChange={setTyped} type="text" inputMode="text" autoComplete="off" autoFocus onEnter={() => void leave()} />
         {leaveError && <Said tone="err">{leaveError}</Said>}
         <SheetActions>
-          <Btn kind="danger" disabled={typed.trim().toLowerCase() !== user.email.toLowerCase() || leaving} onClick={() => void leave()} style={{ flex: 1 }}>
+          <Btn kind="danger" disabled={typed.trim().toLowerCase() !== "delete" || leaving} onClick={() => void leave()} style={{ flex: 1 }}>
             {leaving ? "Deleting…" : "Delete my account"}
           </Btn>
           <Btn onClick={() => setLeaveSheet(false)} disabled={leaving}>

@@ -50,9 +50,11 @@ describe("you — recurring", () => {
 
   test("meets the baseline contract", () => expectBaselineContract(src));
 
-  test("category chips are toggles; colour dots are decoration", () => {
-    expect(src).toContain("aria-pressed={category === c.id}");
-    expect(src).toMatch(/<span aria-hidden="true" style=\{\{ width: 7, height: 7/);
+  test("the rule form is shared; its category chips are toggles and colour dots are decoration", () => {
+    expect(src).toContain('from "./RuleForm"');
+    const form = readSource("components/you/RuleForm.tsx");
+    expect(form).toContain("aria-pressed={category === c.id}");
+    expect(form).toMatch(/<span aria-hidden="true" style=\{\{ width: 7, height: 7/);
   });
 });
 

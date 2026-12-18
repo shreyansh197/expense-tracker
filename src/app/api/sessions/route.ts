@@ -18,8 +18,7 @@ export async function GET(req: NextRequest) {
   });
 
   return NextResponse.json({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    sessions: sessions.map((s: any) => ({
+    sessions: sessions.map((s) => ({
       id: s.id,
       deviceName: s.device?.name ?? "Unknown Device",
       platform: s.device?.platform ?? "web",

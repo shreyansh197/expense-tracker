@@ -20,6 +20,15 @@ export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth) return jsonError("Unauthorized", 401);
 
+  // Per-user cap, so a stolen access token cannot grind the code from many IPs.
+  const userRl = await rateLimit(`2fa-verify:${auth.userId}`, 5, 15 * 60_000);
+  if (!userRl.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(userRl.retryAfter) } },
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();
@@ -41,13 +50,18 @@ export async function POST(req: NextRequest) {
     return jsonError("TOTP not set up. Call GET /api/auth/2fa first.", 400);
   }
 
+  // Already enabled: this route is the enrolment step only. Refusing here stops
+  // it being used as a TOTP-guessing oracle with a session token.
+  if (user.totpEnabledAt) {
+    return jsonError("Two-factor authentication is already enabled", 400);
+  }
+
   const valid = verifyTotp(user.totpSecret, parsed.data.code);
   if (!valid) {
     return jsonError("Invalid TOTP code", 400);
   }
 
-  // If not yet enabled, activate it now
-  if (!user.totpEnabledAt) {
+  {
     const codes = generateRecoveryCodes();
     const hashedCodes = codes.map((c) => hashToken(c));
     await prisma.user.update({
@@ -73,7 +87,4 @@ export async function POST(req: NextRequest) {
       recoveryCodes: codes,
     });
   }
-
-  // Already enabled — this is a verification call (e.g. during login)
-  return NextResponse.json({ verified: true });
 }

@@ -115,3 +115,11 @@ describe("convertRow — values the server would reject are flagged, not importe
     expect(convert({ ...ok, amount }).error).toContain("Invalid amount");
   });
 });
+
+describe("convertRow with Miscellaneous hidden", () => {
+  test("an unknown category lands in the first visible one", () => {
+    const map = { groceries: "Groceries", transport: "Transport" };
+    const row = convertRow({ date: "2025-03-15", amount: "100", category: "Leisure" }, { date: "date", amount: "amount", category: "category" } as Record<string, MappedField>, map);
+    expect(row.category).toBe("groceries");
+  });
+});

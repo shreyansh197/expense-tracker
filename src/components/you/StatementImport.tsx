@@ -7,7 +7,7 @@ import { useMonthContext } from "@/hooks/useMonthContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
-import { getAllCategories } from "@/lib/categories";
+import { categoryLabel, fallbackCategory, getAllCategories } from "@/lib/categories";
 import { getAllowanceAfter } from "@/lib/dayLedger";
 import { subMoney, sumMoney } from "@/lib/money";
 import { buildReview, readStatement, StatementError, type ReviewRow } from "@/lib/statementImport";
@@ -60,7 +60,7 @@ export function StatementImport({ ref }: { ref?: Ref<StatementReader> }) {
     () => getAllCategories(settings.customCategories, settings.hiddenDefaults),
     [settings.customCategories, settings.hiddenDefaults],
   );
-  const label = (id: string) => categories.find((c) => c.id === id)?.label ?? id;
+  const label = (id: string) => categoryLabel(id, settings.customCategories);
   const money = (n: number) => formatCurrency(n);
 
   const [state, setState] = useState<Step>({ step: "idle" });
@@ -70,6 +70,7 @@ export function StatementImport({ ref }: { ref?: Ref<StatementReader> }) {
 
   const read = (file: File) => {
     setError(null);
+    if (categories.length === 0) return setError("Add a category first — imported rows need somewhere to go.");
     if (file.size > MAX_FILE) return setError("That file is over 5 MB. Export a shorter date range.");
     const reader = new FileReader();
     reader.onerror = () => setError("Could not read that file.");
@@ -101,7 +102,7 @@ export function StatementImport({ ref }: { ref?: Ref<StatementReader> }) {
   const categoryOf = (r: ReviewRow): string => {
     const c = choices[r.key];
     if (c?.category) return c.category;
-    return r.guess.kind === "sure" || r.guess.kind === "maybe" ? r.guess.category : "miscellaneous";
+    return r.guess.kind === "sure" || r.guess.kind === "maybe" ? r.guess.category : fallbackCategory(categories.map((c) => c.id));
   };
 
   const tagOf = (r: ReviewRow): { text: string; tone: "ink" | "warn" | "dim" } => {
@@ -118,8 +119,8 @@ export function StatementImport({ ref }: { ref?: Ref<StatementReader> }) {
   const already = review ? review.rows.filter((r) => r.alreadyId).length : 0;
   const thisMonth = sumMoney(picked.filter((r) => r.month === now.getMonth() + 1 && r.year === now.getFullYear()).map((r) => r.amount));
   const after =
-    ctx && thisMonth > 0 && ctx.forecast.remainingDays > 0
-      ? getAllowanceAfter(subMoney(ctx.spine.headroom, ctx.spine.overBy), ctx.forecast.remainingDays, thisMonth)
+    ctx && thisMonth > 0 && ctx.forecast.spendDays > 0
+      ? getAllowanceAfter(subMoney(ctx.spine.headroom, ctx.spine.overBy), ctx.forecast.spendDays, thisMonth)
       : null;
 
   const span = useMemo(() => {

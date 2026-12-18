@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SubScreen } from "@/components/you/SubScreen";
 import { AmountField, Btn, Field, Note, Said, Sheet, SheetActions } from "@/components/you/parts";
@@ -69,7 +69,21 @@ export function WishlistScreen() {
     setSaid({ text: `Added ${r.name}. Give it a week — if you still want it then, start putting money toward it.` });
   };
 
+  // One tap buys once: a second tap while the first is still logging does nothing.
+  const buying = useRef(false);
+  const [busy, setBusy] = useState(false);
   const buy = async (item: WishItem) => {
+    if (buying.current) return;
+    buying.current = true;
+    setBusy(true);
+    try {
+      await buyOnce(item);
+    } finally {
+      buying.current = false;
+      setBusy(false);
+    }
+  };
+  const buyOnce = async (item: WishItem) => {
     const category = wishCategory(item, categories.map((c) => c.id));
     const when = { month: now.getMonth() + 1, year: now.getFullYear() };
     try {
@@ -105,6 +119,7 @@ export function WishlistScreen() {
       }}
       onBy={(b) => setBy(picked.id, b)}
       onBuy={() => void buy(picked)}
+      busy={busy}
       onTop={() => {
         moveToTop(picked.id);
         setSaid({ text: `${picked.name} is first now — the monthly question asks about it first.` });
@@ -124,10 +139,10 @@ export function WishlistScreen() {
     <SubScreen title="Wishlist">
       {count > 0 && (
         <section aria-label="Put by for your wishlist" style={{ borderRadius: 16, background: "var(--card)", padding: "16px 18px", boxShadow: "0 1px 0 var(--rule-2)" }}>
-          <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
+          <p className="es-mono" style={{ margin: 0, fontSize: 12, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
             PUT BY FOR YOUR WISHLIST
           </p>
-          <p className="es-display" style={{ margin: "6px 0 4px", fontSize: 34, letterSpacing: "-1px", lineHeight: 1 }}>
+          <p className="es-display" style={{ margin: "6px 0 6px", fontSize: 54, letterSpacing: "-1.5px", lineHeight: 1 }}>
             {money(total)}
           </p>
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "var(--ink-2)" }}>
@@ -312,6 +327,7 @@ function WishPanel({
   onPut,
   onBy,
   onBuy,
+  busy,
   onTop,
   onRemove,
 }: {
@@ -322,6 +338,7 @@ function WishPanel({
   onPut: (amount: number) => void;
   onBy: (by: YM | null) => void;
   onBuy: () => void;
+  busy: boolean;
   onTop: () => void;
   onRemove: () => void;
 }) {
@@ -366,20 +383,20 @@ function WishPanel({
         <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.45 }}>{line}</p>
       </div>
 
-      {s.kind !== "ready" && (
-        <section aria-label="Put money toward it" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <AmountField
-            label="Put money toward it"
-            symbol={symbol}
-            value={put}
-            onChange={setPut}
-            onEnter={() => {
-              if (!ok) return;
-              onPut(Math.min(n, rest));
-              setPut("");
-            }}
-          />
-          <div style={{ display: "flex", gap: 8 }}>
+      <section aria-label="Put money toward it" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <AmountField
+          label="Put money toward it"
+          symbol={symbol}
+          value={put}
+          onChange={setPut}
+          onEnter={() => {
+            if (!ok || rest <= 0) return;
+            onPut(Math.min(n, rest));
+            setPut("");
+          }}
+        />
+        <div style={{ display: "flex", gap: 8 }}>
+          {rest > 0 && (
             <Btn
               kind="ink"
               style={{ flex: 1 }}
@@ -391,25 +408,25 @@ function WishPanel({
             >
               {ok ? `Put ${money(Math.min(n, rest))} by` : "Put it by"}
             </Btn>
-            {saved > 0 && (
-              <Btn
-                disabled={!ok}
-                onClick={() => {
-                  onPut(-Math.min(n, saved));
-                  setPut("");
-                }}
-              >
-                Take back
-              </Btn>
-            )}
-          </div>
-        </section>
-      )}
+          )}
+          {saved > 0 && (
+            <Btn
+              disabled={!ok}
+              onClick={() => {
+                onPut(-Math.min(n, saved));
+                setPut("");
+              }}
+            >
+              Take back
+            </Btn>
+          )}
+        </div>
+      </section>
 
       {s.kind !== "ready" && <MonthPick value={item.by ?? null} onChange={onBy} />}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Btn kind={s.kind === "ready" ? "ink" : "quiet"} onClick={onBuy} style={{ flex: "1 0 100%" }}>
+        <Btn kind={s.kind === "ready" ? "ink" : "quiet"} onClick={onBuy} disabled={busy} style={{ flex: "1 0 100%" }}>
           I bought it
         </Btn>
         {!first && <Btn onClick={onTop}>Move to top</Btn>}

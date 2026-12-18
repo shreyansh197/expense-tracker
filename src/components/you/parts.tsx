@@ -242,10 +242,10 @@ export function Slip({ label, aside, children, id, pad = "14px 16px" }: { label?
 export function Stat({ label, value, caption, aside }: { label: string; value: ReactNode; caption?: ReactNode; aside?: ReactNode }) {
   return (
     <Slip label={label} aside={aside}>
-      <div className="es-display" style={{ fontSize: 38, lineHeight: 1.05, margin: "4px 0 0" }}>
+      <div className="es-display" style={{ fontSize: 54, lineHeight: 1.02, letterSpacing: "-1.4px", margin: "4px 0 0" }}>
         {value}
       </div>
-      {caption && <p style={{ fontSize: 12, color: "var(--ink-3)", margin: "6px 0 0" }}>{caption}</p>}
+      {caption && <p style={{ fontSize: 13.5, color: "var(--ink-3)", margin: "8px 0 0" }}>{caption}</p>}
     </Slip>
   );
 }
@@ -276,7 +276,8 @@ export function Note({ children, style }: { children: ReactNode; style?: CSSProp
 }
 
 /** What just happened. A tick that draws itself for good news, red for bad. */
-export function Said({ tone, children }: { tone: "ok" | "err"; children: ReactNode }) {
+/** "note" is calm information: no tick, no alert, no red. */
+export function Said({ tone, children }: { tone: "ok" | "err" | "note"; children: ReactNode }) {
   return (
     <p
       key={String(children)}
@@ -485,12 +486,15 @@ export function Sheet({
   open,
   onClose,
   title,
+  kicker,
   children,
   dismissible = true,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** A small mono line above the title ("YOUR CATEGORIES"). */
+  kicker?: string;
   children: ReactNode;
   /** False for a choice that must be made: no close button, no Escape, no tap-away. */
   dismissible?: boolean;
@@ -528,6 +532,23 @@ export function Sheet({
   useEffect(() => {
     if (open) dirty.current = false;
   }, [open]);
+
+  // The Android back button (and a browser's back) closes the sheet instead
+  // of leaving the page: an open sheet takes one history step of its own.
+  useEffect(() => {
+    if (!open || !dismissible || typeof window === "undefined") return;
+    window.history.pushState({ ...(window.history.state ?? {}), esSheet: true }, "");
+    let popped = false;
+    const onPop = () => {
+      popped = true;
+      close.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (!popped && window.history.state?.esSheet) window.history.back();
+    };
+  }, [open, dismissible]);
 
   // Swipe down on the top of the sheet to close it.
   const drag = useRef<{ y: number; dy: number } | null>(null);
@@ -618,15 +639,22 @@ export function Sheet({
         >
         <div aria-hidden="true" style={{ width: 36, height: 4, borderRadius: 2, background: "var(--edge)", margin: "2px auto 10px" }} />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <h2 className="es-display" style={{ fontSize: 21, margin: 0, letterSpacing: "-0.3px" }}>
-            {title}
-          </h2>
+          <div>
+            {kicker && (
+              <p className="es-mono" style={{ margin: "0 0 4px", fontSize: 11, letterSpacing: "1.5px", color: "var(--ink-3)" }}>
+                {kicker}
+              </p>
+            )}
+            <h2 className="es-display" style={{ fontSize: 21, margin: 0, letterSpacing: "-0.3px" }}>
+              {title}
+            </h2>
+          </div>
           {dismissible && (
           <button
             type="button"
             aria-label="Close"
             onClick={() => close.current()}
-            className="es-press"
+            className="es-press es-sheet-close"
             style={{ width: 34, height: 34, borderRadius: 10, border: "1px solid var(--rule)", background: "transparent", color: "var(--ink-2)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

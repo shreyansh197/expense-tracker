@@ -1,1 +1,1 @@
-export const DEFAULT_SALARY = 0; // Kill switch: set false to hide all decorative characters & abstract art
+export const DEFAULT_SALARY = 0; // No default: 0 means no answer yet, which is what first run and the sync heal look for

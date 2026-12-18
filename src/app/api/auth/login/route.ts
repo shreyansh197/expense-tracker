@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
+import { startSession } from "@/lib/server/sessionIssue";
 import { spendPasswordCheckTime, verifyPassword } from "@/lib/server/password";
 import { getClientIp } from "@/lib/server/guards";
 import {
   signAccessToken,
   sign2FAChallenge,
-  generateRefreshToken,
   hashToken,
   hashIp,
-  REFRESH_TOKEN_TTL_DAYS,
 } from "@/lib/server/tokens";
 import { audit } from "@/lib/server/audit";
 import { loginSchema } from "@/lib/validators";
@@ -106,66 +105,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Create device + session (dedup: reuse existing device by client device ID)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const result = await prisma.$transaction(async (tx: any) => {
-    const ua = (req.headers.get("user-agent") ?? "").slice(0, 512);
-    const clientId = (req.headers.get("x-device-id") ?? "").slice(0, 64) || null;
-
-    // Match by clientId first (stable per-browser), fallback to UA only if no clientId
-    let device = clientId
-      ? await tx.device.findFirst({
-          where: { userId: user.id, workspaceId: membership.workspaceId, clientId, revokedAt: null },
-        })
-      : await tx.device.findFirst({
-          where: { userId: user.id, workspaceId: membership.workspaceId, userAgent: ua, revokedAt: null },
-        });
-
-    if (device) {
-      // Revoke all existing sessions on this device
-      await tx.session.updateMany({
-        where: { deviceId: device.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      // Touch lastActiveAt
-      await tx.device.update({
-        where: { id: device.id },
-        data: { lastActiveAt: new Date() },
-      });
-    } else {
-      device = await tx.device.create({
-        data: {
-          userId: user.id,
-          workspaceId: membership.workspaceId,
-          clientId,
-          name: parseDeviceName(req.headers.get("user-agent") ?? ""),
-          platform: "web",
-          userAgent: ua,
-        },
-      });
-    }
-
-    const refreshTokenRaw = generateRefreshToken();
-    const refreshTokenHash = hashToken(refreshTokenRaw);
-    const expiresAt = new Date(
-      Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-    );
-
-    const session = await tx.session.create({
-      data: {
-        userId: user.id,
-        deviceId: device.id,
-        refreshTokenHash,
-        userAgent: ua,
-        ipHash: hashIp(
-          getClientIp(req),
-        ),
-        expiresAt,
-      },
-    });
-
-    return { device, session, refreshTokenRaw };
-  });
+  // Create device + session (reuses this browser's device if it signed in before)
+  const result = await prisma.$transaction((tx) =>
+    startSession(tx, {
+      userId: user.id,
+      workspaceId: membership.workspaceId,
+      userAgent: req.headers.get("user-agent") ?? "",
+      clientId: req.headers.get("x-device-id"),
+      ipHash: hashIp(getClientIp(req)),
+    }),
+  );
 
   const accessToken = await signAccessToken({
     userId: user.id,
@@ -193,8 +142,7 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({
     user: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl ?? null },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    workspaces: workspaces.map((m: any) => ({
+    workspaces: workspaces.map((m) => ({
       id: m.workspace.id,
       name: m.workspace.name,
       role: m.role,
@@ -221,13 +169,3 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function parseDeviceName(ua: string): string {
-  if (!ua) return "Unknown Device";
-  if (ua.includes("iPhone")) return "iPhone";
-  if (ua.includes("iPad")) return "iPad";
-  if (ua.includes("Android")) return "Android Device";
-  if (ua.includes("Windows")) return "Windows PC";
-  if (ua.includes("Mac")) return "Mac";
-  if (ua.includes("Linux")) return "Linux PC";
-  return "Web Browser";
-}

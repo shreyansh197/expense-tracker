@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { CategoryId, CategoryMeta, RecurringExpense, LedgerStatus, PaymentMethod, WishItem } from "@/types";
+import type { CategoryId, CategoryMeta, RecurringExpense, LedgerStatus, NotificationPrefs, PaymentMethod, WishItem } from "@/types";
 
 // ── IDB record types ──
 
@@ -37,8 +37,7 @@ export interface IDBSettings {
   dismissedRecurringSuggestions?: string[];
   wishlist?: WishItem[];
   essentialCategories?: CategoryId[] | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  notificationPrefs?: any;
+  notificationPrefs?: NotificationPrefs;
   updatedAt: number;
 }
 

@@ -58,20 +58,23 @@ export function LogAgain({
               style={{
                 flex: 1,
                 minWidth: 0,
-                height: 46,
-                padding: "0 10px",
+                minHeight: 58,
+                padding: "6px 10px",
                 borderRadius: 14,
                 border: "1px solid var(--edge)",
                 display: "flex",
+                flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 7,
+                gap: 3,
                 fontSize: 14,
                 fontWeight: 500,
               }}
             >
-              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flex: "none", background: colors[e.category] ?? "var(--ink-3)" }} />
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, maxWidth: "100%" }}>
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flex: "none", background: colors[e.category] ?? "var(--ink-3)" }} />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+              </span>
               <span className="es-mono" style={{ fontSize: 12.5, color: "var(--ink-3)", flex: "none" }}>
                 {formatCurrency(e.amount)}
               </span>

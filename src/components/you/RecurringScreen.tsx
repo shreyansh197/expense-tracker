@@ -1,38 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getAllCategories } from "@/lib/categories";
 import { homeColor } from "@/components/home/palette";
-import { FREQUENCY_LABEL, committedPerMonth, isFloating, nextOccurrence, schedule } from "@/lib/recurring";
-import type { CategoryId, CategoryMeta, RecurringExpense, RecurringFrequency } from "@/types";
+import { FREQUENCY_LABEL, FREQUENCY_SHORT, committedPerMonth, isFloating, nextOccurrence, shortDate } from "@/lib/recurring";
+import type { RecurringExpense } from "@/types";
 import { SubScreen } from "./SubScreen";
 import { withTombstone } from "@/lib/settingsRepair";
+import { planStartMonth } from "@/lib/onboarding";
+import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
 import { useAllExpenses } from "@/hooks/useAllExpenses";
 import "@/components/paper/folds.css";
 import { recurringYear } from "@/lib/recurringYear";
-import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Segmented, Sheet, SheetActions, Stat } from "./parts";
-
-const FREQUENCIES: RecurringFrequency[] = ["monthly", "weekly", "bi-weekly", "quarterly", "annual"];
-const SHORT: Record<RecurringFrequency, string> = { monthly: "MONTH", weekly: "WEEK", "bi-weekly": "2 WK", quarterly: "3 MO", annual: "YEAR" };
-const MAX_AMOUNT = 10_000_000;
-const MAX_REMARK = 255;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function shortDate(d: Date, now = new Date()): string {
-  const days = Math.round(
-    (new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000,
-  );
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days < 7) return `In ${days} days`;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
-}
-
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+import { ActionRow, Group, Said, Sheet, Stat } from "./parts";
+import { AddMark, RuleForm } from "./RuleForm";
 
 /**
  * Repeating payments: rent, SIPs, subscriptions — the money spoken for
@@ -78,7 +61,9 @@ export function RecurringScreen() {
 
   const save = (next: RecurringExpense) => {
     const exists = rules.some((r) => r.id === next.id);
-    void updateSettings({ recurringExpenses: exists ? rules.map((r) => (r.id === next.id ? next : r)) : [...rules, next] });
+    const recurringExpenses = exists ? rules.map((r) => (r.id === next.id ? next : r)) : [...rules, next];
+    // In the month the app started from today, the estimate follows the fixed costs.
+    void updateSettings({ recurringExpenses, ...planStartMonth(getSettingsSnapshot(), { recurringExpenses }, new Date()) });
     setEditing(null);
     setSaid(exists ? `Saved ${next.remark}.` : `Added ${next.remark}.`);
   };
@@ -87,16 +72,19 @@ export function RecurringScreen() {
     const gone = rules.find((r) => r.id === id);
     // Its past entries still point to it; the tombstone stops repair
     // bringing it back, on this phone or any other.
+    const recurringExpenses = rules.filter((r) => r.id !== id);
+    const plan = planStartMonth(getSettingsSnapshot(), { recurringExpenses }, new Date());
     void updateSettings({
-      recurringExpenses: rules.filter((r) => r.id !== id),
-      dismissedRecurringSuggestions: withTombstone(settings.dismissedRecurringSuggestions, "recurring", id),
+      recurringExpenses,
+      ...plan,
+      dismissedRecurringSuggestions: withTombstone(plan.dismissedRecurringSuggestions ?? settings.dismissedRecurringSuggestions, "recurring", id),
     });
     setEditing(null);
     setSaid(gone ? `Removed ${gone.remark}.` : null);
   };
 
   return (
-    <SubScreen title="Recurring">
+    <SubScreen title="Repeating">
       <Stat
         label="A month, spoken for"
         value={formatCurrency(committed)}
@@ -170,7 +158,7 @@ export function RecurringScreen() {
                   {formatCurrency(r.amount)}
                 </span>
                 <span className="es-mono" style={{ display: "block", fontSize: 11, letterSpacing: "1px", color: "var(--ink-4)", marginTop: 2 }}>
-                  / {SHORT[r.frequency ?? "monthly"]}
+                  / {FREQUENCY_SHORT[r.frequency ?? "monthly"]}
                 </span>
               </span>
             </button>
@@ -197,182 +185,5 @@ export function RecurringScreen() {
         )}
       </Sheet>
     </SubScreen>
-  );
-}
-
-export function AddMark() {
-  return (
-    <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 7, border: "1.5px dashed var(--ink-4)", display: "grid", placeItems: "center", marginLeft: -6, flex: "none" }}>
-      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-        <path d="M6 1.5v9M1.5 6h9" />
-      </svg>
-    </span>
-  );
-}
-
-function RuleForm({
-  rule,
-  categories,
-  onSave,
-  onCancel,
-  onDelete,
-}: {
-  rule: RecurringExpense | null;
-  categories: CategoryMeta[];
-  onSave: (r: RecurringExpense) => void;
-  onCancel: () => void;
-  onDelete: (id: string) => void;
-}) {
-  const { symbol } = useCurrency();
-  const startNext = rule ? (nextOccurrence(rule) ?? new Date()) : new Date();
-
-  const [remark, setRemark] = useState(rule?.remark ?? "");
-  const [amount, setAmount] = useState(rule ? String(rule.amount) : "");
-  const [category, setCategory] = useState<CategoryId>(rule?.category ?? categories[0]?.id ?? "miscellaneous");
-  const [frequency, setFrequency] = useState<RecurringFrequency>(rule?.frequency ?? "monthly");
-  const [day, setDay] = useState(String(rule?.day ?? new Date().getDate()));
-  const [date, setDate] = useState(isoDate(startNext));
-  const [armed, setArmed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const strip = useRef<HTMLDivElement>(null);
-
-  // The chosen category can sit past the edge of the strip; bring it into
-  // view on open, or the form looks as if nothing were chosen.
-  useEffect(() => {
-    const el = strip.current;
-    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.offsetWidth / 2;
-  }, []);
-
-  const fail = (message: string): null => {
-    setError(message);
-    return null;
-  };
-
-  const build = (active: boolean): RecurringExpense | null => {
-    const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0) return fail("Enter how much it is.");
-    if (value > MAX_AMOUNT) return fail("That is more than one entry can hold.");
-    let when: { day: number } | { date: Date };
-    if (frequency === "monthly") {
-      const d = Number(day);
-      if (!Number.isInteger(d) || d < 1 || d > 31) return fail("Pick a day between 1 and 31.");
-      when = { day: d };
-    } else {
-      const [y, m, dd] = date.split("-").map(Number);
-      const picked = new Date(y, (m ?? 1) - 1, dd ?? 1);
-      if (!y || Number.isNaN(picked.getTime())) return fail("Pick the date of the next one.");
-      when = { date: picked };
-    }
-    const label = categories.find((c) => c.id === category)?.label ?? category;
-    return {
-      id: rule?.id ?? crypto.randomUUID(),
-      category,
-      amount: value,
-      remark: remark.trim().slice(0, MAX_REMARK) || label,
-      frequency,
-      active,
-      ...schedule(frequency, when, rule?.frequency === "monthly" ? rule.createdAt : undefined),
-    };
-  };
-
-  const chip = (on: boolean) => ({
-    height: 32,
-    padding: "0 11px",
-    borderRadius: 9,
-    fontSize: 12.5,
-    fontWeight: 600,
-    fontFamily: "inherit",
-    cursor: "pointer",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    border: `1px solid ${on ? "var(--ink)" : "var(--rule)"}`,
-    background: on ? "var(--ink)" : "transparent",
-    color: on ? "var(--paper)" : "var(--ink-2)",
-    transition: "background .18s, color .18s, border-color .18s",
-  });
-
-  return (
-    <>
-      <AmountField label="How much" symbol={symbol} value={amount} onChange={setAmount} autoFocus={!rule} />
-      <Field label="What is it" value={remark} onChange={setRemark} placeholder="Rent, Netflix, SIP…" maxLength={MAX_REMARK} />
-
-      <span className="es-grp" style={{ display: "block", margin: "16px 0 8px" }}>
-        Category
-      </span>
-      <div ref={strip} className="es-scroll" data-no-month-swipe="" style={{ scrollBehavior: "smooth",  display: "flex", gap: 6, overflowX: "auto", margin: "0 -20px", padding: "0 20px 4px", scrollbarWidth: "none" }}>
-        {categories.map((c) => (
-          <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} style={{ ...chip(category === c.id), flex: "none" }}>
-            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 4, background: homeColor(c.id, c) }} />
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      <span className="es-grp" style={{ display: "block", margin: "16px 0 8px" }}>
-        Every
-      </span>
-      <Segmented
-        label="How often"
-        value={frequency}
-        onPick={setFrequency}
-        options={FREQUENCIES.map((f) => ({ value: f, label: SHORT[f] }))}
-      />
-
-      {frequency === "monthly" ? (
-        <Field label="On day" value={day} onChange={(v) => setDay(v.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" mono />
-      ) : (
-        <Field label="Next one on" value={date} onChange={setDate} type="date" />
-      )}
-      <Note>
-        {
-          {
-            monthly: "A 31st lands on the last day of shorter months.",
-            weekly: "Then every week from that date.",
-            "bi-weekly": "Then every 2 weeks from that date.",
-            quarterly: "Then every 3 months, same day.",
-            annual: "Then every year, same date.",
-          }[frequency]
-        }
-      </Note>
-
-      {error && <Said tone="err">{error}</Said>}
-
-      <SheetActions>
-        <Btn
-          kind="ink"
-          style={{ flex: 1 }}
-          onClick={() => {
-            const r = build(rule?.active ?? true);
-            if (r) onSave(r);
-          }}
-        >
-          {rule ? "Save" : "Add"}
-        </Btn>
-        {rule ? (
-          <Btn kind={armed ? "danger" : "quiet"} label={armed ? `Confirm delete ${rule.remark}` : `Delete ${rule.remark}`} onClick={() => (armed ? onDelete(rule.id) : setArmed(true))}>
-            {armed ? "Sure? Delete" : "Delete"}
-          </Btn>
-        ) : (
-          <Btn onClick={onCancel}>Cancel</Btn>
-        )}
-      </SheetActions>
-      {rule && armed && <Note style={{ textAlign: "right" }}>Tap again to delete. Entries it already logged stay.</Note>}
-
-      {rule && (
-        <div style={{ marginTop: 18, borderTop: "1px dashed var(--rule-2)", paddingTop: 4 }}>
-          <ActionRow
-            arrow={false}
-            label={rule.active ? "Pause it" : "Resume it"}
-            sub={rule.active ? "Stops logging until you resume it" : undefined}
-            onClick={() => {
-              const r = build(!rule.active);
-              if (r) onSave(r);
-            }}
-          />
-        </div>
-      )}
-    </>
   );
 }

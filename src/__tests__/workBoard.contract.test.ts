@@ -38,7 +38,7 @@ describe("Work on an iPad: the board", () => {
 
   test("from the standing-dock width, Work is the board", () => {
     expect(work).toContain("const standing = useStandingDock();");
-    expect(work).toContain("if (standing) {");
+    expect(work).toContain("if (standing && !short) {");
     expect(work).toContain("<WorkBoard");
   });
 

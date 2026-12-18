@@ -110,6 +110,8 @@ function PromptCard({
                 kind="ink"
                 style={{ flex: 1 }}
                 onClick={() => {
+                  // Close first: a second tap then has nothing to hit.
+                  onClose();
                   const fromSavings = markBought(ask.item.id, { month: ask.spend.month, year: ask.spend.year }, ask.spend.amount);
                   onDone(
                     fromSavings >= ask.spend.amount
@@ -118,7 +120,6 @@ function PromptCard({
                         ? `${ask.item.name} is yours. The ${money(fromSavings)} you put by covers part of it; this month carries ${money(subMoney(ask.spend.amount, fromSavings))}.`
                         : `${ask.item.name} is yours. Off the list.`,
                   );
-                  onClose();
                 }}
               >
                 Yes, I got it

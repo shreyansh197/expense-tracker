@@ -15,6 +15,7 @@ const fc = (over: Partial<MonthForecast> = {}): MonthForecast => ({
   high: 53906,
   dailyRate: 699,
   remainingDays: 20,
+  spendDays: 21,
   completedDays: 11,
   confidence: "high",
   usedHistory: true,
@@ -104,5 +105,37 @@ describe("canAfford", () => {
     expect(a.daysOfSpending).toBe(0);
     expect(a.comfortableToday).toBe(a.headroom);
     expect(a.verdict).toBe("comfortable");
+  });
+});
+
+describe("first month", () => {
+  // 17 Dec: nothing logged yet, ₹17,000 of fixed costs still to come, 20 days counted.
+  const forecast = fc({ spent: 0, committedSpent: 0, discretionarySpent: 0, committedToCome: 17000, dailyRate: 0, remainingDays: 19, spendDays: 20, projected: 17000, completedDays: 0, usedHistory: false });
+  const spine = getMonthSpine(55000, 0, 17000, 20);
+  const month = { month: 12, year: 2026 };
+
+  test("a big buy is not 'comfortable' just because no pace is known yet", () => {
+    const a = canAfford({ amount: 20000, forecast, spine, ...month, firstMonth: true });
+    expect(a.verdict).toBe("tight");
+    expect(a.paceIsNumber).toBe(true);
+    expect(a.usualPerDay).toBe(Math.floor(spine.freePerDay));
+  });
+  test("a buy that fits in today's number is comfortable", () => {
+    const small = Math.floor(spine.freePerDay);
+    expect(canAfford({ amount: small, forecast, spine, ...month, firstMonth: true }).verdict).toBe("comfortable");
+    expect(canAfford({ amount: small + 1000, forecast, spine, ...month, firstMonth: true }).verdict).toBe("tight");
+  });
+  test("more than the month holds is still over", () => {
+    expect(canAfford({ amount: 40000, forecast, spine, ...month, firstMonth: true }).verdict).toBe("over");
+  });
+  test("without the flag the old answer stands (later months are unchanged)", () => {
+    const a = canAfford({ amount: 20000, forecast, spine, ...month });
+    expect(a.verdict).toBe("comfortable");
+    expect(a.paceIsNumber).toBe(false);
+  });
+  test("a known pace above today's number is kept", () => {
+    const a = canAfford({ amount: 5000, forecast: { ...forecast, dailyRate: 3000 }, spine, ...month, firstMonth: true });
+    expect(a.paceIsNumber).toBe(false);
+    expect(a.usualPerDay).toBe(3000);
   });
 });

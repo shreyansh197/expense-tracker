@@ -159,11 +159,29 @@ export function getPlannedByDay(
       .filter((e) => isLive(e) && e.recurringId && e.month === month && e.year === year)
       .map((e) => `${e.recurringId}:${e.day}`),
   );
+  // A bill paid by hand and also set up as repeating: an entry typed in
+  // with the rule's category and exact amount, within five days of the due
+  // day, pays that occurrence. Each such entry pays one occurrence only.
+  const byHand = expenses.filter(
+    (e) => isLive(e) && !e.recurringId && e.month === month && e.year === year,
+  );
+  const claimed = new Set<string>();
+  const paidByHand = (r: RecurringExpense, day: number): boolean => {
+    const hit = byHand.find(
+      (e) => !claimed.has(e.id) && e.category === r.category && e.amount === r.amount && Math.abs(e.day - day) <= 5,
+    );
+    if (!hit) return false;
+    claimed.add(hit.id);
+    return true;
+  };
   const byDay = new Map<number, PlannedItem[]>();
   for (const r of recurring) {
     if (!r.active) continue;
     for (const day of getRecurringOccurrenceDays(r, month, year)) {
-      if (day < fromDay || logged.has(`${r.id}:${day}`)) continue;
+      if (logged.has(`${r.id}:${day}`)) continue;
+      // Claimed even for days before fromDay, so one entry cannot pay twice.
+      if (paidByHand(r, day)) continue;
+      if (day < fromDay) continue;
       const list = byDay.get(day) ?? [];
       list.push({ recurring: r, day });
       byDay.set(day, list);

@@ -28,13 +28,15 @@ function read(): LayoutTier {
   if (typeof window === "undefined" || !window.matchMedia) return "phone";
   if (window.matchMedia(`(min-width: ${TIER_MIN.wide}px) and ${LANDSCAPE}`).matches) return "wide";
   if (window.matchMedia(`(min-width: ${TIER_MIN.desk}px) and ${LANDSCAPE}`).matches) return "desk";
+  // A phone held sideways: wide enough for the rail, far too short for the tablet column.
+  if (window.matchMedia(`(min-width: ${TIER_MIN.tablet}px) and (max-height: 520px) and ${LANDSCAPE}`).matches) return "desk";
   if (window.matchMedia(`(min-width: ${TIER_MIN.tablet}px)`).matches) return "tablet";
   return "phone";
 }
 
 function subscribe(onChange: () => void) {
   if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const lists = [...Object.values(TIER_MIN).map((w) => window.matchMedia(`(min-width: ${w}px)`)), window.matchMedia(LANDSCAPE)];
+  const lists = [...Object.values(TIER_MIN).map((w) => window.matchMedia(`(min-width: ${w}px)`)), window.matchMedia(LANDSCAPE), window.matchMedia("(max-height: 520px)")];
   for (const l of lists) l.addEventListener("change", onChange);
   return () => {
     for (const l of lists) l.removeEventListener("change", onChange);
@@ -67,4 +69,19 @@ function subscribeShort(onChange: () => void) {
 }
 export function useShortWindow(): boolean {
   return useSyncExternalStore(subscribeShort, readShort, () => false);
+}
+
+/** A phone held sideways: landscape and no taller than 520pt. */
+const SHORT_LAND = "(max-height: 520px) and (orientation: landscape)";
+export function useShortLandscape(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window === "undefined" || !window.matchMedia) return () => {};
+      const l = window.matchMedia(SHORT_LAND);
+      l.addEventListener("change", onChange);
+      return () => l.removeEventListener("change", onChange);
+    },
+    () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(SHORT_LAND).matches,
+    () => false,
+  );
 }

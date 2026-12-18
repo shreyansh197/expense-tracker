@@ -13,6 +13,7 @@ import {
   getElapsedDays,
   getDaysRemaining,
   getPaceToStayUnder,
+  isPastMonth,
   getEomForecast,
   getWeightedForecast,
   detectAnomalies,
@@ -24,6 +25,7 @@ import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
 import { resolveMonthBudget } from "@/lib/notificationDigest";
+import { useUIStore } from "@/stores/uiStore";
 
 export function useCalculations(
   expenses: Expense[],
@@ -37,8 +39,12 @@ export function useCalculations(
   multiCurrencyEnabled?: boolean,
   monthlyBudgets?: Record<string, number>,
 ) {
+  // A new day is a new answer: elapsed/remaining days read the clock, so they
+  // must be recomputed when the day rolls over (see useDayRollover).
+  const dayKey = useUIStore((s) => s.dayKey);
   const daysInMonth = useMemo(() => getDaysInMonth(month, year), [month, year]);
-  const elapsedDays = useMemo(() => getElapsedDays(month, year), [month, year]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey: the body reads the clock
+  const elapsedDays = useMemo(() => getElapsedDays(month, year), [month, year, dayKey]);
 
   // Fetch exchange rates when multi-currency is active
   const [rates, setRates] = useState<Record<string, number> | null>(null);
@@ -124,11 +130,13 @@ export function useCalculations(
     [normalizedExpenses, categories, month, year]
   );
 
-  const daysRemaining = useMemo(() => getDaysRemaining(month, year), [month, year]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey: the body reads the clock
+  const daysRemaining = useMemo(() => getDaysRemaining(month, year), [month, year, dayKey]);
 
   const paceToStayUnder = useMemo(
-    () => getPaceToStayUnder(remaining, daysRemaining),
-    [remaining, daysRemaining]
+    () => getPaceToStayUnder(remaining, daysRemaining, isPastMonth(month, year)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey: isPastMonth reads the clock
+    [remaining, daysRemaining, month, year, dayKey]
   );
 
   // Fetch historical monthly totals from IDB for weighted forecast

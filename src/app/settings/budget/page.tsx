@@ -5,7 +5,7 @@ import { BudgetScreen } from "@/components/you/BudgetScreen";
 import { usePageTitle } from "@/hooks/usePageTitle";
 
 export default function BudgetPage() {
-  usePageTitle("The budget");
+  usePageTitle("What comes in");
   return (
     <AppShell>
       <BudgetScreen />

@@ -1,11 +1,12 @@
 "use client";
 
+import { spentTodayByHand, todayFigures } from "@/lib/todayNumber";
 import { useMemo } from "react";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { useUIStore } from "@/stores/uiStore";
 import { useCalculationsContext } from "@/contexts/CalculationsContext";
-import { getAllCategories } from "@/lib/categories";
+import { categoryLabel, getAllCategories } from "@/lib/categories";
 import { getDaysInMonth } from "@/lib/utils";
 import { subMoney, sumMoney } from "@/lib/money";
 import {
@@ -19,6 +20,8 @@ import {
   type DaySummary,
   type PlannedItem,
 } from "@/lib/dayLedger";
+import { readStartMarker } from "@/lib/onboarding";
+import { monthKeyOf } from "@/lib/notificationDigest";
 import { buildHomeColors } from "./palette";
 import type { CategoryId, CategoryMeta, Expense } from "@/types";
 
@@ -31,8 +34,10 @@ export interface HomeLedger {
   today: number;
   /** True only when the user is looking at the month they are living in. */
   isCurrentMonth: boolean;
-  /** Days left after today — what the per-day figure is divided by. */
+  /** Days left after today. */
   daysRemaining: number;
+  /** The days the per-day figure is divided by: today included in the current month. */
+  daysCounted: number;
 
   budget: number;
   spent: number;
@@ -48,6 +53,9 @@ export interface HomeLedger {
   /** What is free per remaining day, after the recurring still to come.
    *  Negative when the month is overspent. */
   perDay: number;
+  /** Today's number as it stood when the day began, and what is left of it. */
+  allowanceToday: number;
+  leftToday: number;
 
   expenses: Expense[];
   loading: boolean;
@@ -75,7 +83,7 @@ export interface HomeWriters {
 }
 
 export function useHomeLedger(): HomeLedger & HomeWriters {
-  const { currentMonth: month, currentYear: year } = useUIStore();
+  const { currentMonth: month, currentYear: year, dayKey } = useUIStore();
   // One subscription for the whole screen: the writers come from the same
   // hook so HomeScreen does not have to open a second Dexie query.
   const { expenses, loading, addExpense, updateExpense, deleteExpense } = useExpenses(month, year);
@@ -100,7 +108,12 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
     const spent = calcs.monthlyTotal;
     const remaining = calcs.remaining;
     const daysRemaining = calcs.daysRemaining;
-    const dailyShare = getEvenDailyShare(budget, daysInMonth);
+    // The month the app started from today carries an estimate as its own
+    // figure; the line between a black dot and a red one is still a day's
+    // share of what comes in, not of the rest of the month spread over all of it.
+    const started = readStartMarker(settings.dismissedRecurringSuggestions);
+    const startMonth = !!started && started.key === monthKeyOf(month, year) && settings.salary > 0;
+    const dailyShare = getEvenDailyShare(startMonth ? settings.salary : budget, daysInMonth);
     // Same window as Month's forecast (from today, unlogged only), so rent
     // being auto-logged on the 1st moves money from "to come" to "spent"
     // and the daily figure does not jump.
@@ -110,7 +123,18 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       ).map((items) => getPlannedTotal(items)),
     );
     const free = subMoney(remaining, committedToCome);
-    const perDay = daysRemaining > 0 ? Math.floor(free / daysRemaining) : free;
+    // The current month shares what is free over the days left with today
+    // counted in; another month, over its own days.
+    const daysCounted = isCurrentMonth ? daysRemaining + 1 : daysRemaining;
+    const perDay = daysCounted > 0 ? Math.floor(free / daysCounted) : free;
+    // What today's number was when the day began: free plus today's own
+    // spends (bills the app logged for you were already in "to come", so
+    // they are not added back). Spends then come off it rupee for rupee.
+    // One sum for today's number everywhere (lib/todayNumber): "Should I?" uses it too.
+    const spentByHand = isCurrentMonth ? spentTodayByHand(expenses, today, month, year) : 0;
+    const figures = todayFigures(free, spentByHand, daysCounted);
+    const allowanceToday = isCurrentMonth && daysCounted > 0 ? figures.allowance : perDay;
+    const leftToday = isCurrentMonth ? figures.left : perDay;
 
     const summaries = getDaySummaries(expenses, month, year, dailyShare);
     // Only days still ahead get a dashed ring; a recurring payment whose day
@@ -143,6 +167,7 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       today,
       isCurrentMonth,
       daysRemaining,
+      daysCounted,
       budget,
       spent,
       remaining,
@@ -150,6 +175,8 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       free,
       dailyShare,
       perDay,
+      allowanceToday,
+      leftToday,
       expenses,
       loading,
       summaries,
@@ -163,17 +190,28 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       categories,
       ranked,
       colors: buildHomeColors(categories),
-      categoryName: (id: CategoryId) => metaById.get(id)?.label ?? id,
-      suggested: guessCategory(expenses, now, ids[0] ?? null),
+      // With no categories of one's own, the built-in Miscellaneous is shown as Other:
+      // that is where a first spend goes, before setup.
+      categoryName: (id: CategoryId) => metaById.get(id)?.label ?? (categories.length === 0 && id === "miscellaneous" ? "Other" : categoryLabel(id)),
+      // A guess from an old entry can name a category that is hidden now.
+      suggested: (() => {
+        const guess = guessCategory(expenses, now, ids[0] ?? null);
+        return guess && ids.includes(guess) ? guess : (ids[0] ?? null);
+      })(),
       repeat: isCurrentMonth ? getRepeatCandidate(expenses, now) : null,
     };
+  // dayKey: not read inside, but the body reads the clock.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     month,
     year,
+    dayKey,
     expenses,
     loading,
     categories,
     settings.recurringExpenses,
+    settings.dismissedRecurringSuggestions,
+    settings.salary,
     calcs.effectiveBudget,
     calcs.monthlyTotal,
     calcs.remaining,

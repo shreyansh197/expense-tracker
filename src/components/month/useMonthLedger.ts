@@ -6,7 +6,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useUIStore } from "@/stores/uiStore";
 import { useCalculationsContext } from "@/contexts/CalculationsContext";
 import { useHistoricalData } from "@/hooks/useHistoricalData";
-import { getAllCategories } from "@/lib/categories";
+import { categoryLabel, getAllCategories } from "@/lib/categories";
 import { getDaysInMonth, formatCurrency as formatMoney } from "@/lib/utils";
 import { getEvenDailyShare } from "@/lib/dayLedger";
 import { buildTips, type Tip } from "@/lib/monthTips";
@@ -69,7 +69,7 @@ export interface MonthLedger {
 }
 
 export function useMonthLedger(): MonthLedger {
-  const { currentMonth: month, currentYear: year } = useUIStore();
+  const { currentMonth: month, currentYear: year, dayKey } = useUIStore();
   const { expenses, loading } = useExpenses(month, year);
   const { settings } = useSettings();
   const calcs = useCalculationsContext();
@@ -121,7 +121,7 @@ export function useMonthLedger(): MonthLedger {
       history,
     });
 
-    const spine = getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.remainingDays);
+    const spine = getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.spendDays);
 
     // Compare like with like: on the 8th, measure last month's first 8 days.
     const prevMonth = month === 1 ? 12 : month - 1;
@@ -150,7 +150,7 @@ export function useMonthLedger(): MonthLedger {
     });
 
     const metaById = new Map(meta.map((c) => [c.id, c]));
-    const categoryName = (id: CategoryId) => metaById.get(id)?.label ?? id;
+    const categoryName = (id: CategoryId) => metaById.get(id)?.label ?? categoryLabel(id);
 
     // The weekday shape comes from the same window the forecast uses, so a
     // tip about Saturdays and the projection it feeds never disagree.
@@ -200,9 +200,13 @@ export function useMonthLedger(): MonthLedger {
       colors: buildHomeColors(meta),
       categoryName,
     };
+  // dayKey: not read inside, but the body reads the clock.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     month,
     year,
+    dayKey,
+    settings.currency,
     expenses,
     loading,
     meta,

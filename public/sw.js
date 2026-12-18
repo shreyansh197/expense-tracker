@@ -1,5 +1,5 @@
 const CACHE_NAME = "expenstream-icons-56968511";
-const SHELL_CACHE = "expenstream-shell-v2";
+const SHELL_CACHE = "expenstream-shell-v3";
 const FONT_CACHE = "expenstream-fonts-v1";
 
 // Max entries for the general cache to prevent unbounded growth
@@ -106,7 +106,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && response.status === 200) {
+          // Never cache URLs carrying a query string (tokens, e.g. reset/verify
+          // links) or anything under /auth/.
+          if (
+            response.ok &&
+            response.status === 200 &&
+            url.search === "" &&
+            !url.pathname.startsWith("/auth/")
+          ) {
             const clone = response.clone();
             caches.open(SHELL_CACHE).then((cache) => cache.put(request, clone));
           }
@@ -225,9 +232,17 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = event.notification.data?.url || "/";
-  const absoluteUrl = targetUrl.startsWith("http")
-    ? targetUrl
-    : self.location.origin + targetUrl;
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(String(targetUrl), self.location.origin);
+  } catch {
+    parsedUrl = new URL("/", self.location.origin);
+  }
+  // Same-origin only: a crafted payload must not open an external site.
+  const absoluteUrl =
+    parsedUrl.origin === self.location.origin
+      ? parsedUrl.href
+      : self.location.origin + "/";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })

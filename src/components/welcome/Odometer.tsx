@@ -20,14 +20,17 @@ export function Odometer({
   value,
   symbol,
   size = 76,
+  locale = "en-IN",
 }: {
   value: number;
   /** Drawn at ~0.42× the digit size, sitting on the baseline. */
   symbol?: string;
   /** Digit size in px. */
   size: number;
+  /** Digit grouping, from the currency (en-IN groups lakhs, en-US does not). */
+  locale?: string;
 }) {
-  const text = Math.max(0, Math.round(value)).toLocaleString("en-IN");
+  const text = Math.max(0, Math.round(value)).toLocaleString(locale);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true));

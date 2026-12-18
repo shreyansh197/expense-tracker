@@ -109,3 +109,47 @@ test("months read as words", () => {
   expect(whenWords({ month: 3, year: 2027 }, NOW)).toBe("March");
   expect(whenWords({ month: 3, year: 2028 }, NOW)).toBe("March 2028");
 });
+
+describe("applyBought", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { applyBought, budgetKeyOf } = require("@/lib/wishSavings") as typeof import("@/lib/wishSavings");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { monthKeyOf } = require("@/lib/notificationDigest") as typeof import("@/lib/notificationDigest");
+  const when = { month: 12, year: 2026 };
+  const list = [wish("a", "Camera", 10000, { saved: 4000 }), wish("b", "Desk", 5000)];
+
+  test("budget key matches notificationDigest's monthKeyOf", () => {
+    expect(budgetKeyOf(when)).toBe(monthKeyOf(12, 2026));
+    expect(budgetKeyOf({ month: 3, year: 2027 })).toBe(monthKeyOf(3, 2027));
+  });
+
+  test("raises the month's budget by what was put by, once", () => {
+    const r = applyBought(list, { "2026-12": 50000 }, 40000, "a", when, undefined, 111);
+    expect(r?.fromSavings).toBe(4000);
+    expect(r?.monthlyBudgets?.["2026-12"]).toBe(54000);
+    expect(r?.wishlist.find((i) => i.id === "a")?.boughtAt).toBe(111);
+    // A second tap on the result does nothing.
+    expect(applyBought(r!.wishlist, r!.monthlyBudgets, 40000, "a", when, undefined, 222)).toBeNull();
+  });
+
+  test("falls back to salary when the month has no override", () => {
+    const r = applyBought(list, undefined, 40000, "a", when, undefined, 1);
+    expect(r?.monthlyBudgets?.["2026-12"]).toBe(44000);
+  });
+
+  test("savings never cover more than was paid", () => {
+    const r = applyBought(list, undefined, 40000, "a", when, 1500, 1);
+    expect(r?.fromSavings).toBe(1500);
+    expect(r?.monthlyBudgets?.["2026-12"]).toBe(41500);
+  });
+
+  test("nothing put by leaves the budget alone", () => {
+    const r = applyBought(list, { "2026-12": 50000 }, 40000, "b", when, undefined, 1);
+    expect(r?.fromSavings).toBe(0);
+    expect(r?.monthlyBudgets).toBeUndefined();
+  });
+
+  test("unknown id returns null", () => {
+    expect(applyBought(list, undefined, 0, "zzz", when, undefined, 1)).toBeNull();
+  });
+});

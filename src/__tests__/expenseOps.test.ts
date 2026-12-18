@@ -34,7 +34,6 @@ jest.mock("react", () => ({
 jest.mock("@/hooks/useDexieQuery", () => ({ useDexieQuery: () => [] }));
 
 import "fake-indexeddb/auto";
-import Dexie from "dexie";
 import { db } from "@/lib/db";
 import { useExpenses } from "@/hooks/useExpenses";
 

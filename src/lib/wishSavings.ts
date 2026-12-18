@@ -13,7 +13,7 @@
  * behind their back, and nothing changes the daily figure.
  */
 import type { WishItem } from "@/types";
-import { fromMinor, subMoney, toMinor, type Money } from "./money";
+import { addMoney, fromMinor, subMoney, toMinor, type Money } from "./money";
 
 export interface YM {
   month: number;
@@ -44,6 +44,43 @@ export function cleanWish(i: WishItem): WishItem {
   if (i.boughtAt) out.boughtAt = i.boughtAt;
   if (i.fromSavings && i.fromSavings > 0) out.fromSavings = i.fromSavings;
   return out;
+}
+
+/**
+ * "YYYY-MM", the same key as `monthKeyOf` in notificationDigest. Written out
+ * here because notificationDigest imports this file (a cycle otherwise);
+ * wishSavings.test.ts pins the two together.
+ */
+export const budgetKeyOf = (m: YM): string => `${m.year}-${String(m.month).padStart(2, "0")}`;
+
+/**
+ * Buying a wish: the bought stamp, trimmed history, and the month's budget
+ * raised by what was put toward it. Pure, so the caller can run it on the
+ * latest snapshot. Returns null when there is nothing to do (unknown id, or
+ * already bought: a second tap must not raise the budget again).
+ */
+export function applyBought(
+  list: readonly WishItem[],
+  budgets: Record<string, number> | undefined,
+  salary: number,
+  id: string,
+  when: YM,
+  paid: number | undefined,
+  now: number,
+  keep = 24,
+): { wishlist: WishItem[]; monthlyBudgets?: Record<string, number>; fromSavings: number } | null {
+  const it = list.find((i) => i.id === id);
+  if (!it || it.boughtAt) return null;
+  const fromSavings = Math.min(savedOf(it), paid ?? it.amount);
+  const next = list.map((i) => (i.id === id ? { ...i, boughtAt: now, ...(fromSavings > 0 ? { fromSavings } : {}) } : i));
+  const old = boughtWishes(next).slice(keep).map((i) => i.id);
+  const wishlist = next.filter((i) => !old.includes(i.id)).map(cleanWish);
+  if (fromSavings > 0) {
+    const key = budgetKeyOf(when);
+    const base = budgets?.[key] ?? salary ?? 0;
+    return { wishlist, monthlyBudgets: { ...(budgets ?? {}), [key]: addMoney(Number(base) || 0, fromSavings) }, fromSavings };
+  }
+  return { wishlist, fromSavings };
 }
 
 export type WishState =

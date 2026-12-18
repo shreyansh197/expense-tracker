@@ -5,7 +5,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { useExpenses } from "@/hooks/useExpenses";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
-import { waitForFirstPull } from "@/lib/syncEngine";
+import { waitForFirstPull, getSyncCounters } from "@/lib/syncEngine";
+import { occurrenceId } from "@/lib/recurringId";
 import { getRecurringOccurrenceDays } from "@/lib/dayLedger";
 import type { RecurringExpense } from "@/types";
 
@@ -105,6 +106,10 @@ export function useRecurringExpenses(
       // This prevents creating duplicate recurring expenses on a fresh device
       // where IDB is empty but the server already has them.
       await waitForFirstPull();
+      // Fixed ids only after a pull has really succeeded. If the gate opened
+      // without one (offline at open), keep a random id: worst case a
+      // duplicate, never an overwrite of an edited occurrence.
+      const pulledOk = getSyncCounters().lastPullAt > 0;
 
       const logged: AutoLogged[] = [];
       for (const { r, day, key } of candidates) {
@@ -130,16 +135,21 @@ export function useRecurringExpenses(
             if (alreadyExists) { markApplied(key); continue; }
           }
 
-          await addExpenseRef.current({
-            category: r.category,
-            amount: r.amount,
-            day,
-            month,
-            year,
-            remark: r.remark,
-            isRecurring: true,
-            recurringId: r.id,
-          });
+          await addExpenseRef.current(
+            {
+              category: r.category,
+              amount: r.amount,
+              day,
+              month,
+              year,
+              remark: r.remark,
+              isRecurring: true,
+              recurringId: r.id,
+            },
+            // One occurrence, one id on every device: a second phone's copy is
+            // an update of the first, not a duplicate.
+            wid && pulledOk ? { id: await occurrenceId(wid, r.id, year, month, day) } : undefined,
+          );
           markApplied(key);
           logged.push({ recurringId: r.id, category: r.category, amount: r.amount, remark: r.remark, day });
         } catch {

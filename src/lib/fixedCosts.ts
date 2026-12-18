@@ -1,14 +1,12 @@
 /**
- * The fixed costs asked for at first run: "what goes out whatever happens".
- *
- * Each becomes a monthly recurring rule. It needs a category, and asking for
- * one would turn a 20-second question into a form, so the name decides: an
- * SIP goes to SIP & NPS, Netflix to Subscriptions. A name that matches
- * nothing — "Rent", "Maid", "EMI" — becomes a category of its own, which is
- * what anyone would make by hand anyway.
+ * Common fixed costs offered as quick-fill names on the Finish setting up
+ * card. The name preselects one of the person's own categories when it
+ * matches one (an SIP to SIP & NPS, Netflix to Subscriptions); otherwise the
+ * rule form simply starts on their first category and they pick.
  */
 
 import type { CategoryMeta } from "@/types";
+import { MAX_CATEGORY_NAME } from "@/lib/categories";
 
 const KNOWN: [RegExp, string][] = [
   [/\b(sip|nps|mutual|mf|ppf|elss|rd)\b/i, "sip-nps"],
@@ -20,10 +18,10 @@ const KNOWN: [RegExp, string][] = [
 ];
 
 /** Suggestions shown as chips; tapping one fills the name. */
-export const FIXED_SUGGESTIONS = ["Rent", "EMI", "SIP", "Internet", "Phone", "OTT", "Gym", "Insurance"] as const;
+export const FIXED_SUGGESTIONS = ["SIP", "EMI", "Rent", "Insurance", "Subscriptions", "Other"] as const;
 
 export function cleanName(name: string): string {
-  const s = name.replace(/\s+/g, " ").trim().slice(0, 40);
+  const s = name.replace(/\s+/g, " ").trim().slice(0, MAX_CATEGORY_NAME);
   return s ? s[0].toUpperCase() + s.slice(1) : "";
 }
 
@@ -41,8 +39,21 @@ export function categoryForFixed(name: string, categories: readonly CategoryMeta
   return null;
 }
 
-/** Clamp a typed day of the month to 1–31; empty or nonsense is null. */
-export function dayOfMonth(text: string): number | null {
-  const d = Number.parseInt(text, 10);
-  return Number.isInteger(d) && d >= 1 && d <= 31 ? d : null;
+/**
+ * What the Finish setting up form needs before it can save, in plain words
+ * and in the order the fields run: how much, which day, which category.
+ * Null when those are in place (the rule's own checks run after).
+ */
+export function setupRuleProblem(a: {
+  amount: string;
+  frequency: string;
+  day: string;
+  category: string;
+  categories: readonly { id: string }[];
+}): string | null {
+  const value = Number(a.amount);
+  if (!Number.isFinite(value) || value <= 0) return "Enter how much it is.";
+  if (a.frequency === "monthly" && a.day.trim() === "") return "Which day of the month is it due?";
+  if (!a.category || !a.categories.some((c) => c.id === a.category)) return "Pick a category, or tap + to make one.";
+  return null;
 }

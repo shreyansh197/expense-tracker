@@ -3,7 +3,7 @@
 import { useSettings } from "@/hooks/useSettings";
 import type { NotificationPrefs } from "@/types";
 import { SubScreen } from "./SubScreen";
-import { ControlRow, Group, Note, Switch } from "./parts";
+import { ControlRow, Group, Note, Stat, Switch } from "./parts";
 import { useEveningNudge } from "./useEveningNudge";
 
 type Kind = "eveningReminder" | "weeklyDigest" | "budgetAlerts" | "smartNudges" | "billReminders" | "wishAlerts";
@@ -14,7 +14,7 @@ const KINDS: { key: Kind; label: string; sub: string; fallback: boolean }[] = [
   { key: "billReminders", label: "Bills due tomorrow", sub: "9 am, the day before a repeating payment", fallback: true },
   { key: "wishAlerts", label: "Still want it?", sub: "10 am, a week after you add something to your wishlist", fallback: true },
   { key: "budgetAlerts", label: "The month's news", sub: "Noon: three-quarters spent, heading over, or over", fallback: true },
-  { key: "eveningReminder", label: "Evening, on paper", sub: "9 pm: what today came to, or a note if nothing was logged", fallback: true },
+  { key: "eveningReminder", label: "Evening, on paper", sub: "9 pm: today's total, or a nudge if nothing is logged", fallback: true },
   { key: "weeklyDigest", label: "Your week on paper", sub: "Sunday evening, with what's next on your wishlist", fallback: false },
 ];
 
@@ -43,6 +43,11 @@ export function NotificationsScreen() {
 
   return (
     <SubScreen title="Notifications">
+      <Stat
+        label="On this device"
+        value={nudge.on ? "On" : "Off"}
+        caption={nudge.on ? `${KINDS.filter((k) => prefs?.[k.key] ?? k.fallback).length} kinds arrive` : "Nothing is sent"}
+      />
       <Group label="On this device">
         <ControlRow label="Notifications" sub={nudge.on ? "On" : "Off — nothing is sent"}>
           <Switch on={nudge.on} label="Notifications" onToggle={() => void nudge.toggle()} disabled={nudge.busy} />

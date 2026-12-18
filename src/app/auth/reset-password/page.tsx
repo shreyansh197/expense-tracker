@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NoticePage, noticeButton } from "@/components/paper/NoticePage";
 import { PaperLoading } from "@/components/paper/PaperLoading";
@@ -16,7 +16,15 @@ import "@/components/paper/paper.css";
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get("token") ?? "";
+  // Read once. The address bar loses the token right after (below), and
+  // searchParams follows the address bar, so it must not be read again.
+  const [token] = useState(() => searchParams.get("token") ?? "");
+
+  // Keep the token out of the address bar, history, screenshots and any
+  // URL a monitoring tool records. The form keeps its copy in state.
+  useEffect(() => {
+    if (token) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [token]);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");

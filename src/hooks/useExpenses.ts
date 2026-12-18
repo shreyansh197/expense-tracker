@@ -12,6 +12,7 @@ import {
 } from "@/lib/syncEngine";
 import { useDexieQuery } from "@/hooks/useDexieQuery";
 import { toExpense } from "@/lib/mappers";
+import { entryProblem } from "@/lib/entryLimits";
 import type { Expense, ExpenseInput, SyncStatus } from "@/types";
 
 /** Invalidate the calc cache entry for a given month/year. */
@@ -73,11 +74,15 @@ export function useExpenses(month: number, year: number) {
   const syncStatus: SyncStatus = "synced";
 
   /** Adds the expense and resolves with its id, so callers can offer Undo (deleteExpense(id)). */
-  const addExpense = useCallback(async (input: ExpenseInput): Promise<string> => {
+  const addExpense = useCallback(async (input: ExpenseInput, opts?: { id?: string }): Promise<string> => {
     const workspace = getActiveWorkspaceId();
     if (!workspace) throw new Error("Sign in before adding an expense.");
+    // The server refuses these for good; do not let them reach the queue.
+    const problem = entryProblem(input);
+    if (problem) throw new Error(problem);
 
-    const id = generateUUID();
+    // A caller may fix the id (recurring occurrences do, so every device agrees on it).
+    const id = opts?.id ?? generateUUID();
     // Encrypt before the transaction: awaiting WebCrypto inside it deadlocks (see prepareMutation).
     const mutation = await prepareMutation({
       table: "expenses",
@@ -97,7 +102,13 @@ export function useExpenses(month: number, year: number) {
       idempotencyKey: makeIdempotencyKey(),
     });
 
+    let existed = false;
     await db.transaction("rw", db.expenses, db.mutations, db.calcCache, async () => {
+      // A fixed id that is already here means this occurrence is already logged.
+      if (opts?.id && (await db.expenses.get(id))) {
+        existed = true;
+        return;
+      }
       await db.expenses.put({
         id,
         workspaceId: workspace,
@@ -118,13 +129,15 @@ export function useExpenses(month: number, year: number) {
       await enqueueMutation(mutation, workspace);
       await invalidateCalcCache(workspace, input.month, input.year);
     });
-    trySyncPush(workspace, true);
+    if (!existed) trySyncPush(workspace, true);
     return id;
   }, []);
 
   const updateExpense = useCallback(async (id: string, updates: Partial<ExpenseInput>) => {
     const workspace = getActiveWorkspaceId();
     if (!workspace) throw new Error("Sign in before updating an expense.");
+    const problem = entryProblem(updates);
+    if (problem) throw new Error(problem);
 
     const mutation = await prepareMutation({
       table: "expenses",

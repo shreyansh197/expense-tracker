@@ -13,6 +13,7 @@
 
 import type { CategoryMeta, Expense } from "@/types";
 import { fromMinor, subMoney, toMinor } from "./money";
+import { fallbackCategory } from "./categories";
 
 const MAX_AMOUNT = 10_000_000;
 const MAX_ROWS = 5_000;
@@ -346,7 +347,7 @@ export function guessCategory(narration: string, categories: readonly CategoryMe
   }
   if (HEALTH.test(narration)) {
     const health = categories.find((c) => /health|medic|pharm|doctor/i.test(c.label));
-    return health ? { kind: "sure", category: health.id } : { kind: "maybe", category: "miscellaneous", hint: "HEALTH?" };
+    return health ? { kind: "sure", category: health.id } : { kind: "maybe", category: fallbackCategory([...ids]), hint: "HEALTH?" };
   }
   if (PERSON.test(narration)) return { kind: "person" };
   return { kind: "none" };

@@ -159,7 +159,7 @@ function tipPace(i: TipInput): Tip | null {
   return {
     id: "pace",
     kind: "pace",
-    headline: `Hold to ${i.money(Math.round(i.spine.freePerDay))} a day and you land on budget.`,
+    headline: `Hold to ${i.money(Math.floor(i.spine.freePerDay))} a day and you land on budget.`,
     detail: `Carry on at ${i.money(Math.round(i.forecast.dailyRate))} and you finish about ${i.money(Math.round(over))} over.`,
     weight: 80,
   };

@@ -13,6 +13,7 @@ import {
   detectAnomalies,
   getStackedDailyTotals,
   getPaceToStayUnder,
+  isPastMonth,
   getExponentialWeightedAvg,
   getDayOfWeekFactors,
   getWeightedForecast,
@@ -446,8 +447,28 @@ describe("getPaceToStayUnder", () => {
     expect(getPaceToStayUnder(10000, 10)).toBe(1000);
   });
 
-  test("returns 0 when no days remaining", () => {
-    expect(getPaceToStayUnder(10000, 0)).toBe(0);
+  test("on the last day, what is left is today's pace (31 December)", () => {
+    expect(getPaceToStayUnder(10000, 0)).toBe(10000);
+  });
+
+  test("on the last day with nothing left, or over budget, the pace is 0", () => {
+    expect(getPaceToStayUnder(0, 0)).toBe(0);
+    expect(getPaceToStayUnder(-300, 0)).toBe(0);
+  });
+
+  test("a past month has no days left: pace is 0 even with money remaining", () => {
+    expect(getPaceToStayUnder(10000, 0, true)).toBe(0);
+    expect(getPaceToStayUnder(10000, 5, true)).toBe(0);
+  });
+
+  test("isPastMonth: only months before the current one", () => {
+    const now = new Date(2026, 11, 31);
+    expect(isPastMonth(11, 2026, now)).toBe(true);
+    expect(isPastMonth(12, 2025, now)).toBe(true);
+    expect(isPastMonth(12, 2026, now)).toBe(false);
+    expect(isPastMonth(1, 2027, now)).toBe(false);
+    // current month's last day keeps today's-pace behaviour
+    expect(getPaceToStayUnder(10000, 0, isPastMonth(12, 2026, now))).toBe(10000);
   });
 
   test("returns 0 when remaining is negative (already over budget)", () => {

@@ -36,7 +36,7 @@ export function SubScreen({
   const split = useStandingDock() && back === "/settings" && !onClose;
   if (onClose) {
     return (
-      <div className="es-home" style={{ minHeight: "100%", background: "var(--paper)" }}>
+      <div className="es-home" style={{ minHeight: "100%", backgroundColor: "var(--paper)" }}>
         <div style={{ padding: "20px 24px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 2 }}>
             <h1 className="es-display" style={{ flex: 1, minWidth: 0, fontSize: 30, margin: 0, letterSpacing: "-0.6px", lineHeight: 1.05 }}>
@@ -60,7 +60,7 @@ export function SubScreen({
     );
   }
   return (
-    <div className={split ? "es-home es-split" : "es-home"} style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+    <div className={split ? "es-home es-split" : "es-home"} style={{ minHeight: "100dvh", backgroundColor: "var(--paper)" }}>
       {split && <YouNav />}
       {split && <SplitQuickAdd />}
       <div

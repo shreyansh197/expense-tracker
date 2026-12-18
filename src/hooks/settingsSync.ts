@@ -8,6 +8,7 @@ import {
   makeIdempotencyKey,
   enqueueMutation,
   trySyncPush,
+  getClockSkewMs,
 } from "@/lib/syncEngine";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import type { UserSettings } from "@/types";
@@ -163,7 +164,7 @@ export async function _fetchSettingsFromApi(): Promise<UserSettings | null> {
     if (!data.changes?.settings) { console.log(`[settings:apiFetch] No settings in response`); return null; }
 
     const s = data.changes.settings;
-    console.log(`[settings:apiFetch] Got settings: salary=${s.salary}, updatedAt=${s.updatedAt}`);
+    console.log(`[settings:apiFetch] Got settings (updatedAt=${s.updatedAt})`);
     const settings: UserSettings = {
       salary: Number(s.salary) || 0,
       currency: s.currency || "INR",
@@ -212,6 +213,41 @@ export async function _fetchSettingsFromApi(): Promise<UserSettings | null> {
   }
 }
 
+/** A device clock this far ahead of the server's can no longer be trusted to say "my copy is newer". */
+const CLOCK_SKEW_LIMIT_MS = 120_000;
+
+/**
+ * Local settings look newer than the account's. Before pushing the whole
+ * object back (which overwrites changes other devices made):
+ *  - a change of ours still waiting in the queue will push itself: do nothing;
+ *  - a device clock that runs fast only *looks* newer: take the account's copy;
+ *  - otherwise push local, as before.
+ */
+export async function resolveLocalNewer(
+  local: UserSettings,
+  remote: UserSettings,
+  userId: string | null,
+  push: (s: UserSettings) => void,
+): Promise<void> {
+  const wid = getActiveWorkspaceId();
+  if (wid) {
+    const pending = await db.mutations
+      .where("workspaceId").equals(wid)
+      .filter((m) => m.table === "workspace_settings")
+      .count();
+    if (pending > 0) {
+      if (_settings.updatedAt < (local.updatedAt || 0)) _setShared(local);
+      return;
+    }
+  }
+  if (getClockSkewMs() > CLOCK_SKEW_LIMIT_MS) {
+    adoptRemote(remote, userId);
+    return;
+  }
+  if (_settings.updatedAt < (local.updatedAt || 0)) _setShared(local);
+  push(local);
+}
+
 /** Sync settings from IDB (populated by sync engine). */
 export function _syncFromIDB() {
   const userIdAtCallTime = _currentUserId;
@@ -222,14 +258,18 @@ export function _syncFromIDB() {
 
     const local = loadSettings(userIdAtCallTime);
     const bestKnownSalary = Math.max(_settings.salary, local.salary);
-    console.log(`[settings:syncFromIDB] remote.salary=${remote?.salary ?? 'null'}, local.salary=${local.salary}, inMemory.salary=${_settings.salary}, best=${bestKnownSalary}`);
+    console.log(`[settings:syncFromIDB] remote=${remote ? "present" : "null"}, local.updatedAt=${local.updatedAt}`);
 
     if ((!remote || remote.salary === 0) && bestKnownSalary === 0) {
       console.log(`[settings:syncFromIDB] All sources have salary=0, trying failsafe API fetch…`);
       const apiSettings = await _fetchSettingsFromApi();
       // Whatever the account holds — recurring, categories — not only when
       // it has a budget.
-      if (apiSettings && _currentUserId === userIdAtCallTime) adoptRemote(apiSettings, userIdAtCallTime);
+      if (_currentUserId === userIdAtCallTime) {
+        // The one direct fetch can fail; the account's copy may already be in IDB.
+        if (apiSettings) adoptRemote(apiSettings, userIdAtCallTime);
+        else if (remote) adoptRemote(remote, userIdAtCallTime);
+      }
       return;
     }
 
@@ -262,8 +302,7 @@ export function _syncFromIDB() {
       // causing deleted rules to be resurrected from stale local state.
       adoptRemote(remote, userIdAtCallTime);
     } else if (localTs > remoteTs && localTs > 0) {
-      if (_settings.updatedAt < localTs) _setShared(local);
-      pushToApi(local);
+      await resolveLocalNewer(local, remote, userIdAtCallTime, (s) => void pushToApi(s));
     } else {
       // Timestamps equal — use content hash to detect actual differences
       const { settingsContentHash } = await import("./settingsStore");

@@ -16,6 +16,7 @@ import {
   _fetchSettingsFromApi,
   _syncFromIDB,
   resetDirectFetchDone,
+  resolveLocalNewer,
 } from "./settingsSync";
 
 // ── Exports consumed by AuthProvider and other modules ──
@@ -27,7 +28,7 @@ export function switchSettingsUser(userId: string) {
   setCurrentUserId(userId);
   if (changed) {
     const local = loadSettings(userId);
-    console.log(`[settings:switchUser] userId=${userId.slice(0,8)}… changed=${changed} local.salary=${local.salary}`);
+    console.log(`[settings:switchUser] userId=${userId.slice(0,8)}… changed=${changed}`);
     _setShared(local);
   } else {
     console.log(`[settings:switchUser] userId=${userId.slice(0,8)}… changed=false, still syncing from IDB`);
@@ -55,7 +56,7 @@ export function useSettings() {
       loadSettingsFromIDB().then(async (remote) => {
         const local = loadSettings(_currentUserId);
         const bestKnownSalary = Math.max(_settings.salary, local.salary);
-        console.log(`[settings:onSyncPull] remote.salary=${remote?.salary ?? 'null'}, local.salary=${local.salary}, inMemory.salary=${_settings.salary}, best=${bestKnownSalary}`);
+        console.log(`[settings:onSyncPull] remote=${remote ? "present" : "null"}, local.updatedAt=${local.updatedAt}`);
 
         const guardedPush = (s: UserSettings) => {
           const now = Date.now();
@@ -69,7 +70,10 @@ export function useSettings() {
 
         if ((!remote || remote.salary === 0) && bestKnownSalary === 0) {
           const apiSettings = await _fetchSettingsFromApi();
+          // The one direct fetch can fail; the account's copy may already be in IDB.
+          // Taking it keeps the phone from staying unseeded for the whole session.
           if (apiSettings) adoptRemote(apiSettings);
+          else if (remote) adoptRemote(remote);
           return;
         }
 
@@ -103,8 +107,7 @@ export function useSettings() {
           // Spread DEFAULT_SETTINGS first to ensure new fields survive.
           adoptRemote(remote);
         } else if (localTs > 0 && localTs > remoteTs) {
-          if (_settings.updatedAt < localTs) _setShared(local);
-          guardedPush(local);
+          await resolveLocalNewer(local, remote, _currentUserId, guardedPush);
         } else {
           // Timestamps equal — use content hash tiebreaker
           const { settingsContentHash } = await import("./settingsStore");

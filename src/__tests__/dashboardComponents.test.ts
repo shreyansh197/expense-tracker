@@ -15,11 +15,6 @@
 import * as fs from "fs";
 import * as path from "path";
 
-function readComponent(relativePath: string): string {
-  const fullPath = path.resolve(__dirname, "..", relativePath);
-  return fs.readFileSync(fullPath, "utf-8");
-}
-
 // =========================================================================
 // TC-DASH-002: MonthStartAnchor — DELETED (dead code cleanup)
 // Replaced by: deletion verification in cleanupVerification.test.ts

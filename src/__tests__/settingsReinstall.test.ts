@@ -36,8 +36,9 @@ jest.mock("@/lib/syncEngine", () => ({
 }));
 jest.mock("@/lib/crypto", () => ({ hasEncryptionKey: () => false, encryptJSON: jest.fn(), decryptJSON: jest.fn() }));
 
-import { pushToApi, adoptRemote } from "@/hooks/settingsSync";
-import { DEFAULT_SETTINGS, setCurrentUserId, isSeeded, addUnseededPatch, _getSnapshot, storageKeyForUser } from "@/hooks/settingsStore";
+import { pushToApi, adoptRemote, _syncFromIDB } from "@/hooks/settingsSync";
+import { db } from "@/lib/db";
+import { DEFAULT_SETTINGS, setCurrentUserId, isSeeded, addUnseededPatch, _getSnapshot, storageKeyForUser, waitForSeeded, markSeeded } from "@/hooks/settingsStore";
 import type { UserSettings } from "@/types";
 
 const ACCOUNT: UserSettings = {
@@ -100,5 +101,43 @@ describe("the sign-in budget on a reinstall", () => {
     const shell = fs.readFileSync(require.resolve("@/components/layout/AppShell"), "utf8");
     expect(shell).toContain("waitForFirstPull()");
     expect(shell).toContain("if (!(getSettingsSnapshot().salary > 0)) void updateSettings(updates);");
+  });
+});
+
+describe("seeding does not stall when the one direct fetch fails", () => {
+  test("a failed API fetch with the account's copy already in IDB still seeds the phone", async () => {
+    setCurrentUserId("u-apifail");
+    expect(isSeeded()).toBe(false);
+    (db.settings.get as jest.Mock).mockResolvedValueOnce({ ...ACCOUNT, salary: 0, workspaceId: "11111111-1111-4111-8111-111111111111" });
+    _syncFromIDB();
+    for (let i = 0; i < 20 && !isSeeded("u-apifail"); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(isSeeded("u-apifail")).toBe(true);
+  });
+
+  test("the sources adopt IDB when the API gives nothing", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fs = require("fs") as typeof import("fs");
+    expect(fs.readFileSync(require.resolve("@/hooks/useSettings"), "utf8")).toContain("else if (remote) adoptRemote(remote);");
+  });
+});
+
+describe("waitForSeeded", () => {
+  test("resolves true once the phone is seeded", async () => {
+    setCurrentUserId("u-wait");
+    expect(isSeeded()).toBe(false);
+    const p = waitForSeeded(5000);
+    markSeeded("u-wait");
+    await expect(p).resolves.toBe(true);
+  });
+
+  test("resolves false after the timeout", async () => {
+    setCurrentUserId("u-wait2");
+    await expect(waitForSeeded(20)).resolves.toBe(false);
+  });
+
+  test("resolves true at once when already seeded", async () => {
+    setCurrentUserId("u-wait3");
+    markSeeded("u-wait3");
+    await expect(waitForSeeded(20)).resolves.toBe(true);
   });
 });

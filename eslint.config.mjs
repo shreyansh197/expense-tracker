@@ -13,6 +13,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Node tooling, not app code: CommonJS scripts and the Prisma CLI config.
+    "scripts/**",
+    "prisma.config.ts",
   ]),
   // Money-arithmetic guard (T-2.3.6) — shared with the T-2.3.6 smoke test.
   moneyRule.moneyGuardConfig,

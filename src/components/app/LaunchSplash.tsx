@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
+import { launchIsWarm } from "@/lib/launch";
 import "@/components/paper/paper.css";
 
 /** Fired once the ring has landed on the screen's mark (or faded, if there is none). */
@@ -16,6 +17,7 @@ export function splashHasLanded(): boolean {
 
 /** The screens a launch opens on. Pages reached from an email or a link skip the splash. */
 const LAUNCH_ROUTES = new Set(["/", "/analytics", "/business", "/settings"]);
+
 
 /** The ring on screen, in CSS px. The iOS launch images draw it the same size, dead centre. */
 export const SPLASH_RING_PX = 150;
@@ -63,7 +65,20 @@ export function LaunchSplash() {
     // half seconds: each part — the ring, the name, the flight into Today's
     // corner — is seen, none lingers. A tap anywhere ends it at once.
     // Reduced motion gets the short fade.
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // A reopen within minutes of leaving (a warm start) gets the short fade
+    // too: the full draw-in is for a launch from cold.
+    const warm = launchIsWarm();
+    const stamp = () => {
+      try {
+        window.localStorage.setItem("es:last-seen", String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+    };
+    stamp();
+    window.addEventListener("pagehide", stamp);
+    document.addEventListener("visibilitychange", stamp);
+    const reduce = warm || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
     later(() => {
       setMonth(monthProgress());
@@ -121,6 +136,8 @@ export function LaunchSplash() {
       timers.forEach(clearTimeout);
       window.removeEventListener("pointerdown", skip);
       window.removeEventListener("keydown", skip);
+      window.removeEventListener("pagehide", stamp);
+      document.removeEventListener("visibilitychange", stamp);
     };
     // Runs once per page load: the splash is for a launch, not a navigation.
     // eslint-disable-next-line react-hooks/exhaustive-deps

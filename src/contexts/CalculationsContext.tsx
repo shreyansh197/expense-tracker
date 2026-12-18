@@ -1,12 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { useUIStore } from "@/stores/uiStore";
 import { useCalculations } from "@/hooks/useCalculations";
 import type { CategoryTotal, DailyTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
 import { addMoney, subMoney } from "@/lib/money";
+import { getSyncCounters, onSyncCountersChange, waitForFirstPull } from "@/lib/syncEngine";
+import { rolloverMonthsToCompute } from "@/lib/rolloverMonths";
 
 interface CalculationsContextValue {
   monthlyTotal: number;
@@ -48,6 +50,7 @@ const CalculationsContext = createContext<CalculationsContextValue>(DEFAULTS);
 
 export function CalculationsProvider({ children }: { children: React.ReactNode }) {
   const { currentMonth, currentYear } = useUIStore();
+  const dayKey = useUIStore((s) => s.dayKey);
   const { settings, updateSettings } = useSettings();
   const { expenses } = useExpenses(currentMonth, currentYear);
 
@@ -64,6 +67,10 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
     settings.monthlyBudgets,
   );
 
+  // True once a pull has succeeded. A boolean, so polls cost no re-render.
+  const [pulled, setPulled] = useState(() => getSyncCounters().lastPullAt > 0);
+  useEffect(() => onSyncCountersChange((c) => setPulled(c.lastPullAt > 0)), []);
+
   // Auto-compute rollover for past months when rollover is enabled
   const computingRef = useRef(false);
   useEffect(() => {
@@ -75,23 +82,21 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
         const wid = (await import("@/lib/authClient")).getActiveWorkspaceId();
         if (!wid) return;
 
-        const now = new Date();
-        const nowMonth = now.getMonth() + 1;
-        const nowYear = now.getFullYear();
+        // A leftover is frozen once computed and then synced to every device, so
+        // never work it out from a half-synced history (a new phone before its
+        // first pull). Not pulled yet: do nothing, a later run will do it.
+        await waitForFirstPull();
+        if (getSyncCounters().lastPullAt === 0) return;
+
         const history = { ...(settings.rolloverHistory ?? {}) };
         let changed = false;
 
         // Compute for the last 6 months (if not already stored)
-        for (let i = 1; i <= 6; i++) {
-          let pm = nowMonth - i;
-          let py = nowYear;
-          while (pm <= 0) { pm += 12; py -= 1; }
-          const key = `${py}-${String(pm).padStart(2, "0")}`;
+        for (const { key, month: pm, year: py } of rolloverMonthsToCompute(new Date())) {
           if (history[key] !== undefined) continue; // Already computed
 
           // Get budget for that month
-          const monthKey = `${py}-${String(pm).padStart(2, "0")}`;
-          const override = settings.monthlyBudgets?.[monthKey];
+          const override = settings.monthlyBudgets?.[key];
           const budget = (override !== undefined && override > 0) ? override : settings.salary;
           if (!budget) continue;
 
@@ -117,7 +122,7 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
         computingRef.current = false;
       }
     })();
-  }, [settings.rolloverEnabled, settings.salary, settings.rolloverHistory, settings.monthlyBudgets, updateSettings]);
+  }, [settings.rolloverEnabled, settings.salary, settings.rolloverHistory, settings.monthlyBudgets, updateSettings, dayKey, pulled]);
 
   return (
     <CalculationsContext.Provider value={calcs}>

@@ -71,6 +71,8 @@ const nextConfig: NextConfig = {
 export default withSentryConfig(withBundleAnalyzer(nextConfig), {
   // Suppress source map upload warnings when SENTRY_AUTH_TOKEN is not set
   silent: !process.env.SENTRY_AUTH_TOKEN,
+  // Reports go through our own origin: no CSP host list to keep, and ad blockers leave them alone.
+  tunnelRoute: "/monitoring",
   // Disable source map uploads when auth token is not configured
   sourcemaps: {
     disable: !process.env.SENTRY_AUTH_TOKEN,

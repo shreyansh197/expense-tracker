@@ -1,5 +1,6 @@
 import { parse } from "date-fns";
 import { fromMinor, toMinor } from "@/lib/money";
+import { fallbackCategory } from "@/lib/categories";
 
 /*
  * Reading a CSV of expenses: tokenising, guessing which column is which,
@@ -164,15 +165,17 @@ export function convertRow(raw: Record<string, string>, mapping: Record<string, 
     else result.error = (result.error ?? "") + ` Invalid amount: "${text}"`;
   } else result.error = (result.error ?? "") + " Amount is required";
 
-  // Category — try to match by label (case-insensitive)
+  // Category — try to match by label (case-insensitive). Anything else goes to
+  // Miscellaneous, or to the first visible category when that is hidden.
+  const fallback = fallbackCategory(Object.keys(categoryMap));
   const catKey = Object.entries(mapping).find(([, v]) => v === "category")?.[0];
   if (catKey && raw[catKey]) {
     const catLabel = raw[catKey].toLowerCase().trim();
     const matched = Object.entries(categoryMap).find(([, label]) => label.toLowerCase() === catLabel)?.[0]
       ?? Object.entries(categoryMap).find(([id]) => id.toLowerCase() === catLabel)?.[0];
-    result.category = matched ?? "miscellaneous";
+    result.category = matched ?? fallback;
   } else {
-    result.category = "miscellaneous";
+    result.category = fallback;
   }
 
   // Remark

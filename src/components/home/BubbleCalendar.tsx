@@ -248,7 +248,7 @@ export function BubbleCalendar({ ledger, selected, onSelect, formatCurrency, roo
               border: "1.5px dashed var(--ink)",
             }}
           />
-          Recurring, coming up
+          Repeating, coming up
         </span>
         {roomy && <span style={{ marginLeft: "auto", color: "var(--ink-4)" }}>Tap a day</span>}
       </div>

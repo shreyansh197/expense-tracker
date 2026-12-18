@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ENTRY_AMOUNT, MAX_REMARK_LENGTH } from "./entryLimits";
 
 // ── Auth ─────────────────────────────────────────────────────
 
@@ -19,7 +20,9 @@ export const totpVerifySchema = z.object({
 
 export const verify2FASchema = z.object({
   challengeToken: z.string().min(1),
-  code: z.string().min(6).max(8),
+  // A 6-digit authenticator code, or a 10-character recovery code (typed with
+  // or without a space or dash).
+  code: z.string().trim().min(6).max(16),
 });
 
 export const changePasswordSchema = z.object({
@@ -27,9 +30,25 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters").max(72),
 });
 
+/** The app sends a 256 px JPEG data URL (about 20 KB); 200 KB is generous. */
+const MAX_AVATAR_DATA_URL = 200_000;
+const AVATAR_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+
+/** An embedded jpeg/png/webp photo, or an https address. Nothing else (no javascript:, no svg). */
+function isAcceptableAvatar(value: string): boolean {
+  if (AVATAR_DATA_URL.test(value)) return true;
+  if (value.length > 2048 || !value.startsWith("https://")) return false;
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const profileUpdateSchema = z.object({
   name: z.string().max(120).optional(),
-  avatarUrl: z.string().url().max(2048).nullable().optional(),
+  avatarUrl: z.string().max(MAX_AVATAR_DATA_URL).refine(isAcceptableAvatar, "Unsupported profile photo").nullable().optional(),
 });
 
 export const refreshSchema = z.object({
@@ -56,7 +75,7 @@ export const syncChangesSchema = z.object({
 
 // Per-table data schemas for sync mutations
 // Maximum amount for any single financial entry (10 million)
-const MAX_AMOUNT = 10_000_000;
+const MAX_AMOUNT = MAX_ENTRY_AMOUNT;
 
 const expenseMutationData = z.object({
   id: z.string().uuid().optional(),
@@ -66,7 +85,7 @@ const expenseMutationData = z.object({
   day: z.number().int().min(1).max(31).optional(),
   month: z.number().int().min(1).max(12).optional(),
   year: z.number().int().min(2000).max(2100).optional(),
-  remark: z.string().max(255).nullable().optional(),
+  remark: z.string().max(MAX_REMARK_LENGTH).nullable().optional(),
   isRecurring: z.boolean().optional(),
   recurringId: z.string().max(64).nullable().optional(),
   deletedAt: z.string().nullable().optional(),
@@ -160,6 +179,19 @@ const paymentMutationData = z.object({
   deletedAt: z.string().nullable().optional(),
 });
 
+/**
+ * A change that is still encrypted on the client has only an `__enc` field.
+ * Zod would strip it and the server would apply an empty update and report
+ * success, so refuse it outright instead.
+ */
+const refuseEncrypted = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((value) => {
+    if (value !== null && typeof value === "object" && "__enc" in value) {
+      return "encrypted-change-not-decrypted";
+    }
+    return value;
+  }, schema);
+
 const mutationConflictMeta = z.object({
   // Contested money field name (e.g. "amount", "expectedAmount"). No monetary
   // values are ever included here — only which field and which side won (R-8).
@@ -177,7 +209,7 @@ const expenseMutation = z.object({
   table: z.literal("expenses"),
   operation: z.enum(["upsert", "delete"]),
   id: z.string().uuid().optional(),
-  data: expenseMutationData,
+  data: refuseEncrypted(expenseMutationData),
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),
@@ -187,7 +219,7 @@ const settingsMutation = z.object({
   table: z.literal("workspace_settings"),
   operation: z.enum(["upsert", "delete"]),
   id: z.string().uuid().optional(),
-  data: settingsMutationData,
+  data: refuseEncrypted(settingsMutationData),
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),
@@ -197,7 +229,7 @@ const ledgerMutation = z.object({
   table: z.literal("business_ledgers"),
   operation: z.enum(["upsert", "delete"]),
   id: z.string().uuid().optional(),
-  data: ledgerMutationData,
+  data: refuseEncrypted(ledgerMutationData),
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),
@@ -207,7 +239,7 @@ const paymentMutation = z.object({
   table: z.literal("business_payments"),
   operation: z.enum(["upsert", "delete"]),
   id: z.string().uuid().optional(),
-  data: paymentMutationData,
+  data: refuseEncrypted(paymentMutationData),
   clientVersion: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(64),
   conflict: mutationConflictMeta.optional(),

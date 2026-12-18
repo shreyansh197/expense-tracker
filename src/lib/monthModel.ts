@@ -312,6 +312,8 @@ export interface MonthForecast {
   dailyRate: number;
   /** Whole days left after today. */
   remainingDays: number;
+  /** The days what is left is shared over: today included in the current month. */
+  spendDays: number;
   completedDays: number;
   confidence: "low" | "medium" | "high";
   /** True when history fed the rate; false when it came from this month alone. */
@@ -440,6 +442,7 @@ export function forecastMonth(input: ForecastInput): MonthForecast {
     high: addMoney(projected, band),
     dailyRate,
     remainingDays,
+    spendDays: isCurrent ? remainingDays + 1 : remainingDays,
     completedDays,
     confidence,
     usedHistory,

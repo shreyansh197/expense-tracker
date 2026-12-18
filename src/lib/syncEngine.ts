@@ -3,7 +3,7 @@ import type { IDBMutation, IDBExpense, IDBLedger, IDBPayment } from "./db";
 import type { Table } from "dexie";
 import { authFetch, getActiveWorkspaceId, isAuthenticated, subscribeAuth } from "./authClient";
 import { supabase } from "./supabase";
-import { encryptJSON, decryptJSON, hasEncryptionKey } from "./crypto";
+import { encryptJSON, decryptJSON, hasEncryptionKey, storeEncryptionKey } from "./crypto";
 import * as Sentry from "@sentry/nextjs";
 
 // ── Sync logging — visible in browser console for debugging ──
@@ -167,6 +167,13 @@ const _countersListeners = new Set<(c: SyncCounters) => void>();
 function _emitCounters() {
   const snapshot = { ..._counters };
   _countersListeners.forEach((fn) => fn(snapshot));
+}
+
+let _clockSkewMs = 0;
+
+/** Device clock minus server clock, in ms, as of the last pull (0 until one has run). */
+export function getClockSkewMs(): number {
+  return _clockSkewMs;
 }
 
 /** Return a snapshot of the current session's sync counters. */
@@ -699,6 +706,10 @@ export async function pullChanges(workspaceId?: string): Promise<boolean> {
         // A full sync downloads the whole history, so it gets the longer budget.
         signal: netTimeout(useFullSync ? PULL_FULL_MS : PULL_MS),
       });
+      // How far this device's clock runs ahead of the server's. Settings sync
+      // compares device time with server time, so a fast clock must be noticed.
+      const serverNow = Date.parse(res.headers?.get("date") ?? "");
+      if (!Number.isNaN(serverNow)) _clockSkewMs = Date.now() - serverNow;
       if (!res.ok) {
         if (res.status === 403) {
           _notifyAccessDenied(wid);
@@ -1053,15 +1064,27 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
     }
 
     const now = Date.now();
-    const eligible = allMutations.filter(m => {
-      if (isUnsendable(m)) return false;
+    // Ordered scan: a held mutation (backoff, or refused REJECT_LIMIT times)
+    // blocks every later mutation for the same record, so a newer edit is never
+    // sent ahead of an older one (the older one would land last and win).
+    const recordKey = (m: IDBMutation) =>
+      m.table === "workspace_settings" ? "workspace_settings" : `${m.table}:${m.id ?? ""}`;
+    const blocked = new Set<string>();
+    const eligible: IDBMutation[] = [];
+    for (const m of allMutations) { // already sorted by localId
+      if (isUnsendable(m)) continue;
+      const k = recordKey(m);
+      const ledgerId = m.table === "business_payments" && typeof m.data?.ledgerId === "string" ? m.data.ledgerId : null;
       // Refused by the server REJECT_LIMIT times — held until the user
       // retries it. Anything else keeps retrying, without limit.
-      if ((m.rejections ?? 0) >= REJECT_LIMIT) return false;
       // Backoff — not yet time to retry.
-      if ((m.nextRetryAt ?? 0) > now) return false;
-      return true;
-    });
+      const held = (m.rejections ?? 0) >= REJECT_LIMIT || (m.nextRetryAt ?? 0) > now;
+      if (held || blocked.has(k) || (ledgerId && blocked.has(`business_ledgers:${ledgerId}`))) {
+        blocked.add(k);
+        continue;
+      }
+      eligible.push(m);
+    }
     if (eligible.length === 0) {
       // Nothing to drain right now — but if we deferred any items, schedule
       // the next drain at the earliest nextRetryAt so we don't wait for the
@@ -1076,7 +1099,41 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
       return 0;
     }
 
-    const mutations = eligible;
+    // Queued changes may be stored encrypted. The key lives in sessionStorage,
+    // so after a sign-out/in or in a new tab it is briefly missing. Never send
+    // a change we cannot decrypt: the server would apply it as an empty update,
+    // acknowledge it, and the client would delete the only copy of the edit.
+    const isEncrypted = (m: IDBMutation) => typeof m.data?.__enc === "string";
+    if (eligible.some(isEncrypted) && !hasEncryptionKey()) {
+      try {
+        const res = await authFetch("/api/auth/encryption-key");
+        if (res.ok) {
+          const { key } = await res.json();
+          if (key) storeEncryptionKey(key);
+        }
+      } catch {
+        // Offline or failed: the encrypted changes simply stay queued.
+      }
+    }
+    const mutations: IDBMutation[] = [];
+    const heldBack = new Set<string>();
+    for (const m of eligible) {
+      const k = recordKey(m);
+      if (heldBack.has(k)) continue; // keep order within a record
+      if (isEncrypted(m)) {
+        try {
+          const plain = await decryptJSON<Record<string, unknown>>(m.data!.__enc as string);
+          if (plain === null || typeof plain !== "object") throw new Error("not an object");
+          mutations.push({ ...m, data: plain });
+        } catch {
+          syncWarn("push", `Cannot decrypt mutation ${m.idempotencyKey} yet — keeping it queued`);
+          heldBack.add(k);
+        }
+      } else {
+        mutations.push(m);
+      }
+    }
+    if (mutations.length === 0) return 0;
 
     syncLog("push", `Pushing ${mutations.length} mutations for workspace=${wid.slice(0,8)}…`);
 
@@ -1084,20 +1141,8 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
 
     /** Decrypt, post, and time one batch. */
     const post = async (batch: IDBMutation[]): Promise<Response> => {
-      // Decrypt any encrypted mutation data before sending to server
-      const decryptedBatch = await Promise.all(
-        batch.map(async (m) => {
-          let data = m.data;
-          if (data && typeof data.__enc === "string") {
-            try {
-              data = await decryptJSON<Record<string, unknown>>(data.__enc as string);
-            } catch {
-              syncWarn("push", `Failed to decrypt mutation ${m.idempotencyKey}, sending as-is`);
-            }
-          }
-          return { ...m, data };
-        })
-      );
+      // Changes were decrypted before batching (see above).
+      const decryptedBatch = batch;
       const payload = {
         workspaceId: wid,
         mutations: decryptedBatch.map(m => ({
@@ -1187,12 +1232,22 @@ export async function pushMutations(workspaceId?: string): Promise<number> {
           // One malformed change fails the whole request. Send them one at a
           // time, once, so only the bad one is held back and the rest go.
           syncWarn("push", `Batch of ${batch.length} rejected (HTTP ${res.status}) — isolating`);
+          // A record whose earlier change failed here keeps its later changes
+          // back too (same ordering rule as above).
+          const failedKeys = new Set<string>();
           for (const m of batch) {
+            const k = recordKey(m);
+            if (failedKeys.has(k)) continue;
             try {
               const one = await post([m]);
-              if (one.ok) await settle([m], one);
-              else await _recordBatchFailure([m], one.status);
+              if (one.ok) {
+                if (!(await settle([m], one))) failedKeys.add(k);
+              } else {
+                failedKeys.add(k);
+                await _recordBatchFailure([m], one.status);
+              }
             } catch (err) {
+              failedKeys.add(k);
               await _recordBatchFailure([m], undefined, err);
             }
           }
@@ -1798,6 +1853,16 @@ export function startSyncEngine() {
   _unsubAuth = subscribeAuth(() => {
     const newWid = getActiveWorkspaceId();
     if (newWid !== _currentWid) {
+      // A new account signed in: the first-pull gate and the pull time belong
+      // to the previous (possibly signed-out) session. Re-arm them so recurring
+      // logging and roll-over wait for this account's data. Not for sign-out
+      // (newWid null): a signed-out pull would resolve the gate at once.
+      if (newWid) {
+        _firstPullDone = false;
+        _firstPullPromise = new Promise((r) => { _firstPullResolve = r; });
+        _counters = { ..._counters, lastPullAt: 0 };
+        _emitCounters();
+      }
       _currentWid = newWid;
       _wakePoll();
       _setupRealtimeChannel(newWid);

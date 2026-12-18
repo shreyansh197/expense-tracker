@@ -1,29 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
-import { requireAuth, jsonError , getClientIp} from "@/lib/server/guards";
+import { requireAuth, getClientIp } from "@/lib/server/guards";
 import { audit } from "@/lib/server/audit";
-import { hashIp } from "@/lib/server/tokens";
-import { clearRefreshTokenCookie } from "@/lib/server/cookies";
+import { hashIp, hashToken } from "@/lib/server/tokens";
+import { clearRefreshTokenCookie, getRefreshTokenFromCookie } from "@/lib/server/cookies";
 
+/**
+ * Sign this device out. It works with or without a valid access token: the
+ * access token lasts minutes, but the refresh cookie lasts 30 days, and it is
+ * the cookie that keeps a device signed in. So the session is found from
+ * either (or both), ended, and the cookie is always cleared. An unknown or
+ * already-ended session is not an error: the person only wants to be out.
+ */
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
-  if (!auth) return jsonError("Unauthorized", 401);
+  const cookieToken = getRefreshTokenFromCookie(req);
 
-  // Revoke the session
-  await prisma.session.update({
-    where: { id: auth.sessionId },
-    data: { revokedAt: new Date() },
-  });
+  const sessionIds = new Set<string>();
+  if (auth) sessionIds.add(auth.sessionId);
+  let userId: string | undefined = auth?.userId;
 
-  await audit({
-    userId: auth.userId,
-    entityType: "session",
-    entityId: auth.sessionId,
-    action: "user.logout",
-    ipHash: hashIp(
-      getClientIp(req),
-    ),
-  });
+  if (cookieToken) {
+    const bySecret = await prisma.session.findFirst({
+      where: { refreshTokenHash: hashToken(cookieToken) },
+      select: { id: true, userId: true },
+    });
+    if (bySecret) {
+      sessionIds.add(bySecret.id);
+      userId ??= bySecret.userId;
+    }
+  }
+
+  if (sessionIds.size > 0) {
+    await prisma.session.updateMany({
+      where: { id: { in: [...sessionIds] }, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (userId) {
+      await audit({
+        userId,
+        entityType: "session",
+        entityId: [...sessionIds][0],
+        action: "user.logout",
+        ipHash: hashIp(getClientIp(req)),
+      });
+    }
+  }
 
   const res = NextResponse.json({ ok: true });
   clearRefreshTokenCookie(res);

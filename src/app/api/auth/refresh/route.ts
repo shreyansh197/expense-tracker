@@ -9,7 +9,7 @@ import {
   REFRESH_TOKEN_TTL_DAYS,
 } from "@/lib/server/tokens";
 import { refreshSchema } from "@/lib/validators";
-import { setRefreshTokenCookie, getRefreshTokenFromCookie } from "@/lib/server/cookies";
+import { setRefreshTokenCookie, getRefreshTokenFromCookie, clearRefreshTokenCookie } from "@/lib/server/cookies";
 import { ensureSyncColumns } from "@/lib/server/ensureSyncColumns";
 
 /** How long a just-rotated token still buys an access token (racing tabs, retries). */
@@ -53,9 +53,10 @@ async function liveSession(id: string): Promise<LiveSession | null> {
   return s;
 }
 
-async function revokeAllFor(userId: string) {
+/** End one session (the token's own family) and nothing else. */
+async function revokeSession(sessionId: string) {
   await prisma.session.updateMany({
-    where: { userId, revokedAt: null },
+    where: { id: sessionId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
 }
@@ -116,22 +117,21 @@ export async function POST(req: NextRequest) {
       if (live) return NextResponse.json({ accessToken: await accessFor(live) });
     }
     if (rotated) {
-      // An old token, replayed after its grace: someone else has a copy.
-      // End every session this person has, so the copy is worthless too.
-      const owner = await prisma.session.findUnique({ where: { id: rotated.sessionId }, select: { userId: true } });
-      if (owner) await revokeAllFor(owner.userId);
-    } else {
-      // A token whose session was already revoked: the same signal.
-      const revokedMatch = await prisma.session.findFirst({
-        where: { refreshTokenHash: tokenHash, revokedAt: { not: null } },
-        select: { userId: true },
-      });
-      if (revokedMatch) await revokeAllFor(revokedMatch.userId);
+      // An old token, replayed after its grace: someone else may hold a copy,
+      // or a lost response left this device on the old cookie. End this one
+      // session only. The copy is worthless and the person's other devices
+      // stay signed in.
+      await revokeSession(rotated.sessionId);
     }
-    return NextResponse.json(
+    // A token whose session was revoked on purpose ("sign out that device",
+    // "sign out everywhere else", a password reset) is just a signed-out
+    // device waking up. It must not end anyone else's session.
+    const rejected = NextResponse.json(
       { error: "Invalid or expired refresh token" },
       { status: 401 },
     );
+    clearRefreshTokenCookie(rejected);
+    return rejected;
   }
 
   // Rotate the refresh token — compare-and-swap, so of two requests holding

@@ -1,5 +1,6 @@
 "use client";
 
+import { detectInstallPlatform } from "@/lib/installPrompt";
 import { useCallback, useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { subscribeToPush, unsubscribeFromPush } from "@/lib/pushSubscription";
@@ -29,7 +30,11 @@ export function useEveningNudge() {
       try {
         if (enabled) {
           if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-            setMessage("This browser cannot show notifications.");
+            setMessage(
+              detectInstallPlatform(navigator.userAgent, navigator.maxTouchPoints) === "ios"
+                ? "On iPhone and iPad, add ExpenStream to your Home Screen first and open it from there. Then turn this on."
+                : "This browser cannot show notifications.",
+            );
             return false;
           }
           if (Notification.permission === "denied") {

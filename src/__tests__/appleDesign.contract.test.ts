@@ -51,7 +51,8 @@ describe("text size (HIG: nothing under 11pt)", () => {
   });
   test("big figures you type keep their size on a phone, past the iOS 16px rule", () => {
     for (const n of [30, 38, 44]) expect(css).toContain(`.es-fs-${n} { font-size: ${n}px !important; }`);
-    expect(read("components/you/BudgetScreen.tsx")).toContain('draft.length > 9 ? "es-fs-30" : "es-fs-38"');
+    expect(css).toContain(".es-fs-hero { font-size: 54px !important; }");
+    expect(read("components/you/BudgetScreen.tsx")).toContain('draft.length > 9 ? "es-fs-hero-s" : "es-fs-hero"');
     expect(read("components/welcome/SignInScreen.tsx")).toContain("es-fs-44");
   });
 });
@@ -94,7 +95,10 @@ describe("second pass: the rest of the guidelines", () => {
   test("Launching: the month draws in on every launch, slow enough to read, and a tap ends it", () => {
     const splash = read("components/app/LaunchSplash.tsx");
     expect(splash).not.toContain("SPLASH_SEEN_KEY");
-    expect(splash).toContain('const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;');
+    // Full on a cold launch; a reopen within minutes gets the short fade.
+    expect(read("lib/launch.ts")).toContain("export const WARM_MS = 5 * 60 * 1000;");
+    expect(splash).toContain("const warm = launchIsWarm();");
+    expect(splash).toContain('const reduce = warm || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);');
     expect(splash).toContain("later(() => tryFly(12), reduce ? 250 : 1750);");
     expect(splash).toContain('window.addEventListener("pointerdown", skip, { once: true });');
   });
@@ -178,7 +182,6 @@ describe("third pass: what was left over", () => {
   });
   test("Search reaches every month", () => {
     expect(read("components/month/MonthReceipt.tsx")).toContain("<OtherMonths");
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     expect(read("components/month/OtherMonths.tsx")).toContain("IN OTHER MONTHS");
   });
   test("the reminder card has one button and a quiet dismiss", () => {

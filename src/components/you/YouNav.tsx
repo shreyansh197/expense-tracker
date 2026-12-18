@@ -44,9 +44,9 @@ export function YouNav() {
     {
       label: "Money",
       rows: [
-        { kind: "link", href: "/settings/budget", label: "Monthly budget", value: formatCurrency(you.budget) },
+        { kind: "link", href: "/settings/budget", label: "What comes in", value: formatCurrency(you.budget) },
         { kind: "link", href: "/settings/categories", label: "Categories", value: `${you.categoryCount} · ${you.cappedCount} capped` },
-        { kind: "link", href: "/settings/recurring", label: "Recurring", value: `${formatCurrency(you.recurringTotal)} a month` },
+        { kind: "link", href: "/settings/recurring", label: "Repeating", value: `${formatCurrency(you.recurringTotal)} a month` },
         { kind: "link", href: "/wishlist", label: "Wishlist", value: wishCount ? `${wishCount}` : "Empty" },
         { kind: "link", href: "/year", label: "Your year", value: String(new Date().getFullYear()) },
         { kind: "link", href: "/settings/currency", label: "Currency", value: settings.currency },

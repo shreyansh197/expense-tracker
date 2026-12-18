@@ -135,7 +135,7 @@ export function buildMonthPicture(input: PictureInput): MonthPicture {
     budget,
     dailyShare: getEvenDailyShare(budget, daysIn(month, year)),
     forecast,
-    spine: getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.remainingDays),
+    spine: getMonthSpine(budget, forecast.spent, forecast.committedToCome, forecast.spendDays),
   };
 }
 
@@ -269,7 +269,7 @@ export function pickBudgetAlert(
       const over = roughly(subMoney(f.projected, budget));
       const room =
         spine.freePerDay > 0
-          ? ` Keeping to ${$(spine.freePerDay)} a day brings it back inside.`
+          ? ` Keeping to ${$(Math.floor(spine.freePerDay))} a day brings it back inside.`
           : "";
       body = `At this pace it ends near ${$(end)} — about ${$(over)} past your ${$(budget)}.${room}`;
     }
@@ -286,7 +286,7 @@ export function pickBudgetAlert(
       } else if (f.projected <= budget) {
         tail = ` Likely to finish near ${$(roughly(f.projected))}, close to the line.`;
       } else {
-        const room = spine.freePerDay > 0 ? ` ${$(spine.freePerDay)} a day keeps it inside.` : "";
+        const room = spine.freePerDay > 0 ? ` ${$(Math.floor(spine.freePerDay))} a day keeps it inside.` : "";
         tail = ` At this pace it ends near ${$(roughly(f.projected))}.${room}`;
       }
     }
@@ -390,7 +390,7 @@ export function composeMorning(p: MonthPicture, now: Date, currency: string): Co
   const bills = f.committedToCome > 0 ? ` ${$(f.committedToCome)} of bills is already set aside.` : "";
   const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return {
-    title: `${$(p.spine.freePerDay)} is yours today`,
+    title: `${$(Math.floor(p.spine.freePerDay))} is yours today`,
     body: `That keeps ${p.monthLabel} inside, with ${days(f.remainingDays)} after today.${bills}`,
     tag: `smart-nudge-morning-${ymd}`,
     url: "/",

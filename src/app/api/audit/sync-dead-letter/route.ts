@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireAuth, requireWorkspaceMember, jsonError, getClientIp } from "@/lib/server/guards";
 import { hashIp } from "@/lib/server/tokens";
+import { rateLimit } from "@/lib/server/rateLimit";
 
 /**
  * POST /api/audit/sync-dead-letter
@@ -33,6 +34,14 @@ const bodySchema = z.object({
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth) return jsonError("Unauthorized", 401);
+
+  const rl = await rateLimit(`dl-audit:${auth.userId}`, 30, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many requests" },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter) } },
+    );
+  }
 
   let body: unknown;
   try {

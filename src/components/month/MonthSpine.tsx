@@ -207,10 +207,10 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
         // No aria-label: it would replace the button's text, and the figures
         // inside (spent, committed, left) would never be read. The visible text
         // is the name; the action is appended for screen readers.
-        style={{ display: "flex", gap: 18, marginTop: 12, width: "100%" }}
+        style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 6, marginTop: 12, width: "100%" }}
       >
         {stats.map((s, i) => (
-          <span key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: "flex-start" }}>
+          <span key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: "flex-start", minWidth: 0 }}>
             <span
               className="es-mono"
               style={{
@@ -244,9 +244,9 @@ export function MonthSpine({ ledger, formatCurrency }: MonthSpineProps) {
         <p style={{ margin: "16px 0 0", fontSize: 16, lineHeight: 1.45, color: "var(--ink-2)" }}>
           That leaves{" "}
           <strong style={{ color: spine.freePerDay < 0 ? "var(--over)" : "var(--ink)" }}>
-            {formatCurrency(Math.round(spine.freePerDay))} a day
+            {formatCurrency(Math.floor(spine.freePerDay))} a day
           </strong>{" "}
-          for the last {forecast.remainingDays} days
+          for the next {forecast.spendDays} days
           {forecast.dailyRate > 0 && <>, against {formatCurrency(Math.round(forecast.dailyRate))} a day so far</>}.
         </p>
       )}

@@ -135,3 +135,25 @@ describe("the wishlist screen", () => {
     expect(readSource("components/you/SubScreen.tsx")).toContain("{split && <SplitQuickAdd />}");
   });
 });
+
+describe("wishlist writes are not stale and buying is once", () => {
+  test("useWishlist writes from the latest snapshot", () => {
+    const src = readSource("hooks/useWishlist.ts");
+    expect(src).toContain("_getSnapshot()");
+    expect(src).not.toContain("all.some(");
+    expect(src).toContain("applyBought(");
+  });
+  test("both buy buttons have an in-flight guard", () => {
+    expect(readSource("components/wishlist/WishlistScreen.tsx")).toContain("buying.current");
+    expect(readSource("components/home/WishSlip.tsx")).toContain("buying.current");
+  });
+  test("a ready wish still has its put/take-back section", () => {
+    const src = readSource("components/wishlist/WishlistScreen.tsx");
+    expect(src).not.toContain('{s.kind !== "ready" && (\n        <section aria-label="Put money toward it"');
+    expect(src).toContain("rest > 0 && (");
+  });
+  test("the bought prompt closes before it buys", () => {
+    const src = readSource("components/wishlist/WishBoughtPrompt.tsx");
+    expect(src.indexOf("onClose();")).toBeLessThan(src.indexOf("markBought(ask.item.id"));
+  });
+});

@@ -23,6 +23,8 @@ import {
 } from "@/lib/authClient";
 import { switchSettingsUser, clearSettingsForCurrentUser } from "@/hooks/useSettings";
 import { getDeviceId } from "@/lib/utils";
+import { hasPendingSignOut, markPendingSignOut, endServerSession } from "@/lib/pendingSignOut";
+import { SIGN_OUT_NOTE_KEY, signOutNote, wipeForSignOut } from "@/lib/localWipe";
 import { storeEncryptionKey, clearEncryptionKey, hasEncryptionKey } from "@/lib/crypto";
 import * as Sentry from "@sentry/nextjs";
 
@@ -33,7 +35,7 @@ interface AuthContextValue extends AuthState {
   login: (email: string, password: string) => Promise<{ requires2FA?: boolean; challengeToken?: string; error?: string }>;
   loginWith2FA: (challengeToken: string, code: string) => Promise<{ error?: string }>;
   register: (email: string, password: string, name?: string) => Promise<{ error?: string }>;
-  logout: () => Promise<void>;
+  logout: () => Promise<{ unsynced: number }>;
   switchWorkspace: (workspaceId: string) => void;
 }
 
@@ -66,6 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBootRefreshDone(true);
       return;
     }
+    // A sign-out that never reached the server must not be undone by the
+    // cookie that is still alive: finish it, and show the sign-in screen.
+    if (hasPendingSignOut()) {
+      endServerSession().then((ok) => { if (ok) markPendingSignOut(false); });
+      setBootRefreshDone(true);
+      return;
+    }
     // Attempt silent restore from httpOnly refresh cookie.
     refreshTokens()
       .then((result) => {
@@ -81,6 +90,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setBootRefreshDone(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // only on mount
+
+  // A sign-out that could not reach the server is finished as soon as the
+  // device is back online.
+  useEffect(() => {
+    const finish = () => {
+      if (!hasPendingSignOut() || getAuthState().user) return;
+      endServerSession().then((ok) => { if (ok) markPendingSignOut(false); });
+    };
+    window.addEventListener("online", finish);
+    return () => window.removeEventListener("online", finish);
+  }, []);
 
   // When a network-error boot happened, retry silently on visibility change or after a delay.
   useEffect(() => {
@@ -140,7 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.requires2FA) {
         return { requires2FA: true, challengeToken: data.challengeToken };
       }
+      if (!data?.user || !data?.accessToken) return { error: data?.error ?? "Login failed" };
 
+      markPendingSignOut(false);
       setAuthState({
         user: data.user as AuthUser,
         tokens: {
@@ -170,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try { data = await res.json(); } catch { return { error: "Server error. Please try again." }; }
       if (!res.ok) return { error: data.error ?? "Verification failed" };
 
+      markPendingSignOut(false);
       setAuthState({
         user: data.user as AuthUser,
         tokens: {
@@ -190,15 +213,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string, name?: string) => {
       const res = await fetch("/api/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Device-Id": getDeviceId() },
         body: JSON.stringify({ email, password, name }),
         credentials: "include",
       });
 
       let data;
       try { data = await res.json(); } catch { return { error: "Server error. Please try again." }; }
-      if (!res.ok) return { error: data.error ?? "Registration failed" };
+      // The server answers 200 with only a message for an email that already
+      // exists (anti-enumeration): there is no user in it, so say what to do.
+      if (!res.ok || !data?.user || !data?.accessToken || !data?.workspace?.id) {
+        return {
+          error: data?.error && res.ok
+            ? "That email may already have an account. Try signing in, or reset your password."
+            : (data?.error ?? "Registration failed"),
+        };
+      }
 
+      markPendingSignOut(false);
       setAuthState({
         user: data.user as AuthUser,
         tokens: {
@@ -218,11 +250,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    try {
-      await authFetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Best-effort
+    // Before the session goes: sending what is queued needs it. A device with
+    // nothing unsent is wiped; one with unsent changes keeps everything.
+    const { unsynced } = await wipeForSignOut(getAuthState().workspaces.map((w) => w.id));
+    // The note is written before the auth state is cleared: clearing it renders
+    // the sign-in screen at once, and that screen reads the note only once.
+    // Writing it here also covers every caller, not just the two buttons.
+    if (unsynced > 0) {
+      try {
+        sessionStorage.setItem(SIGN_OUT_NOTE_KEY, signOutNote(unsynced));
+      } catch {
+        /* private mode: no note */
+      }
     }
+    // Remember the sign-out first. If the server can't be reached now, it is
+    // finished the next time the device is online, and until then the boot
+    // refresh is skipped so the next person to open the app is not let in.
+    markPendingSignOut(true);
+    if (await endServerSession()) markPendingSignOut(false);
     clearSettingsForCurrentUser();
     clearEncryptionKey();
     clearAuthState();
@@ -232,6 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       workspaces: [],
       activeWorkspaceId: null,
     });
+    return { unsynced };
   }, []);
 
   const switchWorkspace = useCallback((workspaceId: string) => {
@@ -245,7 +291,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (state.user?.id) {
       switchSettingsUser(state.user.id);
-      Sentry.setUser({ id: state.user.id, email: state.user.email });
+      Sentry.setUser({ id: state.user.id });
     } else {
       Sentry.setUser(null);
     }

@@ -19,8 +19,10 @@ import { useEveningNudge } from "./useEveningNudge";
 import { saveLine, useSaveStatus } from "@/hooks/useSaveStatus";
 import { ActionRow, Btn, Group, Row, Switch } from "./parts";
 import { TOUR_EVENT } from "@/components/welcome/FirstRun";
+import { SETUP_CLOSED, setupCardState, withoutMarker } from "@/lib/onboarding";
+import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
 import { PhotoMount } from "./PhotoMount";
-import { useStandingDock } from "@/hooks/useLayoutTier";
+import { useLayoutTier, useStandingDock } from "@/hooks/useLayoutTier";
 import "@/components/paper/paper.css";
 
 /**
@@ -46,6 +48,7 @@ const thisMonthKey = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padSta
 export function YouScreen() {
   /** An iPad wide enough for the standing dock: card left, settings right. */
   const standing = useStandingDock();
+  const tier = useLayoutTier();
   const { settings, updateSettings } = useSettings();
   const { formatCurrency } = useCurrency();
   const { theme, setTheme } = useTheme();
@@ -82,8 +85,18 @@ export function YouScreen() {
     }
   };
 
+  /** Sign in & security. On a phone it sits above Sign out. On an iPad it
+      moves so the columns end level: to the foot of the first settings
+      column where the settings run two-up (upright, and a 13-inch held
+      sideways), under the card where they run one-up (an 11-inch sideways). */
+  const account = (
+    <Group label="Account" delay=".26s">
+      <Row href="/settings/security" label="Sign in & security" sub="Password, two-step, your devices" value="" />
+    </Group>
+  );
+
   return (
-    <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+    <div className="es-home" style={{ minHeight: "100dvh", backgroundColor: "var(--paper)" }}>
       <div
         // Landscape iPad: card left, settings right (es-you). Portrait:
         // the card on top, the settings two-up under it (es-you-col).
@@ -116,6 +129,22 @@ export function YouScreen() {
             </Stamp>
           )}
         </div>
+
+        {/* The one big figure of this screen: what is yours each month, once
+            the repeating payments are taken out of what comes in. */}
+        {you.budget > 0 && (
+          <div className="es-fade" style={{ padding: "0 4px", margin: "2px 0 4px" }}>
+            <p className="es-mono" style={{ margin: 0, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", color: "var(--ink-3)" }}>
+              Yours each month
+            </p>
+            <p className="es-display" style={{ margin: "4px 0 0", fontSize: 56, lineHeight: 1, letterSpacing: "-1.6px" }}>
+              {formatCurrency(Math.max(0, Math.round(you.budget - you.recurringTotal)))}
+            </p>
+            <p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.4, color: "var(--ink-3)" }}>
+              {formatCurrency(Math.round(you.budget))} comes in{you.recurringTotal > 0 ? `, ${formatCurrency(Math.round(you.recurringTotal))} is spoken for.` : "."}
+            </p>
+          </div>
+        )}
 
         {/* The member card: your photo in a polaroid, and one stamp a
             month — ink where it came in under, red where it went over,
@@ -175,13 +204,24 @@ export function YouScreen() {
             )}
           </Link>
         </section>
+        {tier === "desk" && <div className="es-you-acct-side">{account}</div>}
         </div>
 
         {/* On an iPad this is the right-hand side, in two columns; on a
             phone the wrapper draws no box. */}
         <div className="es-you-list">
         <Group label="Money" delay=".1s">
-          <Row href="/settings/budget" label="Monthly budget" value={formatCurrency(you.budget)} figure />
+          <Row
+            href="/settings/budget"
+            label="What comes in"
+            sub={
+              you.monthOverride != null && you.monthOverride !== you.budget
+                ? `${new Date().toLocaleString("en", { month: "long" })}: ${formatCurrency(Math.round(you.monthOverride))}`
+                : undefined
+            }
+            value={formatCurrency(you.budget)}
+            figure
+          />
           <Row
             href="/settings/categories"
             label="Categories"
@@ -189,10 +229,21 @@ export function YouScreen() {
           />
           <Row
             href="/settings/recurring"
-            label="Recurring"
+            label="Repeating"
             value={you.recurringCount ? `${formatCurrency(you.recurringTotal)} a month` : "None yet"}
           />
           <Row href="/settings/currency" label="Currency" value={settings.currency} />
+          {setupCardState(settings).open && (
+            <ActionRow
+              label="Finish setting up"
+              sub="EMI, SIP and rent"
+              onClick={() => {
+                const list = getSettingsSnapshot().dismissedRecurringSuggestions ?? [];
+                if (list.includes(SETUP_CLOSED)) void updateSettings({ dismissedRecurringSuggestions: withoutMarker(list, SETUP_CLOSED) });
+                router.push("/");
+              }}
+            />
+          )}
         </Group>
 
         <Group label="Plans" delay=".12s">
@@ -218,7 +269,9 @@ export function YouScreen() {
             <Switch on={work} label="Work ledger" onToggle={() => updateSettings({ businessMode: !work })} />
           </div>
         </Group>
+        {(tier === "tablet" || tier === "wide") && account}
 
+        <div className="es-you-break">
         <Group label="The app" delay=".18s">
           <div className="es-srow">
             <span style={{ flex: 1, fontSize: 14.5 }}>Paper</span>
@@ -266,14 +319,14 @@ export function YouScreen() {
           />
           <div className="es-srow">
             <span style={{ flex: 1, fontSize: 14.5 }}>
-              Evening nudge
+              Notifications
               <br />
               <span style={{ fontSize: 11.5, color: "var(--ink-3)" }}>
-                If nothing was logged that day
+                Evening nudge, bills due and more
               </span>
             </span>
             <span style={{ fontSize: 13.5, color: "var(--ink-3)" }}>{nudgeOn ? "On" : "Off"}</span>
-            <Switch on={nudgeOn} label="Evening nudge" onToggle={() => void toggleNudge()} disabled={nudgeBusy} />
+            <Switch on={nudgeOn} label="Notifications" onToggle={() => void toggleNudge()} disabled={nudgeBusy} />
           </div>
           {nudgeMsg && (
             <p role="alert" style={{ fontSize: 12, color: "var(--over)", margin: "0 0 10px" }}>
@@ -282,10 +335,11 @@ export function YouScreen() {
           )}
           <Row
             href="/settings/notifications"
-            label="Notifications"
-            sub="Choose which ones arrive, hide amounts"
+            label="Which ones arrive"
+            sub="Pick the kinds, hide amounts"
           />
         </Group>
+        </div>
 
         <section className="es-fade" style={{ animationDelay: ".22s" }}>
           <p className="es-grp">Your data</p>
@@ -326,9 +380,7 @@ export function YouScreen() {
           </div>
         </section>
 
-        <Group label="Account" delay=".26s">
-          <Row href="/settings/security" label="Sign in & security" sub="Password, two-step, your devices" value="" />
-        </Group>
+        {(tier === "phone" || tier === "desk") && <div className="es-you-acct-end">{account}</div>}
 
         <footer className="es-fade" style={{ animationDelay: ".3s", padding: "0 4px", display: "flex", flexDirection: "column", gap: 11 }}>
           <Btn onClick={signOut} disabled={busy} style={{ width: "100%" }}>

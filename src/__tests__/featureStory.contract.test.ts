@@ -12,11 +12,11 @@ describe("telling people what the app does", () => {
   const you = readSource("components/you/YouScreen.tsx");
 
   test("a new person watches the story before the first question", () => {
-    expect(firstRun).toContain('useState<0 | 1 | 2 | 3>(start === "setup" ? 1 : 0)');
+    expect(firstRun).toContain('useState<0 | 1>(start === "setup" ? 1 : 0)');
     expect(shell).toContain('start={setupAsked || storySeen ? "setup" : "intro"}');
   });
 
-  test("a new person whose budget came from sign-in still gets it, once", () => {
+  test("a new person who answered on the sign-in screen gets it, once, with nothing asked", () => {
     expect(shell).toContain("if (n === 0) setStoryDue(true);");
     expect(shell).toContain("else markStorySeen();");
     expect(shell).toContain('<FirstRun start="story"');

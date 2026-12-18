@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SignJWT } from "jose";
 import { prisma } from "@/lib/server/prisma";
+import { startSession } from "@/lib/server/sessionIssue";
 import { getClientIp } from "@/lib/server/guards";
 import {
   signAccessToken,
   sign2FAChallenge,
-  generateRefreshToken,
-  hashToken,
   hashIp,
-  REFRESH_TOKEN_TTL_DAYS,
 } from "@/lib/server/tokens";
 import { audit } from "@/lib/server/audit";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
@@ -199,46 +197,12 @@ export async function GET(req: NextRequest) {
         workspaceId = membership.workspaceId;
       }
 
-      // 5. Create or reuse device
-      let device = await tx.device.findFirst({
-        where: { userId: dbUser.id, workspaceId, userAgent: ua, revokedAt: null },
-      });
-
-      if (device) {
-        await tx.session.updateMany({
-          where: { deviceId: device.id, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-        await tx.device.update({
-          where: { id: device.id },
-          data: { lastActiveAt: new Date() },
-        });
-      } else {
-        device = await tx.device.create({
-          data: {
-            userId: dbUser.id,
-            workspaceId,
-            name: parseDeviceName(ua),
-            platform: "web",
-            userAgent: ua,
-          },
-        });
-      }
-
-      // 6. Create session
-      const refreshTokenRaw = generateRefreshToken();
-      const expiresAt = new Date(
-        Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-      );
-      const session = await tx.session.create({
-        data: {
-          userId: dbUser.id,
-          deviceId: device.id,
-          refreshTokenHash: hashToken(refreshTokenRaw),
-          userAgent: ua,
-          ipHash,
-          expiresAt,
-        },
+      // 5-6. Create or reuse the device, and the session
+      const { device, session, refreshTokenRaw } = await startSession(tx, {
+        userId: dbUser.id,
+        workspaceId,
+        userAgent: ua,
+        ipHash,
       });
 
       // 7. Fetch all workspaces
@@ -280,7 +244,7 @@ export async function GET(req: NextRequest) {
         avatarUrl: result.dbUser.avatarUrl ?? null,
       },
       accessToken,
-      refreshToken: result.refreshTokenRaw,
+      // The refresh token travels only in the HttpOnly cookie set below, never in this payload.
       workspaces: result.memberships.map((m) => ({
         id: m.workspace.id,
         name: m.workspace.name,
@@ -328,13 +292,3 @@ async function oauthCompletionResponse(baseUrl: string, data: object) {
   return res;
 }
 
-function parseDeviceName(ua: string): string {
-  if (!ua) return "Unknown Device";
-  if (ua.includes("iPhone")) return "iPhone";
-  if (ua.includes("iPad")) return "iPad";
-  if (ua.includes("Android")) return "Android Device";
-  if (ua.includes("Windows")) return "Windows PC";
-  if (ua.includes("Mac")) return "Mac";
-  if (ua.includes("Linux")) return "Linux PC";
-  return "Web Browser";
-}

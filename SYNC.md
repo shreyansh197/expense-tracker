@@ -218,6 +218,48 @@ Expenses created offline get temporary IDs (`temp-${uuid}`). On startup:
 
 ---
 
+## Ordering, clock skew, sign-out and the first-pull gate
+
+### Per-record push order
+
+Changes to one record are sent in the order they were made. A change that is
+held (in backoff, or refused `REJECT_LIMIT` times) blocks every later change to
+the same record until it is retried successfully or the user discards it. The
+blocked changes are not counted as failures and are not attempted. The record
+key is `table:id`; every `workspace_settings` change shares one key, so one held
+settings change holds all later settings changes. A `business_payments` change
+also waits behind a held change to its ledger. Other records are not affected.
+
+### Clock skew and settings
+
+Each pull measures how far the device clock runs ahead of the server's (from
+the response `Date` header, see `getClockSkewMs()`). When the local settings
+look newer than the account's, `resolveLocalNewer()` decides:
+a settings change still in the queue pushes itself (nothing to do); a device
+clock more than 2 minutes fast only looks newer, so the account's copy is
+taken; otherwise the local copy is pushed.
+
+### Sign-out wipe
+
+`logout()` first tries to push what is queued, then wipes the local ledger
+(`wipeForSignOut()` in `localWipe.ts`) only when nothing is left unsent. If any
+change is still unsent, everything stays on the device, and a short note
+("N changes haven't reached your account yet") is written to sessionStorage
+before the auth state is cleared, for the sign-in screen to show once.
+
+### First-pull gate
+
+`waitForFirstPull()` resolves after the first pull attempt, including a
+signed-out one (so local-only use is not blocked). When an account signs in
+(a non-null workspace id different from the current one), the gate and
+`lastPullAt` are re-armed, so recurring logging and roll-over wait for that
+account's data. Sign-out does not re-arm it. Recurring logging uses the fixed
+occurrence id only if `lastPullAt > 0` (a pull really succeeded); roll-over
+does nothing until then and runs again after the first successful pull and
+when the day changes.
+
+---
+
 ## Known Edge Cases
 
 1. **Double updates on poor networks**: Realtime may lag while polling catches up, causing double pulls. Mitigated by cursor dedup and IDB upsert idempotency.

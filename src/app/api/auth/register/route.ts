@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server/prisma";
+import { startSession } from "@/lib/server/sessionIssue";
 import { hashPassword } from "@/lib/server/password";
 import { getClientIp } from "@/lib/server/guards";
 import {
   signAccessToken,
-  generateRefreshToken,
-  hashToken,
   hashIp,
-  REFRESH_TOKEN_TTL_DAYS,
 } from "@/lib/server/tokens";
 import { audit } from "@/lib/server/audit";
 import { registerSchema } from "@/lib/validators";
@@ -46,7 +44,12 @@ export async function POST(req: NextRequest) {
   const { email, password, name } = parsed.data;
 
   // CAPTCHA verification (enabled when TURNSTILE_SECRET_KEY is set)
-  const captchaToken = (parsed.data as Record<string, unknown>).captchaToken as string | undefined;
+  // Read from the raw body: the zod schema strips unknown keys, so parsed.data never has it.
+  // No client widget sends a token yet (owner decision: Turnstile), so leave TURNSTILE_SECRET_KEY unset.
+  const captchaToken =
+    typeof (body as Record<string, unknown>)?.captchaToken === "string"
+      ? (body as Record<string, string>).captchaToken
+      : undefined;
   if (!(await verifyCaptcha(captchaToken, ip))) {
     return NextResponse.json({ error: "CAPTCHA verification failed" }, { status: 403 });
   }
@@ -67,8 +70,7 @@ export async function POST(req: NextRequest) {
   // Create user + default workspace + membership + settings atomically
   const passwordHash = await hashPassword(password);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const result = await prisma.$transaction(async (tx: any) => {
+  const result = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: {
         email: email.toLowerCase(),
@@ -102,33 +104,12 @@ export async function POST(req: NextRequest) {
     });
 
     // Create device & session
-    const device = await tx.device.create({
-      data: {
-        userId: user.id,
-        workspaceId: workspace.id,
-        name: parseDeviceName(req.headers.get("user-agent") ?? ""),
-        platform: "web",
-        userAgent: (req.headers.get("user-agent") ?? "").slice(0, 512),
-      },
-    });
-
-    const refreshTokenRaw = generateRefreshToken();
-    const refreshTokenHash = hashToken(refreshTokenRaw);
-    const expiresAt = new Date(
-      Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
-    );
-
-    const session = await tx.session.create({
-      data: {
-        userId: user.id,
-        deviceId: device.id,
-        refreshTokenHash,
-        userAgent: (req.headers.get("user-agent") ?? "").slice(0, 512),
-        ipHash: hashIp(
-          getClientIp(req),
-        ),
-        expiresAt,
-      },
+    const { device, session, refreshTokenRaw } = await startSession(tx, {
+      userId: user.id,
+      workspaceId: workspace.id,
+      userAgent: req.headers.get("user-agent") ?? "",
+      clientId: req.headers.get("x-device-id"),
+      ipHash: hashIp(getClientIp(req)),
     });
 
     return { user, workspace, device, session, refreshTokenRaw };
@@ -193,13 +174,3 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function parseDeviceName(ua: string): string {
-  if (!ua) return "Unknown Device";
-  if (ua.includes("iPhone")) return "iPhone";
-  if (ua.includes("iPad")) return "iPad";
-  if (ua.includes("Android")) return "Android Device";
-  if (ua.includes("Windows")) return "Windows PC";
-  if (ua.includes("Mac")) return "Mac";
-  if (ua.includes("Linux")) return "Linux PC";
-  return "Web Browser";
-}

@@ -121,10 +121,9 @@ describe("statement import", () => {
 
 describe("on iPad", () => {
   const css = readSource("components/paper/folds.css");
-  test("first run: a wider column in portrait, question beside paper in landscape, tighter on short windows", () => {
+  test("first run: one centred column from 700 up, portrait and landscape, tighter on short windows", () => {
     expect(css).toMatch(/@media \(min-width: 700px\) \{\s*\.es-fr \{/);
-    expect(css).toMatch(/@media \(min-width: 1000px\) and \(orientation: landscape\) \{\s*\.es-fr \{[\s\S]*?grid-template-areas/);
-    expect(css).toMatch(/max-height: 860px\) \{\s*\.es-fr \{/);
+    expect(css).toMatch(/min-width: 700px\) and \(max-height: 860px\) \{\s*\.es-fr \{/);
   });
   test("wishlist: on a wide screen the answer stands beside the list, outside the sliding page; smaller iPads get a sheet", () => {
     const src = readSource(FILES.wishlist);
@@ -138,7 +137,7 @@ describe("on iPad", () => {
     expect(paper).toMatch(/\.es-home\.es-split \{[^}]*overflow: clip;/);
     expect(paper).toMatch(/\.es-inspector \{[\s\S]{0,700}overscroll-behavior: contain;/);
     expect(readSource("components/month/MonthScreen.tsx")).toContain('flexWrap: "wrap",');
-    expect(paper).toMatch(/max-width: 1239px\) and \(orientation: landscape\) \{\s*\.es-you \{/);
+    expect(paper).toMatch(/max-width: 1299px\) and \(orientation: landscape\)\), \(\(min-width: 700px\) and \(max-height: 520px\) and \(orientation: landscape\)\) \{\s*\.es-you \{/);
   });
   test("month card: larger in portrait, words and buttons beside it in landscape", () => {
     expect(readSource("components/close/MonthCard.tsx")).toContain('className="es-close-act"');

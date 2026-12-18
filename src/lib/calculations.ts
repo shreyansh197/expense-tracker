@@ -144,7 +144,9 @@ export function getTopCategory(
 }
 
 /**
- * Days remaining in month (including today)
+ * Days remaining in the month after today. The month model and the Today
+ * screen count the same way; on the last day this is 0 and the whole of what
+ * is left is today's to spend.
  */
 export function getDaysRemaining(month: number, year: number): number {
   const now = new Date();
@@ -161,11 +163,21 @@ export function getDaysRemaining(month: number, year: number): number {
   return daysInMonth; // Future month
 }
 
+export function isPastMonth(month: number, year: number, now: Date = new Date()): boolean {
+  const cy = now.getFullYear();
+  return year < cy || (year === cy && month < now.getMonth() + 1);
+}
+
 /**
- * Daily pace needed to stay under budget
+ * Daily pace needed to stay under budget. A past month has no days left to
+ * spend in, so its pace is 0 (pass `pastMonth`); only the CURRENT month's last
+ * day (daysRemaining 0) reads as "what is left is today's pace".
  */
-export function getPaceToStayUnder(remaining: number, daysRemaining: number): number {
-  if (daysRemaining <= 0) return 0;
+export function getPaceToStayUnder(remaining: number, daysRemaining: number, pastMonth = false): number {
+  if (pastMonth) return 0;
+  // Last day of the month: nothing comes after today, so what is left is
+  // today's pace. (It used to read ₹0 here even with money left.)
+  if (daysRemaining <= 0) return Math.max(0, roundCurrency(remaining));
   return Math.max(0, roundCurrency(remaining / daysRemaining));
 }
 

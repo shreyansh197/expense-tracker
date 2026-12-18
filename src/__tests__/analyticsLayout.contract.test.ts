@@ -4,7 +4,7 @@
  * header, period state synchronisation, and the regressions reported against
  * Analytics (mobile header, ridge period, velocity overlap, hierarchy).
  */
-import { readSource, expectBaselineContract, expectTouchTargets, expectSemanticClickTargets } from "./helpers/contractAssertions";
+import { readSource } from "./helpers/contractAssertions";
 
 const page = readSource("app/analytics/page.tsx");
 

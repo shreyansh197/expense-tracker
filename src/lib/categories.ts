@@ -1,4 +1,5 @@
 import type { CategoryId, CategoryMeta } from "@/types";
+import { categoryId, nextSwatch } from "@/lib/categorySwatches";
 
 export const DEFAULT_CATEGORIES_META: CategoryMeta[] = [
   {
@@ -73,4 +74,30 @@ export function getAllCategories(customCategories: CategoryMeta[] = [], hiddenDe
     ? DEFAULT_CATEGORIES_META.filter((c) => !hiddenDefaults.includes(c.id))
     : DEFAULT_CATEGORIES_META;
   return [...defaults, ...customCategories];
+}
+
+/** Longest category name anywhere in the app (Settings and first run agree). */
+export const MAX_CATEGORY_NAME = 32;
+
+/** A category's name: custom first, then a built-in (even a hidden one), else the raw id. */
+export function categoryLabel(id: string, custom: CategoryMeta[] = []): string {
+  return (
+    custom.find((c) => c.id === id)?.label ??
+    DEFAULT_CATEGORIES_META.find((c) => c.id === id)?.label ??
+    id
+  );
+}
+
+/** Where an entry with no usable category goes: Miscellaneous if it is visible, else the first visible one. */
+export function fallbackCategory(visibleIds: readonly string[]): string {
+  return visibleIds.includes("miscellaneous") ? "miscellaneous" : (visibleIds[0] ?? "miscellaneous");
+}
+
+/** Quick-add names offered on the Finish setting up card. Each becomes the person's own category. */
+export const CATEGORY_SUGGESTIONS = ["Food", "Travel", "Bills", "Shopping", "Health", "Fun"] as const;
+
+/** A new custom category: random-suffix id (never a built-in id), the next free swatch. */
+export function newCustomCategory(name: string, existing: readonly CategoryMeta[], rand?: () => number): CategoryMeta {
+  const color = nextSwatch(existing.map((c) => c.color));
+  return { id: categoryId(name, rand), label: name, color, bgColor: `${color}20`, icon: "Tag" };
 }

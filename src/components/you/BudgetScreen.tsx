@@ -7,6 +7,8 @@ import { useDexieQuery } from "@/hooks/useDexieQuery";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
 import { addMoney, typedAmount } from "@/lib/money";
+import { FIRST_QUESTION, INCOME_EXAMPLE, ordinalDay, planStartMonth, readStartMarker, withoutStartMarker } from "@/lib/onboarding";
+import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
 import { SubScreen } from "./SubScreen";
 import { AmountField, Btn, ControlRow, Group, Note, Sheet, SheetActions, Slip, Switch } from "./parts";
 
@@ -33,11 +35,11 @@ const FIGURE = {
 export function BudgetScreen() {
   const { settings, updateSettings } = useSettings();
   const { formatCurrency, symbol } = useCurrency();
-  const [draft, setDraft] = useState(String(settings.salary ?? 0));
+  const [draft, setDraft] = useState(settings.salary > 0 ? String(settings.salary) : "");
   const [editKey, setEditKey] = useState<string | null>(null);
   const [monthDraft, setMonthDraft] = useState("");
 
-  useEffect(() => setDraft(String(settings.salary ?? 0)), [settings.salary]);
+  useEffect(() => setDraft(settings.salary > 0 ? String(settings.salary) : ""), [settings.salary]);
 
   const wid = getActiveWorkspaceId();
   const totals = useDexieQuery(
@@ -80,23 +82,30 @@ export function BudgetScreen() {
   const saveDefault = () => {
     const v = Number(draft);
     if (!Number.isFinite(v) || v <= 0) return;
-    void updateSettings({ salary: v });
+    // In the month the app started from today, the estimate follows what comes in.
+    void updateSettings({ salary: v, ...planStartMonth(getSettingsSnapshot(), { salary: v }, new Date()) });
   };
 
   const setMonth = (key: string, value: number | null) => {
     const next = { ...budgets };
     if (value === null || !Number.isFinite(value) || value <= 0) delete next[key];
     else next[key] = value;
-    void updateSettings({ monthlyBudgets: next });
+    // A figure set by hand replaces the even-share estimate for that month.
+    const marker = readStartMarker(settings.dismissedRecurringSuggestions);
+    void updateSettings({
+      monthlyBudgets: next,
+      ...(marker && marker.key === key ? { dismissedRecurringSuggestions: withoutStartMarker(settings.dismissedRecurringSuggestions) } : {}),
+    });
   };
+  const startMarkerNow = readStartMarker(settings.dismissedRecurringSuggestions);
 
   const editingRow = rows.find((r) => r.key === editKey) ?? null;
 
   return (
-    <SubScreen title="The budget">
+    <SubScreen title="What comes in">
       <Slip label="Every month">
         <div style={{ display: "flex", alignItems: "baseline", gap: 4, borderBottom: "2px solid var(--ink)", paddingBottom: 6, marginTop: 4 }}>
-          <span className="es-display" style={{ fontSize: draft.length > 9 ? 30 : 38 }}>
+          <span className="es-display" style={{ fontSize: draft.length > 9 ? 36 : 54 }}>
             {symbol}
           </span>
           <input
@@ -105,12 +114,13 @@ export function BudgetScreen() {
             onChange={(e) => setDraft(typedAmount(e.target.value))}
             onBlur={saveDefault}
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-            aria-label="Default monthly budget"
-            className={`es-display ${draft.length > 9 ? "es-fs-30" : "es-fs-38"}`}
-            style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: draft.length > 9 ? 30 : 38, color: "var(--ink)", padding: 0 }}
+            aria-label={FIRST_QUESTION.aria}
+            placeholder={INCOME_EXAMPLE[settings.currency || "INR"] ?? INCOME_EXAMPLE.INR}
+            className={`es-display ${draft.length > 9 ? "es-fs-hero-s" : "es-fs-hero"}`}
+            style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", fontSize: draft.length > 9 ? 36 : 54, color: "var(--ink)", padding: 0 }}
           />
         </div>
-        <Note>Unless a month has a figure of its own.</Note>
+        <Note>What comes in each month. EMI, SIP and rent come off it. A month can have its own figure below.</Note>
       </Slip>
 
       <Group label="Month by month" aside="Given · Spent">
@@ -186,6 +196,11 @@ export function BudgetScreen() {
             <Note>
               Spent {formatCurrency(editingRow.spent)} so far. Empty uses the default, {formatCurrency(settings.salary ?? 0)}.
             </Note>
+            {startMarkerNow && startMarkerNow.key === editingRow.key && (
+              <Note>
+                {editingRow.full.split(" ")[0]} started on the {ordinalDay(startMarkerNow.date.getDate())} for you, so the days before are an even-share guess. Type what was really there to replace it.
+              </Note>
+            )}
             <SheetActions>
               <Btn
                 kind="ink"

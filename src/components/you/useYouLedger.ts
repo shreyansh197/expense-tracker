@@ -104,7 +104,8 @@ export function useYouLedger(): YouLedger {
       monthsUnder: judged.filter((m) => !m.over).length,
       marks: judged.slice(-MARKS),
       loggedToday: raw.today,
-      budget: budgets[thisKey] ?? settings.salary,
+      // What comes in each month; a month's own figure (an estimate in the month the app started, or one set by hand) is shown beside it.
+      budget: settings.salary > 0 ? settings.salary : (budgets[thisKey] ?? 0),
       monthOverride: budgets[thisKey] ?? null,
       // Each rule's monthly share: a yearly premium is a twelfth of itself a month.
       recurringTotal: committedPerMonth(recurring),

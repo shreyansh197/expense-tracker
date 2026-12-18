@@ -130,7 +130,7 @@ export function MonthScreen() {
       setSeed({
         nonce: seedNonce.current,
         origin: "ADD",
-        category: ledger.categories[0]?.category ?? ledger.meta[0]?.id ?? "",
+        category: ledger.categories.find((c) => ledger.meta.some((m) => m.id === c.category))?.category ?? ledger.meta[0]?.id ?? "",
         amount: "0",
         remark: "",
         day: now.getDate(),
@@ -288,6 +288,7 @@ export function MonthScreen() {
     year: ledger.year,
     free: ledger.spine.headroom - ledger.spine.overBy,
     daysRemaining: ledger.forecast.remainingDays,
+    daysCounted: ledger.forecast.spendDays,
     categories: ledger.meta,
     colors: ledger.colors,
     categoryName: ledger.categoryName,
@@ -310,32 +311,36 @@ export function MonthScreen() {
               animation: "es-fade-up .5s ease-out backwards",
             }}
           >
-            <h1 className="es-display" style={{ margin: 0, fontSize: 56, lineHeight: 0.9, letterSpacing: "-1.2px" }}>
+            <h1 className="es-display" style={{ margin: 0, fontSize: "clamp(36px, 9vh, 56px)", lineHeight: 0.9, letterSpacing: "-1.2px" }}>
               {new Date(ledger.year, ledger.month - 1, 1).toLocaleString("en", { month: "long" })}
             </h1>
             <span className="es-display" style={{ fontSize: 26, color: "var(--edge)", paddingBottom: 3 }}>
               {ledger.year}
             </span>
             <span style={{ flex: 1 }} />
-            <SegmentTabs segment={segment} onChange={setSegment} compact />
-            <button
-              type="button"
-              className="es-btn es-press"
-              onClick={() => shiftMonth(-1)}
-              aria-label="Previous month"
-              style={{ width: 44, height: 44, borderRadius: 14, background: "var(--card)", display: "grid", placeItems: "center", fontSize: 18, flex: "none" }}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="es-btn es-press"
-              onClick={() => shiftMonth(1)}
-              aria-label="Next month"
-              style={{ width: 44, height: 44, borderRadius: 14, background: "var(--card)", display: "grid", placeItems: "center", fontSize: 18, flex: "none" }}
-            >
-              ›
-            </button>
+            {/* The tabs and both arrows move as one: on a narrow row they wrap
+                under the month together, never one arrow on a line of its own. */}
+            <span style={{ display: "flex", alignItems: "center", gap: 10, flex: "none", marginLeft: "auto" }}>
+              <SegmentTabs segment={segment} onChange={setSegment} compact />
+              <button
+                type="button"
+                className="es-btn es-press"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                style={{ width: 44, height: 44, borderRadius: 14, background: "var(--card)", display: "grid", placeItems: "center", fontSize: 18, flex: "none" }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="es-btn es-press"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                style={{ width: 44, height: 44, borderRadius: 14, background: "var(--card)", display: "grid", placeItems: "center", fontSize: 18, flex: "none" }}
+              >
+                ›
+              </button>
+            </span>
           </header>
         ) : (
         <header
@@ -416,6 +421,23 @@ export function MonthScreen() {
         ) : segment === "overview" ? (
           <>
             <Arrive at={0}>
+              {currentMonth === new Date().getMonth() + 1 && currentYear === new Date().getFullYear() && ledger.budget > 0 && ledger.forecast.remainingDays > 0 && (() => {
+                const gap = Math.round(ledger.budget - ledger.forecast.projected);
+                const under = gap >= 0;
+                return (
+                  <div className="es-pad" style={{ margin: "6px 0 18px" }}>
+                    <p className="es-mono" style={{ margin: 0, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", color: "var(--ink-3)" }}>
+                      At this pace, you finish
+                    </p>
+                    <p className="es-display" style={{ margin: "4px 0 0", fontSize: 64, lineHeight: 1, letterSpacing: "-2px", color: under ? "var(--ok)" : "var(--over)" }}>
+                      {formatCurrency(Math.abs(gap))}
+                    </p>
+                    <p className="es-display" style={{ margin: "8px 0 0", fontSize: 26, letterSpacing: "-0.5px" }}>
+                      {under ? "under budget." : "over budget."}
+                    </p>
+                  </div>
+                );
+              })()}
               <MonthSpine ledger={ledger} formatCurrency={formatCurrency} />
               <MonthForecastLine ledger={ledger} formatCurrency={formatCurrency} />
               {monthIsClosed && ledger.budget > 0 && (

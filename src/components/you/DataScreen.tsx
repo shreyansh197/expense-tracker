@@ -7,14 +7,14 @@ import { useDexieQuery } from "@/hooks/useDexieQuery";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { authFetch, getActiveWorkspaceId } from "@/lib/authClient";
 import { db, type IDBExpense } from "@/lib/db";
-import { getAllCategories } from "@/lib/categories";
+import { categoryLabel, fallbackCategory, getAllCategories } from "@/lib/categories";
 import { autoMapHeaders, convertRow, parseCSV } from "@/lib/csvImport";
 import { looksLikeCopy, spanLabel, splitDuplicates, toCopyCSV, withDateColumn } from "@/lib/dataCopy";
 import { wipeLocalWorkspace } from "@/lib/localWipe";
 import type { ExpenseInput } from "@/types";
 import { SubScreen } from "./SubScreen";
 import { StatementImport, type StatementReader } from "./StatementImport";
-import { ActionRow, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
+import { ActionRow, Btn, Field, Group, Note, Said, Sheet, SheetActions, Stat } from "./parts";
 
 const MAX_FILE = 10 * 1024 * 1024;
 const WORD = "delete";
@@ -57,7 +57,8 @@ export function DataScreen() {
   const wid = getActiveWorkspaceId();
 
   const categories = getAllCategories(settings.customCategories, settings.hiddenDefaults);
-  const label = (id: string) => categories.find((c) => c.id === id)?.label ?? id;
+  const label = (id: string) => categoryLabel(id, settings.customCategories);
+  const fallbackId = fallbackCategory(categories.map((c) => c.id));
   const base = settings.currency ?? "INR";
 
   const summary = useDexieQuery(
@@ -111,6 +112,7 @@ export function DataScreen() {
   const statementRef = useRef<StatementReader>(null);
   const bringIn = async (file: File) => {
     setReadError(null);
+    if (categories.length === 0) return setReadError("Add a category first — imported rows need somewhere to go.");
     let head = "";
     try {
       head = (await file.slice(0, 4096).text()).split(/\r?\n/)[0] ?? "";
@@ -153,12 +155,12 @@ export function DataScreen() {
           // convertRow files anything it cannot match under Miscellaneous
           // without saying so. Say so.
           const given = catKey ? (r[catKey] ?? "").trim().toLowerCase() : "";
-          if (given && row.category === "miscellaneous" && given !== "miscellaneous" && given !== label("miscellaneous").toLowerCase()) {
+          if (given && row.category === fallbackId && given !== fallbackId && given !== label(fallbackId).toLowerCase()) {
             unmatched++;
           }
           ready.push({
             ...row.date,
-            category: row.category ?? "miscellaneous",
+            category: row.category ?? fallbackId,
             amount: row.amount,
             currency: row.currency,
             remark: row.remark,
@@ -230,6 +232,7 @@ export function DataScreen() {
 
   return (
     <SubScreen title="Your data">
+      <Stat label="Kept for you" value={summary.count.toLocaleString()} caption={summary.span ? `entries, ${summary.span}` : "entries"} />
       <Group label="A copy of everything" aside={summary.span ?? undefined}>
         <ActionRow
           label="Save a copy"
@@ -238,11 +241,15 @@ export function DataScreen() {
           onClick={() => void takeCopy()}
         />
         <span id="import" aria-hidden="true" style={{ display: "block", scrollMarginTop: 80 }} />
-        <ActionRow
-          label="Bring in a CSV"
-          sub="A copy you saved, or your bank's statement. Read on this phone; nothing is added twice."
-          onClick={() => fileRef.current?.click()}
-        />
+        {categories.length === 0 ? (
+          <Note>Add a category first — imported rows need somewhere to go.</Note>
+        ) : (
+          <ActionRow
+            label="Bring in a CSV"
+            sub="A copy you saved, or your bank's statement. Read on this phone; nothing is added twice."
+            onClick={() => fileRef.current?.click()}
+          />
+        )}
       </Group>
       <StatementImport ref={statementRef} />
       <input
@@ -294,7 +301,7 @@ export function DataScreen() {
             ))}
             {imp.unmatched > 0 && (
               <Note style={{ color: "var(--over)", marginTop: 10 }}>
-                {imp.unmatched} with a category you do not have will go in {label("miscellaneous")}.
+                {imp.unmatched} with a category you do not have will go in {label(fallbackId)}.
               </Note>
             )}
             <SheetActions>

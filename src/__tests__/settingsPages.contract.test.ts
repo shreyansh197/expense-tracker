@@ -92,6 +92,28 @@ describe("account and security", () => {
     expect(readSource("lib/localWipe.ts")).toContain("await db.delete()");
   });
 
+  test("deleting the account unmounts the app first, guards both error screens, wipes storage before the database", () => {
+    const wipe = readSource("lib/localWipe.ts");
+    expect(wipe.indexOf("localStorage.clear()")).toBeGreaterThan(-1);
+    expect(wipe.indexOf("localStorage.clear()")).toBeLessThan(wipe.indexOf("await db.delete()"));
+    expect(wipe.indexOf("sessionStorage.clear()")).toBeLessThan(wipe.indexOf("await db.delete()"));
+    expect(account.indexOf("markLeavingForGood()")).toBeGreaterThan(-1);
+    expect(account.indexOf("markLeavingForGood()")).toBeLessThan(account.indexOf("await wipeEverythingLocal()"));
+    expect(readSource("components/layout/AppShell.tsx")).toContain("subscribeLeaving");
+    expect(readSource("components/layout/AppShell.tsx")).toContain("Deleting your account…");
+    const boundary = readSource("components/ui/ErrorBoundary.tsx");
+    expect(boundary.match(/isLeavingForGood\(\)/g)?.length).toBeGreaterThanOrEqual(2);
+    const page = readSource("app/error.tsx");
+    expect(page).toContain("isLocalWipeDone()");
+    expect(page).toContain("subscribeWipeDone(reload)");
+    expect(page).toContain('setTimeout(() => window.location.replace("/"), 8000)');
+    expect(readSource("app/api/auth/delete-account/route.ts")).toContain("clearRefreshTokenCookie(res)");
+  });
+
+  test("the import preview shares the days Today counts", () => {
+    expect(readSource("components/you/StatementImport.tsx")).toContain("ctx.forecast.spendDays, thisMonth");
+  });
+
   test("a photo is shrunk before it is uploaded", () => {
     // It is returned on every 30-second heartbeat.
     expect(account).toContain("const PHOTO_EDGE = 256");
@@ -133,7 +155,8 @@ describe("categories", () => {
 
   test("a deleted category or recurring payment is never brought back by repair", () => {
     expect(cats).toContain('withTombstone(settings.dismissedRecurringSuggestions, "category", meta.id)');
-    expect(readSource("components/you/RecurringScreen.tsx")).toContain('withTombstone(settings.dismissedRecurringSuggestions, "recurring", id)');
+    // (the list it tombstones is the one planStartMonth may already have swapped the start marker in)
+    expect(readSource("components/you/RecurringScreen.tsx")).toContain('withTombstone(plan.dismissedRecurringSuggestions ?? settings.dismissedRecurringSuggestions, "recurring", id)');
   });
 
   test("lost or doubled settings are put right by the app, not offered to the person", () => {

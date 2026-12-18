@@ -396,7 +396,7 @@ function DockBar({ morphingOrigin, onAdd }: HomeDockProps) {
       }}
     >
       {activeIndex >= 0 && (
-        <span className="es-dock-mark" aria-hidden="true" data-ready={ready ? "yes" : "no"} />
+        <span key={pathname} className="es-dock-mark" aria-hidden="true" data-ready={ready ? "yes" : "no"} />
       )}
 
       {/* The mark, at the head of the dock when it stands at the left

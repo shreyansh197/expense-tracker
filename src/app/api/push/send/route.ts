@@ -162,10 +162,27 @@ export async function POST(req: NextRequest) {
   type Due = { evening: boolean; weekly: boolean; budget: boolean; morning: boolean; bills: boolean; wish: boolean };
   const due = new Map<string, { row: (typeof workspaceRows)[number]; local: Date; due: Due }>();
 
-  for (const row of workspaceRows) {
-    const prefs = row.notification_prefs;
-    const local = wallClock(now, (prefs.timezone as string) || undefined);
-    const t = hhmm(local);
+  const objectItems = <T,>(x: unknown): T[] =>
+    Array.isArray(x) ? (x.filter((i) => i && typeof i === "object") as T[]) : [];
+
+  for (const raw of workspaceRows) {
+    // Settings JSON is user-writable: never trust its shape (one poisoned
+    // workspace must not stop the tick for everyone else).
+    const row = {
+      ...raw,
+      recurring_expenses: objectItems<RecurringExpense>(raw.recurring_expenses),
+      wishlist: objectItems<WishItem>(raw.wishlist),
+    };
+    const prefs = (row.notification_prefs && typeof row.notification_prefs === "object" ? row.notification_prefs : {}) as Record<string, unknown>;
+    row.notification_prefs = prefs;
+    let local: Date;
+    let t: string;
+    try {
+      local = wallClock(now, typeof prefs.timezone === "string" ? prefs.timezone : undefined);
+      t = hhmm(local);
+    } catch {
+      continue;
+    }
     const remind = (prefs.eveningReminderTime as string) || "21:00";
     const sunday = local.getDay() === 0;
     const weekly = !!prefs.weeklyDigest && sunday && t === remind;
@@ -271,57 +288,63 @@ export async function POST(req: NextRequest) {
     }
 
     for (const [wid, { row, local, due: d }] of due) {
-      if (row.notification_prefs?.hideAmounts) discreet.add(wid);
-      const currency = row.currency || "INR";
-      const recurring = row.recurring_expenses ?? [];
-      let expenses = byWorkspace.get(wid) ?? [];
-      if (row.multi_currency_enabled) {
-        // The app converts with live rates; the server has only the fallback
-        // table, which is close enough for a sentence that says "about".
-        const rates = getFallbackRates(currency);
-        expenses = expenses.map((e) =>
-          e.currency && e.currency !== currency ? { ...e, amount: convert(e.amount, e.currency, currency, rates) } : e,
-        );
-      }
-
-      const month = local.getMonth() + 1;
-      const year = local.getFullYear();
-      const budgetSettings = {
-        salary: Number(row.salary) || 0,
-        monthlyBudgets: row.monthly_budgets,
-        rolloverEnabled: row.rollover_enabled,
-        rolloverHistory: row.rollover_history,
-      };
-      const budget = resolveMonthBudget(budgetSettings, month, year);
-      const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });
-      const wishes = row.wishlist ?? [];
-
-      if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency, wishes));
-      if (d.wish) {
-        const w = pickWishAlert(wishes, currency, sentTags.get(wid) ?? new Set(), local);
-        if (w) push(wid, w);
-      }
-      if (d.evening) push(wid, composeEvening(picture, local.getDate(), expenses, currency));
-      if (d.morning) {
-        const m = composeMorning(picture, local, currency);
-        if (m) push(wid, m);
-      }
-      if (d.bills) for (const b of composeBills(recurring, expenses, local, currency)) push(wid, b);
-
-      if (d.budget) {
-        const mk = monthKeyOf(month, year);
-        const sent = new Set<string>();
-        for (const tag of sentTags.get(wid) ?? []) {
-          const v2 = /^budget-(over|pace-over|spent-75)-(\d{4}-\d{2})$/.exec(tag);
-          if (v2 && v2[2] === mk) sent.add(v2[1]);
-          const v1 = /^budget-alert-(75|100)-(\d{4}-\d{2})$/.exec(tag);
-          if (v1 && v1[2] === mk) {
-            sent.add(LEGACY_BUDGET_TAGS[v1[1]]);
-            if (v1[1] === "100") sent.add("spent-75");
-          }
+      try {
+        if (row.notification_prefs?.hideAmounts) discreet.add(wid);
+        const currency = row.currency || "INR";
+        const recurring = row.recurring_expenses ?? [];
+        let expenses = byWorkspace.get(wid) ?? [];
+        if (row.multi_currency_enabled) {
+          // The app converts with live rates; the server has only the fallback
+          // table, which is close enough for a sentence that says "about".
+          const rates = getFallbackRates(currency);
+          expenses = expenses.map((e) =>
+            e.currency && e.currency !== currency ? { ...e, amount: convert(e.amount, e.currency, currency, rates) } : e,
+          );
         }
-        const alert = pickBudgetAlert(picture, currency, sent);
-        if (alert) push(wid, alert);
+
+        const month = local.getMonth() + 1;
+        const year = local.getFullYear();
+        const budgetSettings = {
+          salary: Number(row.salary) || 0,
+          monthlyBudgets: row.monthly_budgets,
+          rolloverEnabled: row.rollover_enabled,
+          rolloverHistory: row.rollover_history,
+        };
+        const budget = resolveMonthBudget(budgetSettings, month, year);
+        const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });
+        const wishes = row.wishlist ?? [];
+
+        if (d.weekly) push(wid, composeWeekly(picture, expenses, local, currency, wishes));
+        if (d.wish) {
+          const w = pickWishAlert(wishes, currency, sentTags.get(wid) ?? new Set(), local);
+          if (w) push(wid, w);
+        }
+        if (d.evening) push(wid, composeEvening(picture, local.getDate(), expenses, currency));
+        if (d.morning) {
+          const m = composeMorning(picture, local, currency);
+          if (m) push(wid, m);
+        }
+        if (d.bills) for (const b of composeBills(recurring, expenses, local, currency)) push(wid, b);
+
+        if (d.budget) {
+          const mk = monthKeyOf(month, year);
+          const sent = new Set<string>();
+          for (const tag of sentTags.get(wid) ?? []) {
+            const v2 = /^budget-(over|pace-over|spent-75)-(\d{4}-\d{2})$/.exec(tag);
+            if (v2 && v2[2] === mk) sent.add(v2[1]);
+            const v1 = /^budget-alert-(75|100)-(\d{4}-\d{2})$/.exec(tag);
+            if (v1 && v1[2] === mk) {
+              sent.add(LEGACY_BUDGET_TAGS[v1[1]]);
+              if (v1[1] === "100") sent.add("spent-75");
+            }
+          }
+          const alert = pickBudgetAlert(picture, currency, sent);
+          if (alert) push(wid, alert);
+        }
+
+      } catch (err) {
+        // Isolate tenants: log a short id and the error class only (no data).
+        console.error(`[push/send] workspace ${wid.slice(0, 8)} skipped: ${(err as Error)?.name ?? "Error"}`);
       }
     }
   }
@@ -332,6 +355,9 @@ export async function POST(req: NextRequest) {
   const involvedIds = [...notifMap.keys()];
   let enqueued = 0;
 
+  // Retries persisted by earlier ticks must still go out even if enqueueing fails.
+  let dispatched: Awaited<ReturnType<typeof dispatchDueDeliveries>> = { sent: 0, failed: 0, dead: 0 };
+  try {
   if (involvedIds.length > 0) {
     const subscriptions = await prisma.pushSubscription.findMany({
       where: { workspaceId: { in: involvedIds } },
@@ -355,9 +381,11 @@ export async function POST(req: NextRequest) {
 
     enqueued = await enqueueDeliveries(items);
   }
-
-  // ── Dispatch all due deliveries (fresh + retries from earlier ticks) ──
-  const { sent, failed, dead } = await dispatchDueDeliveries({ now });
+  } finally {
+    // ── Dispatch all due deliveries (fresh + retries from earlier ticks) ──
+    dispatched = await dispatchDueDeliveries({ now });
+  }
+  const { sent, failed, dead } = dispatched;
 
   console.log(
     `[push/send] utc=${utcTime} enqueued=${enqueued} sent=${sent} failed=${failed} dead=${dead}`,

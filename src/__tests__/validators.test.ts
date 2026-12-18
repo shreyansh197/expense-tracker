@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { generateRecoveryCodes } from "@/lib/server/totp";
 import {
   registerSchema,
   loginSchema,
@@ -6,6 +7,8 @@ import {
   refreshSchema,
   syncChangesSchema,
   syncCommitSchema,
+  verify2FASchema,
+  profileUpdateSchema,
   notificationPrefsSchema,
 } from "../lib/validators";
 
@@ -404,5 +407,46 @@ describe("notificationPrefsSchema", () => {
       budgetAlerts: true,
     };
     expect(notificationPrefsSchema.safeParse(legacy).success).toBe(true);
+  });
+});
+
+describe("undecrypted sync changes", () => {
+  it("refuses a change that still carries only an encrypted payload", () => {
+    const parsed = syncCommitSchema.safeParse({
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      mutations: [{
+        table: "expenses",
+        operation: "upsert",
+        id: "22222222-2222-4222-8222-222222222222",
+        data: { __enc: "enc:abc:def" },
+        idempotencyKey: "k1",
+      }],
+    });
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("verify2FASchema with real recovery codes", () => {
+  it("accepts every code generateRecoveryCodes() produces", () => {
+    for (const code of generateRecoveryCodes()) {
+      const parsed = verify2FASchema.safeParse({ challengeToken: "t", code });
+      expect(parsed.success).toBe(true);
+    }
+  });
+});
+
+describe("profileUpdateSchema avatar", () => {
+  const photo = "data:image/jpeg;base64," + "A".repeat(27_000); // about a 20 KB photo
+  it("accepts the photo the app actually uploads", () => {
+    expect(profileUpdateSchema.safeParse({ avatarUrl: photo }).success).toBe(true);
+  });
+  it("accepts an https address and null", () => {
+    expect(profileUpdateSchema.safeParse({ avatarUrl: "https://example.com/a.png" }).success).toBe(true);
+    expect(profileUpdateSchema.safeParse({ avatarUrl: null }).success).toBe(true);
+  });
+  it("refuses other schemes, svg, and oversized photos", () => {
+    expect(profileUpdateSchema.safeParse({ avatarUrl: "javascript:alert(1)" }).success).toBe(false);
+    expect(profileUpdateSchema.safeParse({ avatarUrl: "data:image/svg+xml;base64,AAAA" }).success).toBe(false);
+    expect(profileUpdateSchema.safeParse({ avatarUrl: "data:image/jpeg;base64," + "A".repeat(250_000) }).success).toBe(false);
   });
 });

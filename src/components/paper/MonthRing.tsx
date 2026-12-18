@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 
 /**
  * The mark: the month as a ring.
@@ -14,6 +14,8 @@ import type { CSSProperties } from "react";
  */
 
 export const RING = { cx: 50, cy: 50, r: 38, stroke: 10, dotR: 11 } as const;
+/** The clear space round today's dot, as on the icon (its outline, half of 4.5 at r 26, scaled to r 38). */
+export const RING_GAP = 3.3;
 
 function point(deg: number): [number, number] {
   const a = ((deg - 90) * Math.PI) / 180;
@@ -87,23 +89,38 @@ export function MonthRing({
 }) {
   const { solid, rest, dot } = ringPaths(p);
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true as const };
+  // Today's dot sits in a clear gap cut out of the ring, as on the app icon.
+  // The gap is a mask, not a paper-coloured outline: an outline shows as a
+  // dark disc wherever the paper behind it is not exactly --paper (grain,
+  // cards, the dock), which the icon never has.
+  const cut = `es-ring-cut-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const hasDot = today && p > 0 && p < 1;
+  const masked = hasDot ? `url(#${cut})` : undefined;
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" className={className} style={{ display: "block", overflow: "visible", ...style }} {...a11y}>
-      {rest && (
-        <path d={rest} fill="none" stroke="var(--ink-4)" strokeWidth={5.5} strokeLinecap="round" strokeDasharray="0.01 10.5" />
+      {hasDot && (
+        <defs>
+          <mask id={cut} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
+            <rect x="-20" y="-20" width="140" height="140" fill="#fff" />
+            <circle cx={dot[0]} cy={dot[1]} r={RING.dotR + RING_GAP} fill="#000" />
+          </mask>
+        </defs>
       )}
-      {solid && (
-        <path className={solidClass} d={solid} fill="none" stroke="var(--ink)" strokeWidth={RING.stroke} strokeLinecap="round" pathLength={1} />
-      )}
-      {today && p > 0 && p < 1 && (
+      <g mask={masked}>
+        {rest && (
+          <path d={rest} fill="none" stroke="var(--ink-4)" strokeWidth={5.5} strokeLinecap="round" strokeDasharray="0.01 10.5" />
+        )}
+        {solid && (
+          <path className={solidClass} d={solid} fill="none" stroke="var(--ink)" strokeWidth={RING.stroke} strokeLinecap="round" pathLength={1} />
+        )}
+      </g>
+      {hasDot && (
         <circle
           className={dotClass}
           cx={dot[0]}
           cy={dot[1]}
           r={RING.dotR}
           fill="var(--ink)"
-          stroke="var(--paper)"
-          strokeWidth={6}
           style={{ transformOrigin: `${dot[0]}px ${dot[1]}px` }}
         />
       )}

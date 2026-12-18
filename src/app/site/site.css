@@ -1,0 +1,1591 @@
+/*
+  The landing page (src/app/site), ported from the approved design. Everything
+  is prefixed `es-site-` and only exists on this page.
+
+  Palette: the design's tokens and nothing else, in ONE fixed two-tone design.
+  The page does not follow the device or the app's stored theme: class "dark"
+  on <html> changes nothing here (this file has no .dark rule). Light bands
+  sit on paper or surface; four dark bands (the problem, the numbers, a day,
+  the closing call) re-point the ink tokens to the on-dark ones inside their
+  own scope, so the same classes read correctly on both grounds. Cards inside
+  a dark band (the slip) re-point them back to light.
+    paper #eeeae1  surface #f7f4ec  ink #16150f  ink-2 #3f3c34  ink-3 #5b574d
+    rule #cfc8ba  rule-strong #8a8374  accent #B5654A  accent-deep #8B4A34
+    dark #1d1b16  on-dark #eeeae1  on-dark-2 #cfc8ba
+  On dark, small accent text uses the lighter #e0906f (the accent itself is
+  4.0:1 on dark, so it is for large figures and shapes only); hairlines are
+  rule-strong (4.6:1). The app icon keeps its own colours (Mark.tsx).
+  Rhythm: hero L, problem D, what you get L, numbers D, how it works L,
+  receipt L, day D, should I L, your data L, install L, questions L, close D.
+  Type: Archivo 700 only for display, Geist for text, Geist Mono for labels.
+  Nothing below 11px.
+
+  Motion: none in this file. There are no keyframes and no transitions.
+  All motion is GSAP and ScrollTrigger in gl/fx.ts, loaded on demand, and
+  it stands down for reduced motion. So this file is the finished still:
+  every receipt printed, every figure final, the HTML phones on their last
+  screen. That is what no script, no WebGL and reduced motion get.
+  will-change is never set. The rules at the end apply only while the WebGL
+  paper (.es-site-gl) or the 3D phone (.es-site-gl3d) is live; script puts
+  those classes on <html> and takes them off again.
+
+  Browsers, phones and iPads (see "Browsers, phones and iPads" at the end):
+  every newer feature here has a fallback written before it, or an
+  @supports guard, so Safari 14+, Firefox and Chromium all get a whole page.
+  Heights use svh/dvh/lvh after a plain vh fallback, never 100vh alone.
+*/
+
+/* Browsers without :has() (Firefox before 121, Safari before 15.4): the root
+   layout marks the landing page's <html> with data-surface="site". */
+html[data-surface="site"],
+html[data-surface="site"] body {
+  background: #eeeae1;
+}
+/* iOS Safari inflates text in landscape unless told not to (and on .es-site below). */
+html[data-surface="site"] {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html:has(.es-site),
+html:has(.es-site) body {
+  background: #eeeae1;
+  color-scheme: light;
+}
+
+.es-site {
+  --s-paper: #eeeae1;
+  --s-surface: #f7f4ec;
+  --s-ink: #16150f;
+  --s-ink-2: #3f3c34;
+  --s-ink-3: #5b574d;
+  --s-rule: #cfc8ba;
+  --s-rule-strong: #8a8374;
+  --s-accent: #b5654a;
+  --s-deep: #8b4a34;
+  --s-dark: #1d1b16;
+  --s-on-dark: #eeeae1;
+  --s-on-dark-2: #cfc8ba;
+  --s-on-dark-accent: #e0906f;
+  --s-pad: 40px;
+  --s-vpad: 88px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color-scheme: light;
+  background: #eeeae1;
+  color: var(--s-ink);
+  font-family: var(--font-geist), Geist, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/*
+  Safari before 16 has no overflow: clip, and overflow-x: hidden on .es-site
+  would stop "How it works" from pinning (sticky needs no scrolling box
+  between it and the page). So there the body clips sideways instead: the
+  body's overflow goes to the viewport, which keeps sticky working.
+*/
+@supports not (overflow: clip) {
+  html[data-surface="site"] body {
+    overflow-x: hidden;
+  }
+}
+/* Taps: no double-tap zoom wait on links, buttons and the sliders. */
+.es-site a,
+.es-site button,
+.es-site input {
+  touch-action: manipulation;
+}
+/* The dark bands: the ink tokens become the on-dark ones inside them. */
+.es-site-problem,
+.es-site-bandwrap,
+.es-site-day,
+.es-site-endwrap {
+  --s-paper: #1d1b16;
+  --s-surface: #1d1b16;
+  --s-ink: #eeeae1;
+  --s-ink-2: #cfc8ba;
+  --s-ink-3: #cfc8ba;
+  --s-rule: #8a8374;
+  --s-deep: #e0906f;
+  background: #1d1b16;
+  color: #eeeae1;
+}
+/* Cards inside a dark band stay light so they pop. */
+.es-site-slip {
+  --s-paper: #eeeae1;
+  --s-surface: #f7f4ec;
+  --s-ink: #16150f;
+  --s-ink-2: #3f3c34;
+  --s-ink-3: #5b574d;
+  --s-rule: #cfc8ba;
+  --s-deep: #8b4a34;
+  color: #16150f;
+}
+.es-site *,
+.es-site *::before,
+.es-site *::after {
+  box-sizing: border-box;
+}
+:where(.es-site) :is(h1, h2, h3, p, ol, ul) {
+  margin: 0;
+  padding: 0;
+}
+:where(.es-site) :is(ol, ul) {
+  list-style: none;
+}
+:where(.es-site) a {
+  color: inherit;
+  text-decoration: none;
+}
+.es-site :focus-visible {
+  outline: 2px solid var(--s-deep);
+  outline-offset: 3px;
+}
+.es-site-band :focus-visible,
+.es-site-end :focus-visible {
+  outline-color: var(--s-on-dark);
+}
+
+.es-site-d {
+  font-family: var(--font-archivo), Archivo, system-ui, sans-serif;
+  font-weight: 700;
+}
+.es-site-m {
+  font-family: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  font-weight: 500;
+}
+.es-site-tn,
+.es-site-m,
+[data-gl="count"] {
+  font-variant-numeric: tabular-nums;
+}
+.es-site-label {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--s-ink-3);
+  line-height: 1.4;
+}
+.es-site-label-2 {
+  color: var(--s-ink-2);
+}
+
+.es-site-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-left: var(--s-pad);
+  padding-right: var(--s-pad);
+}
+/* Clear of a notch or rounded corner in landscape, should the page ever use viewport-fit=cover (0 today). */
+@supports (padding: max(0px)) {
+  .es-site-wrap {
+    padding-left: max(var(--s-pad), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--s-pad), env(safe-area-inset-right, 0px));
+  }
+}
+.es-site-pad-y {
+  padding-top: var(--s-vpad);
+  padding-bottom: var(--s-vpad);
+}
+@media (max-width: 600px) {
+  .es-site {
+    --s-pad: 20px;
+    --s-vpad: 64px;
+  }
+}
+
+.es-site-skip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 60;
+  padding: 10px 14px;
+  background: var(--s-ink);
+  color: var(--s-paper);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.es-site-skip:focus {
+  transform: none;
+}
+
+/* type */
+.es-site-h1 {
+  margin: 18px 0 20px;
+  font-size: clamp(40px, 6vw, 64px);
+  line-height: 1;
+  letter-spacing: -2.5px;
+}
+.es-site-h2 {
+  margin: 14px 0;
+  font-size: clamp(30px, 5vw, 44px);
+  letter-spacing: -1.5px;
+  line-height: 1.05;
+  max-width: 720px;
+}
+.es-site-h2-xl {
+  margin: 16px 0 22px;
+  font-size: clamp(34px, 7vw, 60px);
+  line-height: 0.98;
+  letter-spacing: -2.5px;
+}
+.es-site-h3 {
+  margin-bottom: 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.es-site-lead {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--s-ink-2);
+  max-width: 560px;
+}
+@media (max-width: 600px) {
+  .es-site-h2 {
+    font-size: clamp(30px, 8.5vw, 40px);
+    letter-spacing: -1.2px;
+  }
+}
+
+/* buttons */
+.es-site-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.es-site-btn-sm {
+  min-height: 44px;
+  padding: 0 22px;
+  background: var(--s-ink);
+  color: var(--s-paper);
+  border-radius: 24px;
+  font-size: 15px;
+}
+.es-site-btn-lg {
+  min-height: 56px;
+  padding: 0 32px;
+  background: var(--s-ink);
+  color: var(--s-paper);
+  border-radius: 30px;
+  font-size: 17px;
+}
+.es-site-btn-xl {
+  min-height: 60px;
+  padding: 0 40px;
+  background: var(--s-on-dark);
+  color: #16150f;
+  border-radius: 32px;
+  font-size: 18px;
+}
+
+/* header */
+.es-site-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 88px;
+}
+.es-site-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.es-site-mark,
+.es-site-icon {
+  display: block;
+  flex: none;
+}
+.es-site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--s-ink-2);
+}
+.es-site-nl {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 600px) {
+  .es-site-nl {
+    display: none;
+  }
+}
+
+/* hero */
+.es-site-hero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  align-items: center;
+  padding-top: 48px;
+  padding-bottom: 88px;
+}
+.es-site-hero-copy {
+  flex: 1 1 500px;
+  min-width: 0;
+}
+.es-site-lede {
+  margin-bottom: 28px;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--s-ink-2);
+  max-width: 540px;
+}
+.es-site-try {
+  max-width: 540px;
+  padding: 22px 24px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-rule);
+  box-shadow: 0 1px 0 var(--s-rule);
+}
+.es-site-try-kicker {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+.es-site-try-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 15px;
+}
+.es-site-try-row + input {
+  margin-top: 0;
+}
+.es-site-try-row ~ .es-site-try-row {
+  margin-top: 6px;
+}
+.es-site-try-row output {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.es-site-try input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--s-ink);
+}
+.es-site-try-out {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--s-rule);
+  font-size: 14px;
+  color: var(--s-ink-2);
+}
+.es-site-try-fig {
+  font-size: 34px;
+  letter-spacing: -1px;
+  color: var(--s-ink);
+  white-space: nowrap;
+}
+.es-site-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 26px;
+}
+.es-site-plain {
+  color: var(--s-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+/* the example strip under the hero */
+.es-site-strip-wrap {
+  margin-top: -40px;
+  padding-bottom: 72px;
+}
+.es-site-hstrip {
+  display: block;
+  max-width: 540px;
+  padding: 14px 20px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-rule);
+  border-top: 2px dashed var(--s-rule-strong);
+  font-size: 14px;
+}
+.es-site-hstrip-head {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--s-ink-3);
+}
+.es-site-hstrip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--s-rule);
+  color: var(--s-ink-2);
+}
+.es-site-hstrip-total {
+  border-bottom: 0;
+  color: var(--s-ink);
+  font-weight: 600;
+}
+.es-site-fine {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--s-ink-3);
+}
+
+/* hero phone: three-quarter view, settles once on arrival */
+.es-site-stage {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+}
+.es-site-hp {
+  perspective: 1500px;
+  width: 420px;
+  height: 640px;
+  position: relative;
+}
+.es-site-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.es-site-phone {
+  position: absolute;
+  left: 60px;
+  top: 0;
+  width: 300px;
+  height: 620px;
+  background: var(--s-dark);
+  border-radius: 44px;
+  padding: 12px;
+  transform: rotateY(-7deg) rotateX(3deg);
+  transform-style: preserve-3d;
+  box-shadow: 30px 40px 60px rgba(22, 21, 15, 0.28);
+}
+.es-site-screen {
+  width: 100%;
+  height: 100%;
+  background: var(--s-paper);
+  border-radius: 34px;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.es-site-scr-kicker {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--s-ink-3);
+}
+.es-site-scr-amount {
+  margin-top: 16px;
+  font-size: 64px;
+  letter-spacing: -2.5px;
+  line-height: 1;
+}
+.es-site-scr-cap {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--s-ink-2);
+}
+.es-site-scr-rule {
+  display: block;
+  height: 1px;
+  background: var(--s-rule);
+  margin: 22px 0 4px;
+}
+.es-site-scr-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--s-surface);
+  font-size: 14px;
+}
+.es-site-scr-row-quiet {
+  color: var(--s-ink-3);
+}
+.es-site-scr-fill {
+  flex: 1;
+}
+.es-site-scr-log {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--s-ink);
+  color: var(--s-paper);
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .es-site-hp {
+    width: min(300px, 78vw);
+    height: 560px;
+  }
+  .es-site-phone {
+    left: 0;
+    width: 100%;
+    height: 540px;
+  }
+  .es-site-scr-amount {
+    font-size: 56px;
+  }
+}
+
+/* problem: dark */
+.es-site-problem {
+  position: relative;
+  overflow: hidden;
+}
+.es-site-problem-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 56px;
+  align-items: center;
+  padding-top: 110px;
+  padding-bottom: 110px;
+}
+.es-site-problem-copy {
+  flex: 1 1 440px;
+  min-width: 0;
+}
+.es-site-problem-copy .es-site-lead {
+  margin-bottom: 18px;
+  font-size: 19px;
+  max-width: 520px;
+}
+.es-site-lead-ink {
+  margin-bottom: 0 !important;
+  color: var(--s-ink) !important;
+}
+.es-site-slip {
+  flex: 1 1 400px;
+  min-width: 0;
+  max-width: 520px;
+  position: relative;
+  padding: 26px 28px;
+  background: var(--s-surface);
+  transform: rotate(-1.2deg);
+  box-shadow: 0 24px 48px rgba(22, 21, 15, 0.16);
+}
+.es-site-slip-head {
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--s-ink);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--s-ink-3);
+}
+.es-site-slip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px dashed var(--s-rule);
+  font-size: 15px;
+}
+.es-site-slip-ask {
+  padding-top: 16px;
+  font-size: 13px;
+  color: var(--s-ink-3);
+}
+.es-site-slip-answer {
+  font-size: 30px;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  color: var(--s-deep);
+  transform-origin: left;
+}
+@media (max-width: 600px) {
+  .es-site-problem-in {
+    padding-top: 72px;
+    padding-bottom: 72px;
+    gap: 40px;
+  }
+  .es-site-slip {
+    padding: 22px 20px;
+  }
+  .es-site-slip-row {
+    font-size: 14px;
+  }
+  .es-site-slip-answer {
+    font-size: 26px;
+  }
+}
+
+/* what you get: surface, perforated top edge */
+.es-site-get {
+  position: relative;
+  background: var(--s-surface);
+}
+.es-site-get::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 16px;
+  background: radial-gradient(circle at 8px 16px, var(--s-dark) 7px, transparent 7.5px) 0 0 / 16px 16px repeat-x;
+}
+.es-site-get-in {
+  padding-top: 56px;
+  padding-bottom: 96px;
+}
+.es-site-get-head {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--s-rule);
+}
+.es-site-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  align-items: baseline;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--s-rule);
+}
+.es-site-row-n {
+  flex: 0 0 40px;
+  font-size: 14px;
+  color: var(--s-deep);
+}
+.es-site-row-title {
+  flex: 1 1 380px;
+  min-width: 0;
+  font-size: clamp(28px, 5vw, 40px);
+  letter-spacing: -1.4px;
+  line-height: 1.05;
+}
+.es-site-row-body {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--s-ink-2);
+}
+@media (max-width: 600px) {
+  .es-site-get-in {
+    padding-bottom: 56px;
+  }
+  .es-site-row {
+    gap: 6px 16px;
+    padding: 22px 0;
+  }
+}
+
+/* the numbers band: dark, full width */
+.es-site-bandwrap {
+  padding: 0;
+}
+.es-site-band {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 88px var(--s-pad);
+}
+.es-site-band-label {
+  color: var(--s-on-dark-2);
+}
+.es-site-sum {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 28px;
+  align-items: flex-end;
+}
+/* No min-width: 0 here: each figure keeps its own width, so between 900px and
+   ~1100px (iPad Pro 13 portrait, a phone held sideways) the row wraps instead
+   of the figures running into each other. */
+.es-site-sum li {
+  flex: 1 1 170px;
+  padding: 0 18px;
+}
+.es-site-sum li:first-child {
+  padding-left: 0;
+}
+.es-site-sum li:last-child {
+  padding-right: 0;
+}
+.es-site-sum-fig {
+  display: block;
+  font-size: clamp(32px, 6vw, 40px);
+  line-height: 1;
+  letter-spacing: -2px;
+  white-space: nowrap;
+}
+.es-site-sum-result .es-site-sum-fig {
+  color: var(--s-accent);
+}
+.es-site-count {
+  display: inline-block;
+  text-align: left;
+}
+.es-site-sum-cap {
+  display: block;
+  margin-top: 10px;
+  font-size: 16px;
+  color: var(--s-on-dark-2);
+}
+@media (max-width: 900px) {
+  .es-site-sum li {
+    flex: 1 1 100%;
+    padding: 10px 0;
+  }
+}
+
+/* how it works: paper */
+.es-site-how {
+  background: var(--s-paper);
+  padding: 104px 0 40px;
+}
+.es-site-how-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 56px;
+  margin-top: 20px;
+}
+.es-site-how-col {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+/*
+  The pinned phone must fit the screen, whatever the screen: --s-k (set by
+  the height steps below) scales it, and the box with it. The 3D phone
+  (gl/phoneScene.ts) fits whatever box it is in, so it follows.
+*/
+.es-site-stk {
+  position: sticky;
+  top: 60px;
+  top: clamp(16px, 8vh, 60px);
+  top: clamp(16px, 8svh, 60px);
+  height: 660px;
+  height: calc(620px * var(--s-k, 1) + 40px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.es-site-persp {
+  perspective: 1600px;
+  transform: scale(var(--s-k, 1));
+  transform-origin: 50% 0;
+}
+.es-site-sphone {
+  width: 300px;
+  height: 620px;
+  background: var(--s-dark);
+  border-radius: 44px;
+  padding: 12px;
+  box-shadow: 24px 36px 56px rgba(22, 21, 15, 0.26);
+}
+.es-site-sscreen {
+  position: relative;
+  width: 276px;
+  height: 596px;
+  background: var(--s-paper);
+  border-radius: 34px;
+  overflow: hidden;
+}
+.es-site-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 828px;
+  height: 596px;
+  transform: translate3d(-552px, 0, 0);
+}
+.es-site-pane {
+  position: absolute;
+  top: 0;
+  width: 276px;
+  height: 596px;
+  padding: 30px 22px;
+  background: var(--s-paper);
+}
+.es-site-pane-1 {
+  left: 0;
+}
+.es-site-pane-2 {
+  left: 276px;
+}
+.es-site-pane-3 {
+  left: 552px;
+}
+.es-site-pane-q {
+  margin: 12px 0;
+  font-size: 28px;
+  line-height: 1.1;
+}
+.es-site-field {
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-ink);
+  border-radius: 10px;
+  font-size: 18px;
+}
+.es-site-typed {
+  margin-left: 6px;
+}
+.es-site-pane-work {
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--s-ink-3);
+}
+.es-site-caret {
+  width: 2px;
+  height: 22px;
+  background: var(--s-ink);
+  margin-left: 2px;
+  opacity: 0;
+}
+.es-site-pane-btn {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 26px;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--s-surface);
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.es-site-tap {
+  position: absolute;
+  right: 30px;
+  top: 14px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(139, 74, 52, 0.45);
+  opacity: 0;
+}
+.es-site-prow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 0;
+  border-bottom: 1px dashed var(--s-rule);
+  font-size: 15px;
+}
+.es-site-prow small {
+  display: block;
+  font-size: 12px;
+  color: var(--s-ink-3);
+}
+.es-site-prow-total {
+  border-bottom: 0;
+  font-size: 14px;
+  color: var(--s-ink-2);
+}
+.es-site-ringbox {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  margin: 34px auto 0;
+}
+.es-site-ringbox svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.es-site-ringtext {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.es-site-ringnum {
+  min-width: 110px;
+  text-align: center;
+  font-size: 32px;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+.es-site-ringcap {
+  max-width: 100px;
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--s-ink-2);
+}
+.es-site-note {
+  margin-top: 22px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--s-ink-3);
+  border-bottom: 1px dashed var(--s-rule);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--s-ink-2);
+}
+.es-site-steps {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.es-site-step {
+  min-height: 520px;
+  padding-top: 90px;
+}
+.es-site-step-n {
+  display: block;
+  font-size: 72px;
+  line-height: 1;
+  color: var(--s-ink-3);
+}
+.es-site-step-n-on {
+  color: var(--s-deep);
+}
+.es-site-step-title {
+  margin: 14px 0 8px;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+.es-site-step p {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--s-ink-2);
+  max-width: 440px;
+}
+@media (max-width: 900px) {
+  .es-site-stk {
+    position: static;
+    height: auto;
+    height: calc(620px * var(--s-k, 1) + 24px);
+    padding-bottom: 12px;
+  }
+  .es-site-step {
+    min-height: 0;
+    padding-top: 28px;
+  }
+  .es-site-how-col,
+  .es-site-steps {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 600px) {
+  .es-site-how {
+    padding-top: 72px;
+  }
+  .es-site-how-grid {
+    gap: 24px;
+  }
+}
+
+/*
+  Short screens: a phone held sideways, an iPad in landscape with Safari's
+  bars, a small laptop window. The phones scale to the height (the media
+  height is the layout viewport, which in iOS Safari already leaves out the
+  toolbars). Under 560px tall the story stops pinning and stacks, as on a
+  narrow screen (gl/storyFrame.ts STORY_SHORT, the same number).
+*/
+@media (max-height: 860px) {
+  .es-site {
+    --s-k: 0.9;
+  }
+}
+@media (max-height: 760px) {
+  .es-site {
+    --s-k: 0.8;
+  }
+}
+@media (max-height: 660px) {
+  .es-site {
+    --s-k: 0.68;
+  }
+}
+@media (max-height: 559px) {
+  .es-site {
+    --s-k: 0.58;
+  }
+}
+@media (max-height: 460px) {
+  .es-site {
+    --s-k: 0.5;
+  }
+}
+@media (max-height: 380px) {
+  .es-site {
+    --s-k: 0.44;
+  }
+}
+@media (min-width: 901px) and (max-height: 559px) {
+  .es-site-stk {
+    position: static;
+    height: calc(620px * var(--s-k, 1) + 24px);
+    padding-bottom: 12px;
+  }
+  .es-site-step {
+    min-height: 0;
+    padding-top: 28px;
+  }
+  .es-site-how-col,
+  .es-site-steps {
+    flex: 1 1 100%;
+  }
+}
+/* A phone or tablet held sideways: a tighter header and hero, and a hero phone that fits the height. */
+@media (orientation: landscape) and (max-height: 559px) {
+  .es-site-top {
+    min-height: 68px;
+  }
+  .es-site-hero {
+    padding-top: 16px;
+    padding-bottom: 56px;
+  }
+  .es-site-how {
+    padding-top: 64px;
+  }
+}
+@media (min-width: 601px) and (max-height: 559px) {
+  .es-site-hp {
+    width: calc(420px * var(--s-k, 1));
+    height: calc(640px * var(--s-k, 1));
+  }
+  .es-site-rig {
+    width: 420px;
+    height: 640px;
+    transform: scale(var(--s-k, 1));
+    transform-origin: 0 0;
+  }
+}
+
+/* the receipt: surface */
+.es-site-ridge {
+  background: var(--s-surface);
+}
+.es-site-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 56px;
+  align-items: center;
+  padding-top: 88px;
+  padding-bottom: 88px;
+}
+.es-site-split-copy {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+.es-site-split-fig {
+  flex: 1 1 480px;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.es-site-receipt {
+  width: 100%;
+  max-width: 460px;
+  padding: 22px 26px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-rule);
+  box-shadow: 0 18px 30px rgba(22, 21, 15, 0.12);
+  transform: rotate(-1.2deg);
+}
+.es-site-rc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--s-ink-3);
+}
+.es-site-rc-sort {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.es-site-rc-sort span {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--s-rule);
+  font-size: 13px;
+}
+.es-site-rc-sort .es-site-rc-on {
+  background: var(--s-ink);
+  color: var(--s-paper);
+  border-color: var(--s-ink);
+  font-weight: 600;
+}
+.es-site-rc-day {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 0 6px;
+  border-bottom: 1px dashed var(--s-ink-3);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--s-ink-3);
+}
+.es-site-rc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  font-size: 15px;
+}
+.es-site-rc-row small {
+  font-size: 13px;
+  color: var(--s-ink-3);
+}
+@media (max-width: 600px) {
+  .es-site-split {
+    padding-top: 64px;
+    padding-bottom: 64px;
+    gap: 36px;
+  }
+  .es-site-receipt {
+    padding: 18px 18px;
+  }
+}
+
+/* a day with it: dark */
+.es-site-day {
+  position: relative;
+}
+.es-site-tls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 44px;
+}
+.es-site-tl {
+  flex: 1 1 200px;
+  min-width: 0;
+  position: relative;
+  padding: 22px 20px 0 0;
+  border-top: 2px solid var(--s-ink);
+}
+.es-site-tl-node {
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--s-deep);
+}
+.es-site-tl-when {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--s-ink-3);
+}
+.es-site-tl-title {
+  margin: 8px 0 6px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.es-site-tl p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--s-ink-2);
+}
+@media (max-width: 600px) {
+  .es-site-tls {
+    margin-top: 32px;
+  }
+  .es-site-tl {
+    flex: 1 1 100%;
+    border-top: 0;
+    border-left: 2px solid var(--s-ink);
+    padding: 0 0 28px 22px;
+  }
+  .es-site-tl-node {
+    left: -7px;
+    top: 2px;
+  }
+  .es-site-tl-when {
+    margin-top: 0;
+  }
+}
+
+/* should I: paper */
+.es-site-wish {
+  background: var(--s-paper);
+}
+.es-site-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 40px;
+}
+.es-site-ask {
+  flex: 1 1 260px;
+  min-width: 0;
+  position: relative;
+  display: block;
+  padding: 22px;
+  background: var(--s-surface);
+  color: var(--s-ink);
+  border: 1px solid var(--s-ink);
+}
+.es-site-ask-over {
+  color: var(--s-deep);
+}
+.es-site-ask > span {
+  display: block;
+}
+.es-site-ask-stamp {
+  width: -moz-fit-content;
+  width: fit-content;
+  font-size: 12px;
+  letter-spacing: 2px;
+  /* a stamp lands from 2.2x: pivot near its left so it never reaches past the card */
+  transform-origin: 20% 50%;
+}
+.es-site-ask-item {
+  margin: 14px 0 4px;
+  font-size: 28px;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  padding-right: 70px;
+}
+.es-site-ask-price {
+  font-size: 15px;
+}
+.es-site-ask-sentence {
+  margin-top: 12px;
+  font-size: 15px;
+}
+.es-site-fold {
+  position: absolute;
+  right: 20px;
+  top: 18px;
+  width: 78px;
+  height: 62px;
+}
+.es-site-fold svg {
+  display: block;
+}
+
+/* your data: surface */
+.es-site-keeps {
+  background: var(--s-surface);
+}
+.es-site-keeps-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  margin-top: 36px;
+}
+.es-site-keeps-cols > div {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.es-site-keeps-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--s-ink);
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--s-ink-3);
+}
+.es-site-keeps-cols li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--s-rule);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.es-site-keeps-more {
+  margin-top: 22px;
+  max-width: 640px;
+  font-size: 14px;
+  color: var(--s-ink-3);
+}
+.es-site-keeps-more a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.es-site-keeps-bank {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--s-rule);
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--s-ink-2);
+}
+.es-site-keeps-bank b {
+  color: var(--s-ink);
+}
+@media (max-width: 600px) {
+  .es-site-keeps-cols {
+    gap: 32px;
+  }
+}
+
+/* install: paper */
+.es-site-install {
+  background: var(--s-paper);
+  border-top: 1px solid var(--s-rule);
+  border-bottom: 1px solid var(--s-rule);
+}
+.es-site-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  margin-bottom: 4px;
+}
+.es-site-offline .es-site-lead {
+  flex: 1 1 280px;
+  margin-bottom: 0;
+}
+.es-site-offline-art {
+  flex: none;
+  display: block;
+}
+.es-site-icon {
+  margin-bottom: 22px;
+}
+.es-site-install .es-site-lead {
+  margin-bottom: 20px;
+}
+.es-site-host {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 6px 18px;
+  margin-bottom: 36px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-rule-strong);
+  font-family: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.es-site-host-tag {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--s-ink-3);
+}
+.es-site-install-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px;
+}
+.es-site-install-grid > div {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+.es-site-install-steps {
+  list-style: decimal;
+  padding-left: 20px;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--s-ink-2);
+}
+
+/* questions: surface */
+.es-site-faq {
+  background: var(--s-surface);
+  padding: 96px 0 40px;
+}
+.es-site-qas {
+  margin-top: 22px;
+  border-top: 1px solid var(--s-ink);
+  max-width: 860px;
+}
+.es-site-qa {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--s-rule);
+}
+.es-site-qa h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.es-site-qa p {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--s-ink-2);
+}
+@media (max-width: 600px) {
+  .es-site-faq {
+    padding-top: 64px;
+  }
+}
+
+/* the closing call: dark, full width */
+.es-site-endwrap {
+  padding: 0;
+}
+.es-site-end {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 96px var(--s-pad);
+  color: var(--s-on-dark);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  justify-content: space-between;
+  align-items: center;
+}
+.es-site-end-title {
+  font-size: clamp(34px, 7vw, 48px);
+  letter-spacing: -2px;
+  line-height: 1;
+}
+@media (max-width: 600px) {
+  .es-site-end {
+    padding: 64px var(--s-pad);
+  }
+}
+
+/* footer */
+.es-site-foot {
+  border-top: 1px solid var(--s-rule);
+  background: var(--s-paper);
+  font-size: 14px;
+  color: var(--s-ink-2);
+}
+.es-site-foot-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  justify-content: space-between;
+  padding-top: 28px;
+  padding-bottom: 40px;
+}
+.es-site-foot-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.es-site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.es-site-foot nav a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+/* ── the WebGL paper and the 3D phone (src/app/site/gl), only while live ── */
+
+/* The paper canvas: fixed behind everything, never in the way. */
+/* 100lvh: the largest the viewport gets on a phone, so no strip shows under it as the address bar hides, and its size does not change while scrolling (100vh before it for older browsers; the same thing there). */
+.es-site-gl-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  display: block;
+  pointer-events: none;
+}
+/*
+  The canvas sits at z-index -1, above <html>'s paper but below every
+  block's own ground. While it is live, the light grounds let it through:
+  body, the page and the paper bands go clear, and the surface bands become
+  a surface veil, so they stay a step lighter than paper. The dark bands,
+  cards, receipts and phones stay opaque. The shader's base is exactly
+  #eeeae1 and it never darkens past 2% (gl/paperShader.ts), so every
+  contrast figure in landing.contract.test.ts still holds.
+*/
+html.es-site-gl body,
+html.es-site-gl .es-site,
+html.es-site-gl .es-site-how,
+html.es-site-gl .es-site-wish,
+html.es-site-gl .es-site-install,
+html.es-site-gl .es-site-foot {
+  background: transparent;
+}
+html.es-site-gl .es-site-get,
+html.es-site-gl .es-site-ridge,
+html.es-site-gl .es-site-keeps,
+html.es-site-gl .es-site-faq {
+  background: color-mix(in srgb, var(--s-surface) 82%, transparent);
+}
+/* No color-mix() (Safari before 16.2, Firefox before 113): the same veil as rgba (surface #f7f4ec at 82%). */
+@supports not (background: color-mix(in srgb, red 50%, transparent)) {
+  html.es-site-gl .es-site-get,
+  html.es-site-gl .es-site-ridge,
+  html.es-site-gl .es-site-keeps,
+  html.es-site-gl .es-site-faq {
+    background: rgba(247, 244, 236, 0.82);
+  }
+}
+
+/* The 3D phone's canvas fills the HTML phone's box; the HTML phone in that box steps aside. */
+/* It reaches 64px past the box on every side so the phone's soft shadow is never cut. */
+.es-site-phone3d {
+  position: absolute;
+  left: -64px;
+  top: -64px;
+  width: calc(100% + 128px);
+  height: calc(100% + 128px);
+  display: block;
+  pointer-events: none;
+}
+html.es-site-gl3d .es-site-host3d :is(.es-site-rig, .es-site-persp) {
+  visibility: hidden;
+}
+@media (max-width: 900px), (max-height: 559px) {
+  html.es-site-gl3d .es-site-stk.es-site-host3d {
+    position: relative;
+  }
+}
+
+/* Ink accents (gl/ink.ts): one aria-hidden stroke beside the marked words. */
+.es-site-ink-host {
+  position: relative;
+}
+.es-site-ink {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--s-accent);
+}
+.es-site-problem .es-site-ink,
+.es-site-endwrap .es-site-ink {
+  color: var(--s-on-dark-accent);
+}
+.es-site-ink path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.es-site-ink-check path {
+  stroke-width: 2.2;
+}

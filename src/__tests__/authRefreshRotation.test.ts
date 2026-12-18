@@ -74,12 +74,24 @@ test("a just-rotated token is honoured within the grace window", async () => {
   expect(mockPrisma.session.updateMany).not.toHaveBeenCalled();
 });
 
-test("an old token replayed after the grace ends every session of that person", async () => {
+test("an old token replayed after the grace ends only that session", async () => {
   mockPrisma.session.findFirst.mockResolvedValueOnce(null);
   mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([{ session_id: "s1", rotated_at: new Date(Date.now() - 10 * 60_000) }]);
-  mockPrisma.session.findUnique.mockResolvedValueOnce({ userId: "u1" });
-  mockPrisma.session.updateMany.mockResolvedValueOnce({ count: 3 });
+  mockPrisma.session.updateMany.mockResolvedValueOnce({ count: 1 });
   const res = await POST(post());
   expect(res.status).toBe(401);
-  expect(mockPrisma.session.updateMany).toHaveBeenCalledWith({ where: { userId: "u1", revokedAt: null }, data: { revokedAt: expect.any(Date) } });
+  expect(mockPrisma.session.updateMany).toHaveBeenCalledTimes(1);
+  expect(mockPrisma.session.updateMany).toHaveBeenCalledWith({ where: { id: "s1", revokedAt: null }, data: { revokedAt: expect.any(Date) } });
+});
+
+test("a signed-out device waking up with a revoked token does not sign anyone else out", async () => {
+  // No live session, no rotation record: the token belongs to a session the
+  // person ended on purpose from another device.
+  mockPrisma.session.findFirst.mockResolvedValue(null);
+  mockPrisma.$queryRawUnsafe.mockResolvedValueOnce([]);
+  const res = await POST(post());
+  expect(res.status).toBe(401);
+  expect(mockPrisma.session.updateMany).not.toHaveBeenCalled();
+  // The dead cookie is cleared so the device stops retrying it.
+  expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
 });

@@ -10,6 +10,7 @@ import {
   resolveMonthBudget,
   roughly,
 } from "@/lib/notificationDigest";
+import { getMonthSpine } from "@/lib/monthModel";
 import { readFileSync } from "fs";
 import { join } from "path";
 import type { Expense, RecurringExpense } from "@/types";
@@ -152,9 +153,17 @@ describe("scheduled messages", () => {
   test("morning: the Month screen's per-day figure; silent once over", () => {
     const ok = buildMonthPicture({ expenses: steady(1000, 14), recurring: [], budget: 40000, month: 12, year: 2026, now: new Date(2026, 11, 15, 9) });
     const m = composeMorning(ok, new Date(2026, 11, 15, 9), "INR")!;
-    expect(m.title).toBe(`₹${(Math.round(ok.spine.freePerDay)).toLocaleString("en-IN")} is yours today`);
+    expect(m.title).toBe(`₹${Math.floor(ok.spine.freePerDay).toLocaleString("en-IN")} is yours today`);
     const over = buildMonthPicture({ expenses: steady(3000, 14), recurring: [], budget: 40000, month: 12, year: 2026, now: new Date(2026, 11, 15, 9) });
     expect(composeMorning(over, new Date(2026, 11, 15, 9), "INR")).toBeNull();
+  });
+
+  test("morning: the figure is rounded down, the same as Today (24,516.13 over 20 days is 1,225, not 1,226)", () => {
+    const base = buildMonthPicture({ expenses: steady(1000, 14), recurring: [], budget: 40000, month: 12, year: 2026, now: new Date(2026, 11, 15, 9) });
+    const spine = getMonthSpine(41516.13, 0, 17000, 20);
+    expect(spine.freePerDay).toBeGreaterThan(1225.5);
+    const m = composeMorning({ ...base, spine }, new Date(2026, 11, 15, 9), "INR")!;
+    expect(m.title).toBe("₹1,225 is yours today");
   });
 
   test("bills: due tomorrow across a month end, skipping logged ones", () => {

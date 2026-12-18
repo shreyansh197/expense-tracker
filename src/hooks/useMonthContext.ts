@@ -2,9 +2,11 @@
 
 import { useMemo } from "react";
 import { useSettings } from "@/hooks/useSettings";
+import { useUIStore } from "@/stores/uiStore";
 import { useHistoricalData } from "@/hooks/useHistoricalData";
 import { buildMonthPicture, resolveMonthBudget, type MonthPicture } from "@/lib/notificationDigest";
 import { typicalMonthlySurplus, type MonthContext } from "@/lib/wishlist";
+import { spentTodayByHand, todayFigures } from "@/lib/todayNumber";
 
 /**
  * The month you are living in, as the affordability check needs it: what is
@@ -20,7 +22,7 @@ export function useMonthContext(): { ctx: MonthContext | null; picture: MonthPic
   const month = now.getMonth() + 1;
   const year = now.getFullYear();
   const hist = useHistoricalData(month, year, 6);
-  const dayKey = now.getDate();
+  const dayKey = useUIStore((s) => s.dayKey);
 
   return useMemo(() => {
     const budget = resolveMonthBudget(settings, month, year);
@@ -37,8 +39,21 @@ export function useMonthContext(): { ctx: MonthContext | null; picture: MonthPic
     const past = hist.months
       .filter((m) => !(m.month === month && m.year === year))
       .map((m) => ({ budget: resolveMonthBudget(settings, m.month, m.year), total: m.total, count: m.count }));
+    // Today as the Today screen works it out, so "Should I?" shows the same number.
+    const day = new Date().getDate();
+    const daysCounted = new Date(year, month, 0).getDate() - day + 1;
+    const free = picture.spine.headroom;
+    const figures = todayFigures(free, spentTodayByHand(expenses, day, month, year), daysCounted);
     return {
-      ctx: { spine: picture.spine, forecast: picture.forecast, month, year, typicalMonthlySurplus: typicalMonthlySurplus(past) },
+      ctx: {
+        spine: picture.spine,
+        forecast: picture.forecast,
+        month,
+        year,
+        typicalMonthlySurplus: typicalMonthlySurplus(past),
+        firstMonth: !past.some((m) => m.count > 0),
+        today: { left: figures.left, free, daysCounted },
+      },
       picture,
       loading: false,
     };

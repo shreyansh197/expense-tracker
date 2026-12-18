@@ -58,12 +58,30 @@ export function isSeeded(userId: string | null = _currentUserId): boolean {
   }
 }
 
+const _seededWaiters = new Set<() => void>();
+
 export function markSeeded(userId: string | null = _currentUserId) {
   try {
     localStorage.setItem(seededKey(userId), "1");
   } catch {
     /* ignore */
   }
+  _seededWaiters.forEach((fn) => fn());
+}
+
+/** Resolves true once this phone is seeded, false if that takes longer than timeoutMs. */
+export function waitForSeeded(timeoutMs: number): Promise<boolean> {
+  if (isSeeded()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = (ok: boolean) => {
+      clearTimeout(timer);
+      _seededWaiters.delete(onSeeded);
+      resolve(ok);
+    };
+    const onSeeded = () => done(true);
+    const timer = setTimeout(() => done(false), timeoutMs);
+    _seededWaiters.add(onSeeded);
+  });
 }
 
 export function readUnseededPatch(userId: string | null = _currentUserId): Partial<UserSettings> {
@@ -134,7 +152,7 @@ export function _notify() {
 
 export function _setShared(next: UserSettings) {
   if (next.salary !== _settings.salary) {
-    console.log(`[settings] salary changed: ${_settings.salary} → ${next.salary} (updatedAt=${next.updatedAt})`);
+    console.log(`[settings] salary changed (updatedAt=${next.updatedAt})`);
   }
   // Fill only truly-missing fields from DEFAULT_SETTINGS (undefined/null), preserving
   // all fields present in `next` including optional ones.
@@ -217,7 +235,7 @@ if (typeof window !== "undefined") {
     const userId = authState?.user?.id ?? null;
     _currentUserId = userId;
     const local = loadSettings(userId);
-    console.log(`[settings:init] userId=${userId?.slice(0,8) ?? 'null'} local.salary=${local.salary} local.updatedAt=${local.updatedAt}`);
+    console.log(`[settings:init] userId=${userId?.slice(0,8) ?? 'null'} local.updatedAt=${local.updatedAt}`);
     _setShared(local);
   } catch {
     const local = loadSettings(null);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Stamp } from "@/components/paper/Stamp";
 import { Btn, Said } from "@/components/you/parts";
 import { useWishlist } from "@/hooks/useWishlist";
@@ -74,6 +74,9 @@ function WishSlipFor({ formatCurrency }: { formatCurrency: (n: number) => string
   const [typed, setTyped] = useState("");
   const [forId, setForId] = useState<string | null>(null);
   const fieldId = useId();
+  // One tap buys once: ignore a second tap while the first is still logging.
+  const buying = useRef(false);
+  const [busy, setBusy] = useState(false);
   const { symbol } = useCurrency();
 
   const shown = useMemo(() => {
@@ -196,7 +199,11 @@ function WishSlipFor({ formatCurrency }: { formatCurrency: (n: number) => string
                 <Btn
                   small
                   kind="ink"
+                  disabled={busy}
                   onClick={async () => {
+                    if (buying.current) return;
+                    buying.current = true;
+                    setBusy(true);
                     const ids = getAllCategories(settings.customCategories, settings.hiddenDefaults).map((c) => c.id);
                     try {
                       await addExpense({ category: wishCategory(ready, ids), amount: ready.amount, remark: ready.name, day: now.getDate(), month, year });
@@ -205,6 +212,9 @@ function WishSlipFor({ formatCurrency }: { formatCurrency: (n: number) => string
                       setTimeout(() => setSaid(null), 3600);
                     } catch (err) {
                       setSaid(err instanceof Error ? err.message : "Could not log it.");
+                    } finally {
+                      buying.current = false;
+                      setBusy(false);
                     }
                   }}
                 >

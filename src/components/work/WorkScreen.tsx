@@ -18,7 +18,7 @@ import { Btn, Expand, Said, Sheet, Slip } from "@/components/you/parts";
 import { Stamp } from "@/components/paper/Stamp";
 import { LedgerFormSheet } from "./WorkForms";
 import { WorkBoard } from "./WorkBoard";
-import { useStandingDock } from "@/hooks/useLayoutTier";
+import { useShortLandscape, useStandingDock } from "@/hooks/useLayoutTier";
 import { usePageEnter } from "@/components/paper/usePageEnter";
 import "@/components/paper/paper.css";
 
@@ -43,6 +43,9 @@ export function WorkScreen() {
 
   /** An iPad wide enough for the standing dock: the board. */
   const standing = useStandingDock();
+  /** A phone held sideways has the standing dock but no room for the board's
+      four tall columns: it keeps the slips, two-up. */
+  const short = useShortLandscape();
   const [adding, setAdding] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function WorkScreen() {
   }, []);
 
   const shell = (children: React.ReactNode, board = false) => (
-    <div className="es-home" style={{ minHeight: "100dvh", background: "var(--paper)" }}>
+    <div className="es-home" style={{ minHeight: "100dvh", backgroundColor: "var(--paper)" }}>
       <div
         // In iPad portrait the slips go two-up (paper.css, es-work-list).
         className={board ? enter : `${enter} es-work-list`}
@@ -170,7 +173,7 @@ export function WorkScreen() {
     setSaid(`${l.name} is settled.`);
   };
 
-  if (standing) {
+  if (standing && !short) {
     return shell(
       <>
         <WorkBoard
@@ -195,22 +198,31 @@ export function WorkScreen() {
 
   return shell(
     <>
-      <Slip pad="16px 16px 14px">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <p className="es-grp" style={{ margin: 0 }}>
-            Owed to you
-          </p>
-          <p className="es-grp" style={{ margin: 0, color: late.length ? "var(--over)" : "var(--ink-4)" }}>
-            {sum.open.length + sum.late.length} open{late.length ? ` · ${late.length} late` : ""}
-          </p>
-        </div>
-        <p className="es-display" style={{ fontSize: 40, lineHeight: 1.05, margin: "6px 0 0" }}>
+      {/* The one big figure of this screen, on the paper as its header, as
+          on You: what is still owed to you. */}
+      <div className="es-fade" style={{ padding: "0 4px", margin: "2px 0 4px" }}>
+        <p className="es-mono" style={{ margin: 0, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", color: "var(--ink-3)" }}>
+          Owed to you
+        </p>
+        <p className="es-display" style={{ margin: "4px 0 0", fontSize: 56, lineHeight: 1, letterSpacing: "-1.6px" }}>
           {formatCurrency(sum.owed)}
         </p>
+        <p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.4, color: "var(--ink-3)" }}>
+          {sum.open.length + sum.late.length} open
+          {late.length ? (
+            <span style={{ color: "var(--over)" }}>{` · ${late.length} late`}</span>
+          ) : null}
+          {nextDue ? ` · ${nextDue}` : ""}
+        </p>
+      </div>
 
+      <Slip pad="14px 16px 14px">
+        <p className="es-grp" style={{ margin: 0 }}>
+          Came in, last six months
+        </p>
         {/* Six months of what came in. Bars, not a chart: one glance says
             whether this month is a good one, and nothing here needs an axis. */}
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 54, marginTop: 16 }} aria-label={`Collected this month: ${formatCurrency(sum.thisMonth)}`} role="img">
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 54, marginTop: 12 }} aria-label={`Collected this month: ${formatCurrency(sum.thisMonth)}`} role="img">
           {sum.months.map((m, i) => {
             const now = i === sum.months.length - 1;
             const h = m.total > 0 ? Math.max(4, (40 * m.total) / peak) : 2;
@@ -233,12 +245,11 @@ export function WorkScreen() {
             );
           })}
         </div>
-        <p style={{ fontSize: 12, color: "var(--ink-3)", margin: "10px 0 0" }}>
+        <p style={{ fontSize: 13.5, color: "var(--ink-3)", margin: "10px 0 0" }}>
           <span className="es-mono" style={{ color: "var(--ink)" }}>
             {formatCurrency(sum.thisMonth)}
           </span>{" "}
           came in this month
-          {nextDue ? ` · ${nextDue}` : ""}
         </p>
       </Slip>
 
@@ -308,7 +319,7 @@ function LedgerRow({ ledger, received = 0, settled }: { ledger: Ledger; received
       <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ledger.name}</span>
-          <span style={{ display: "block", fontSize: 11.5, marginTop: 2, color: late ? "var(--over)" : "var(--ink-3)" }}>
+          <span style={{ display: "block", fontSize: 12, marginTop: 2, color: late ? "var(--over)" : "var(--ink-3)" }}>
             {settled ? (ledger.status === "cancelled" ? "Called off" : "Settled") : dueLabel(due, ledger.dueDate)}
           </span>
         </span>

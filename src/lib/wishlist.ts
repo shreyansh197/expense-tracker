@@ -16,6 +16,7 @@ import type { WishItem } from "@/types";
 import { canAfford, type AffordAnswer, type AffordInput } from "./affordability";
 import { fromMinor, subMoney, sumMoney, toMinor } from "./money";
 import { keyWords } from "./wishSavings";
+import { fallbackCategory } from "./categories";
 
 export type Fold = "go" | "wait" | "over";
 
@@ -107,18 +108,38 @@ export function verdictWords(
       ? ["You would be left with", `${money(Math.max(0, Math.floor(a.freePerDayAfter)))} a day`]
       : ["You would have left", money(Math.max(0, a.headroomAfter))];
   const when: [string, string] | null = a.affordableFrom ? ["Comfortable from", monthName(a.affordableFrom, now)] : null;
+  // With Today's own figures the rows say what Today would show after it:
+  // the same "left today" and the same "tomorrow" as the Today screen.
+  if (a.leftToday !== undefined && a.leftTodayAfter !== undefined && a.tomorrowAfter !== undefined && remainingDays > 0 && fold !== "over") {
+    const tomorrow: [string, string] = ["From tomorrow", `${money(a.tomorrowAfter)} a day`];
+    if (fold === "go") {
+      return {
+        stamp: "GO AHEAD",
+        sentence: "Today can hold this without noticing.",
+        rows: [["Left today after this", money(a.leftTodayAfter)], tomorrow],
+      };
+    }
+    return {
+      stamp: "NOT YET",
+      sentence:
+        a.leftToday > 0
+          ? `It's ${money(-a.leftTodayAfter)} more than today's ${money(a.leftToday)}.`
+          : "Today's number is already spent.",
+      rows: [tomorrow, when ?? ["Left today", money(Math.max(0, a.leftToday))]],
+    };
+  }
   if (fold === "go") {
     return {
       stamp: "GO AHEAD",
       sentence: "Today can hold this without noticing.",
-      rows: [left, ["Your usual pace", `${money(Math.round(a.usualPerDay))} a day`]],
+      rows: [left, [a.paceIsNumber ? "Your number today" : "Your usual pace", `${money(Math.round(a.usualPerDay))} a day`]],
     };
   }
   if (fold === "wait") {
     return {
       stamp: "NOT YET",
       sentence: "It fits, but it takes the rest of the month with it.",
-      rows: [left, when ?? ["Your usual pace", `${money(Math.round(a.usualPerDay))} a day`]],
+      rows: [left, when ?? [a.paceIsNumber ? "Your number today" : "Your usual pace", `${money(Math.round(a.usualPerDay))} a day`]],
     };
   }
   return {
@@ -133,7 +154,8 @@ export function verdictWords(
 
 /** Where a bought wish is logged: its own category if it still exists, else Shopping. */
 export function wishCategory(item: WishItem, categoryIds: readonly string[]): string {
-  return item.category && categoryIds.includes(item.category) ? item.category : "shopping";
+  if (item.category && categoryIds.includes(item.category)) return item.category;
+  return categoryIds.includes("shopping") || categoryIds.length === 0 ? "shopping" : fallbackCategory(categoryIds);
 }
 
 /** The key that says "told about this wish this month" — on Today and in a push alike. */

@@ -11,6 +11,12 @@ describe("month overview — budget bar (MonthSpine)", () => {
   const src = readSource("components/month/MonthSpine.tsx");
   const code = stripComments(src);
 
+  test("the daily figure is rounded down over the days counted today, like Today", () => {
+    expect(src).toContain("Math.floor(spine.freePerDay)");
+    expect(src).toContain("for the next {forecast.spendDays} days");
+    expect(src).not.toContain("for the last");
+  });
+
   test("meets the baseline contract", () => expectBaselineContract(src));
 
   test("the bar is a named region and its day slices are decoration", () => {
@@ -128,5 +134,13 @@ describe("month overview — loading state (MonthSkeleton)", () => {
     expect(code).toContain("Loading this month");
     // Inside an aria-hidden wrapper the status would never be heard.
     expect(code.indexOf('role="status"')).toBeLessThan(code.indexOf('<div aria-hidden="true">'));
+  });
+});
+
+describe("month overview — figures row at 320px", () => {
+  const src = readSource("components/month/MonthSpine.tsx");
+  test("the spent / committed / left row wraps instead of clipping", () => {
+    expect(src).toContain('flexWrap: "wrap", columnGap: 18, rowGap: 6');
+    expect(src).toContain("alignItems: \"flex-start\", minWidth: 0");
   });
 });

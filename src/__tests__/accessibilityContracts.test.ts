@@ -3,11 +3,6 @@ import * as fs from "fs";
 import * as path from "path";
 import { readSource, expectBaselineContract, expectTouchTargets } from "./helpers/contractAssertions";
 
-function readComponent(relativePath: string): string {
-  const fullPath = path.resolve(__dirname, "..", relativePath);
-  return fs.readFileSync(fullPath, "utf-8");
-}
-
 // =========== M4 inventory — baseline contract for every remaining component ===========
 //
 // Components without a dedicated `<name>.contract.test.ts` are locked here

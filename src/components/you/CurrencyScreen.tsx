@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { SUPPORTED_CURRENCIES, formatCurrency } from "@/lib/utils";
 import { SubScreen } from "./SubScreen";
-import { Btn, Choice, ControlRow, Group, Note, Said, Sheet, SheetActions, Switch } from "./parts";
+import { Btn, Choice, ControlRow, Group, Note, Said, Sheet, SheetActions, Stat, Switch } from "./parts";
 
 const SAMPLE = 500;
 
@@ -26,6 +26,7 @@ export function CurrencyScreen() {
 
   return (
     <SubScreen title="Currency">
+      <Stat label="Shown in" value={`${meta(current).symbol} ${current}`} caption={name(current)} />
       <Group label="Every amount is shown in">
         <div role="radiogroup" aria-label="Currency">
           {SUPPORTED_CURRENCIES.map((c) => (

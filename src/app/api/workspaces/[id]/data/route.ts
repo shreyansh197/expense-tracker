@@ -20,8 +20,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!member) return jsonError("Not a member of this workspace", 403);
   if (member.role !== "OWNER") return jsonError("Only workspace owners can delete data", 403);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await prisma.$transaction(async (tx: any) => {
+  await prisma.$transaction(async (tx) => {
     await tx.businessPayment.deleteMany({ where: { workspaceId } });
     await tx.businessLedger.deleteMany({ where: { workspaceId } });
     await tx.expense.deleteMany({ where: { workspaceId } });

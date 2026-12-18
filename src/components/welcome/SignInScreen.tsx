@@ -1,26 +1,31 @@
 "use client";
 
+import { markPendingSignOut } from "@/lib/pendingSignOut";
+import { SIGN_OUT_NOTE_KEY } from "@/lib/localWipe";
 import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useSettings } from "@/hooks/useSettings";
-import { useCurrency } from "@/hooks/useCurrency";
 import { Btn, Field, Said, Segmented } from "@/components/you/parts";
 import { Stamp } from "@/components/paper/Stamp";
 import { Odometer } from "./Odometer";
+import { SUPPORTED_CURRENCIES } from "@/lib/utils";
 import { Folder, Envelope } from "./graphics";
 import { AuthArt, AuthBrand, type AuthStage } from "./AuthDesk";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
-import { DEMO, BUDGET_PRESETS } from "./demo";
+import { DEMO } from "./demo";
+import { IncomeWorking } from "./IncomeWorking";
 import { addMoney, typedAmount } from "@/lib/money";
 import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
 import { SPLASH_LANDED, splashHasLanded } from "@/components/app/LaunchSplash";
+import { FIRST_QUESTION, INCOME_EXAMPLE, PENDING_BUDGET_KEY, SIGNED_IN_BEFORE_KEY, exampleIncome, startShare } from "@/lib/onboarding";
 import "@/components/paper/paper.css";
 
-/** A budget answered before the account exists is stashed here, and written
- *  to settings once sign-in completes, so the question is never asked twice.
+/** What comes in each month, answered before the account exists, is stashed
+ *  here (the same for email and for Google's full-page redirect) and written
+ *  to settings once sign-in completes, so the question is asked once.
  *  AppShell reads and clears it. */
-export const PENDING_BUDGET_KEY = "expenstream-pending-budget";
+export { PENDING_BUDGET_KEY } from "@/lib/onboarding";
 const LAUNCHED_KEY = "expenstream-launched";
 
 type Step = "launch" | "budget" | "number" | "email" | "totp" | "forgot";
@@ -51,11 +56,13 @@ function hasLaunched(): boolean {
 /**
  * The front door, and the first minute of the app.
  *
- * You see your own number before anything is asked of you: type a budget,
- * watch the daily figure roll out, try a log. Only then is sign-in offered,
- * to back it up. The budget you entered rides through sign-in in local
- * storage (so even Google's full-page redirect keeps it) and is applied the
- * moment you land, so you're never asked for it twice.
+ * The one question is asked here, once: "How much comes in each month?".
+ * Type it and the daily figure rolls out straight away, as an even share of
+ * the rest of the month, so you see your own number before the account is
+ * made. It rides through sign-in in local storage (so even Google's
+ * full-page redirect keeps it) and is applied the moment you land; first run
+ * then only tells the story. A device that has had an account opens on
+ * "Welcome back" instead, since that account already has its answer.
  *
  * The auth itself is unchanged: the same register / login / two-step calls,
  * the same Google route, the same reset email.
@@ -63,39 +70,56 @@ function hasLaunched(): boolean {
 export function SignInScreen() {
   const { login, loginWith2FA, register } = useAuth();
   const { settings } = useSettings();
-  const { symbol } = useCurrency();
   const currency = settings.currency || "INR";
 
-  const [step, setStep] = useState<Step>(() => (hasLaunched() ? "budget" : "launch"));
+  const [signedInBefore] = useState(hasSignedInBefore);
+  const [step, setStep] = useState<Step>(() => (signedInBefore || hasLaunched() ? "budget" : "launch"));
   /** An iPad landscape: the brand on the left, the step on a receipt card. */
   const tier = useLayoutTier();
   const standing = tier === "desk" || tier === "wide";
   /** Any iPad: the room the step leaves over goes to its drawing. */
   const artful = tier !== "phone";
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [returning, setReturning] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(signedInBefore);
+  const [returning, setReturning] = useState(signedInBefore);
 
   const [budget, setBudget] = useState("");
+  /** The currency of the answer: the device's own until it is changed here. */
+  const [cur, setCur] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  /** "Answer this later": nothing typed is kept, and first run asks once after sign-in. */
+  const [skipped, setSkipped] = useState(false);
   const [spent, setSpent] = useState(0);
 
-  const [tab, setTab] = useState<Tab>("up");
+  const [tab, setTab] = useState<Tab>(signedInBefore ? "in" : "up");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [challenge, setChallenge] = useState<string | null>(null);
+  // After a sign-out that kept unsent changes on this device (see wipeForSignOut).
   const [error, setError] = useState<string | null>(null);
+  const [note] = useState<string | null>(() => {
+    try {
+      const note = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(SIGN_OUT_NOTE_KEY);
+      if (note) sessionStorage.removeItem(SIGN_OUT_NOTE_KEY);
+      return note;
+    } catch {
+      return null;
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const daily = useMemo(() => dailyFromBudget(budget, spent), [budget, spent]);
-  // Starting points sized for the currency; the middle one doubles as the
-  // placeholder, so a dollar user isn't shown "40000".
-  const presets = BUDGET_PRESETS[currency] ?? [];
-  const example = presets[1] ?? 40000;
-  const exampleDaily = dailyFromBudget(String(example), 0);
-  const locale = currency === "INR" ? "en-IN" : "en-US";
+  const cc = cur ?? currency;
+  const meta = SUPPORTED_CURRENCIES.find((c) => c.code === cc) ?? SUPPORTED_CURRENCIES[0];
+  const locale = meta.locale;
+  const sym = meta.symbol;
   const month = useMemo(() => monthLabels(), []);
+  // The even share of the month from today, as Today works it (days left,
+  // today counted), so the number shown here is the one the person lands on.
+  const daily = useMemo(() => dailyFromIncome(budget, spent), [budget, spent]);
+  const example = exampleIncome(cc);
+  const exampleDaily = useMemo(() => dailyFromIncome(String(example.value), 0), [example.value]);
 
   // The wordmark stamps on once per browser, then gets out of the way.
   useEffect(() => {
@@ -125,15 +149,15 @@ export function SignInScreen() {
     window.history.replaceState({}, "", url.pathname + url.search);
   }, []);
 
-  const stashBudget = () => {
+  const stashBudget = (stash = !skipped) => {
     try {
-      if (daily.budget > 0) {
-        localStorage.setItem(PENDING_BUDGET_KEY, JSON.stringify({ salary: daily.budget, currency }));
+      if (stash && daily.income > 0) {
+        localStorage.setItem(PENDING_BUDGET_KEY, JSON.stringify({ salary: daily.income, currency: cc }));
       } else {
         localStorage.removeItem(PENDING_BUDGET_KEY);
       }
     } catch {
-      /* no storage: the first run asks again after sign-in */
+      /* no storage: first run asks once after sign-in */
     }
   };
 
@@ -144,27 +168,30 @@ export function SignInScreen() {
     setStep(s);
   };
 
-  const openSheet = (asReturning: boolean) => {
+  const openSheet = (asReturning: boolean, stash = true) => {
     setReturning(asReturning);
     setTab(asReturning ? "in" : "up");
-    stashBudget();
+    setSkipped(!stash);
+    stashBudget(stash);
     setError(null);
     setSheetOpen(true);
   };
 
   const showNumber = () => {
-    if (daily.budget <= 0) {
-      setError("Type an amount first.");
+    if (daily.income <= 0) {
+      setError("Type what comes in first.");
       return;
     }
     setError(null);
-    stashBudget();
+    setSkipped(false);
+    stashBudget(true);
     setStep("number");
   };
 
   const toGoogle = () => {
     stashBudget();
     setBusy(true);
+    markPendingSignOut(false); // a new sign-in replaces the old cookie
     window.location.href = "/api/auth/google";
   };
 
@@ -188,6 +215,8 @@ export function SignInScreen() {
           go("totp");
         }
       }
+    } catch {
+      setError("Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -289,80 +318,71 @@ export function SignInScreen() {
                 </Stamp>
               </div>
               <p className="es-mono" style={{ margin: 0, fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
-                NEW MONTH · {month.long}
+                {month.long} · DAY {month.today} OF {month.dim}
               </p>
               <h1
                 className="es-display"
                 style={{ margin: "10px 0 0", maxWidth: 240, fontSize: 30, lineHeight: 1.05, letterSpacing: "-0.9px", fontWeight: 600 }}
               >
-                What can you spend this month?
+                {FIRST_QUESTION.question}
               </h1>
-              <AmountFieldLite symbol={symbol} value={budget} onChange={setBudget} onEnter={showNumber} placeholder={String(example)} />
-              <div
-                className="es-mono"
-                style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 16, paddingTop: 12, borderTop: "1px dashed var(--rule)", fontSize: 13 }}
-              >
-                <span style={{ color: "var(--ink-3)" }}>÷ {daily.left} DAYS LEFT</span>
-                {/* Until a figure is typed, work the example through in the same
-                    muted ink as the placeholder — never "₹0 a day" beside it. */}
-                <span style={{ color: budget ? "var(--ink)" : "var(--ink-3)" }}>
-                  = {symbol}
-                  {(budget ? daily.perDay : exampleDaily.perDay).toLocaleString(locale)} A DAY
-                </span>
-              </div>
+              <AmountFieldLite symbol={sym} value={budget} onChange={setBudget} onEnter={showNumber} placeholder={INCOME_EXAMPLE[cc] ?? INCOME_EXAMPLE.INR} />
+              <IncomeWorking
+                symbol={sym}
+                locale={locale}
+                monthName={month.name}
+                typed={daily.income > 0 ? { rest: daily.budget, perDay: daily.perDay } : null}
+                example={exampleDaily.perDay}
+              />
             </div>
-            <p style={{ margin: "14px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "var(--ink-3)" }}>
-              Rent and bills included. No account needed to start.
+            <p id="es-income-help" style={{ margin: "14px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "var(--ink-3)" }}>
+              {FIRST_QUESTION.body}
             </p>
-
-            {presets.length > 0 && (
-              <div style={{ marginTop: 22 }}>
-                <p className="es-mono" style={{ margin: "0 0 10px", fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
-                  OR START FROM
-                </p>
-                <div role="group" aria-label="Suggested monthly budgets" style={{ display: "flex", gap: 8 }}>
-                  {presets.map((p) => {
-                    const on = budget === String(p);
+            <div style={{ marginTop: 6 }}>
+              <button
+                type="button"
+                className="es-btn"
+                aria-expanded={picking}
+                onClick={() => setPicking((p) => !p)}
+                style={{ padding: "10px 0", fontSize: 14, color: "var(--ink-3)" }}
+              >
+                In {meta.label} · <span style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>change</span>
+              </button>
+              {picking && (
+                <div role="radiogroup" aria-label="Currency" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 2 }}>
+                  {SUPPORTED_CURRENCIES.map((c) => {
+                    const on = c.code === cc;
                     return (
                       <button
-                        key={p}
+                        key={c.code}
                         type="button"
-                        className="es-press"
-                        aria-pressed={on}
-                        onClick={() => setBudget(String(p))}
-                        style={{
-                          flex: 1,
-                          height: 44,
-                          borderRadius: 12,
-                          border: `1.5px solid ${on ? "var(--ink)" : "var(--edge)"}`,
-                          background: on ? "var(--ink)" : "transparent",
-                          color: on ? "var(--paper)" : "var(--ink)",
-                          fontSize: 14.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          transition: "background .2s, color .2s, border-color .2s",
+                        role="radio"
+                        aria-checked={on}
+                        className="es-btn es-press es-mono"
+                        onClick={() => {
+                          setCur(c.code);
+                          setPicking(false);
                         }}
+                        style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, fontSize: 12, background: on ? "var(--ink)" : "var(--card)", color: on ? "var(--paper)" : "var(--ink-2)" }}
                       >
-                        {symbol}
-                        {p.toLocaleString(locale)}
+                        {c.symbol} {c.code}
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
-            {artful ? (
-              <AuthArt
-                kind="budget"
-                month={`${symbol}${Number(budget || example).toLocaleString(locale)}`}
-                days={String(budget ? daily.left : exampleDaily.left)}
-                perDay={`${symbol}${(budget ? daily.perDay : exampleDaily.perDay).toLocaleString(locale)}`}
-              />
-            ) : (
-              <div style={{ flex: 1, minHeight: 24 }} />
-            )}
-            {error && <Said tone="err">{error}</Said>}
+            <AuthArt
+              kind="budget"
+              example={daily.income <= 0}
+              month={`${sym}${Number(daily.income > 0 ? daily.income : example.value).toLocaleString(locale)}`}
+              rest={`${sym}${Math.round(daily.income > 0 ? daily.budget : exampleDaily.budget).toLocaleString(locale)}`}
+              restLabel={`REST OF ${month.name.toUpperCase()}`}
+              days={String(daily.income > 0 ? daily.left : exampleDaily.left)}
+              perDay={`${sym}${(daily.income > 0 ? daily.perDay : exampleDaily.perDay).toLocaleString(locale)}`}
+            />
+            {error ? <Said tone="err">{error}</Said> : note && <Said tone="note">{note}</Said>}
             <Btn kind="ink" onClick={showNumber} style={{ marginTop: 10 }}>
               Show my number
             </Btn>
@@ -374,26 +394,41 @@ export function SignInScreen() {
             >
               I already have an account
             </button>
+            <button
+              type="button"
+              className="es-btn"
+              onClick={() => openSheet(false, false)}
+              style={{ alignSelf: "center", padding: 10, fontSize: 14, color: "var(--ink-3)", textDecoration: "underline", textUnderlineOffset: 3 }}
+            >
+              Answer this later
+            </button>
           </div>
         )}
 
         {step === "number" && (
           <div key="number" className="es-page-in" style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+            <Back
+              onClick={() => {
+                setSpent(0);
+                go("budget");
+              }}
+            />
             <p className="es-mono" style={{ margin: "18px 0 0", fontSize: 11, letterSpacing: "1.4px", color: "var(--ink-3)" }}>
               YOUR NUMBER FOR TODAY
             </p>
             <div style={{ margin: "14px 0 0" }}>
-              <Odometer value={daily.perDay} symbol={symbol} size={72} />
+              <Odometer value={daily.perDay} symbol={sym} size={72} locale={locale} />
             </div>
             <span className="es-sr-only">
-              {symbol}
-              {daily.perDay.toLocaleString("en-IN")} to spend today
+              {sym}
+              {daily.perDay.toLocaleString(locale)} a day, before EMI, SIP and rent
             </span>
             <p className="es-display" style={{ margin: "10px 0 0", fontSize: 20, letterSpacing: "-0.3px", fontWeight: 600 }}>
-              is what you can spend today.
+              a day, before EMI, SIP and rent.
             </p>
             <p style={{ margin: "6px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "var(--ink-3)" }}>
-              Your budget, shared across the {daily.left} days left. Log something and watch it move.
+              {sym}
+              {daily.income.toLocaleString(locale)} a month, shared over the rest of {month.name}. Add your EMI, SIP and rent next and it comes down to what is really yours.
             </p>
 
             <MonthRings dim={month.dim} today={month.today} />
@@ -427,7 +462,7 @@ export function SignInScreen() {
                   }}
                 >
                   <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: d.tint, flex: "none" }} />
-                  {d.label} {symbol}
+                  {d.label} {sym}
                   {d.amount}
                 </button>
               ))}
@@ -476,7 +511,7 @@ export function SignInScreen() {
             <PasswordField value={password} onChange={setPassword} isNew={tab === "up"} />
             {/* Optional, so it comes last: nothing optional stands between someone and the account. */}
             {tab === "up" && <Field label="Your name (optional)" value={name} onChange={setName} autoComplete="name" maxLength={60} />}
-            {error && <Said tone="err">{error}</Said>}
+            {error ? <Said tone="err">{error}</Said> : note && <Said tone="note">{note}</Said>}
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
               <Btn kind="ink" type="submit" disabled={busy}>
                 {busy ? "One moment…" : tab === "up" ? "Make my account" : "Sign in"}
@@ -559,15 +594,15 @@ export function SignInScreen() {
       {sheetOpen && (
         <>
           <div className="es-scrim" onClick={() => setSheetOpen(false)} />
-          <div className="es-sheet-panel" role="dialog" aria-modal="true" aria-label={returning ? "Sign in" : "Back up your month"}>
+          <div className="es-sheet-panel" role="dialog" aria-modal="true" aria-label={returning ? "Sign in" : skipped ? "Make an account" : "Keep your month safe"}>
             <div style={{ display: "grid", placeItems: "center", padding: "10px 0 6px" }}>
               <Folder />
             </div>
             <h2 className="es-display" style={{ margin: 0, textAlign: "center", fontSize: 25, letterSpacing: "-0.7px", fontWeight: 600 }}>
-              {returning ? "Welcome back" : "Keep your month safe"}
+              {returning ? "Welcome back" : skipped ? "Make an account" : "Keep your month safe"}
             </h2>
             <p style={{ margin: "6px 0 18px", textAlign: "center", fontSize: 14.5, lineHeight: 1.4, color: "var(--ink-3)" }}>
-              {returning ? "Sign in and your entries come with you." : "Back up and sync. Nothing you've logged is lost."}
+              {returning ? "Sign in and your entries come with you." : skipped ? "Then we will ask what comes in each month, once you are in." : "Make an account to keep your number and everything you log."}
             </p>
             {error && <Said tone="err">{error}</Said>}
             <div className="es-stagger" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -585,7 +620,11 @@ export function SignInScreen() {
               <button
                 type="button"
                 className="es-btn"
-                onClick={() => setSheetOpen(false)}
+                onClick={() => {
+                  setSheetOpen(false);
+                  // A device that has had an account: "Not now" shows the question.
+                  setReturning(false);
+                }}
                 style={{ alignSelf: "center", padding: 10, fontSize: 13.5, color: "var(--ink-3)" }}
               >
                 Not now
@@ -599,18 +638,27 @@ export function SignInScreen() {
   );
 }
 
-function dailyFromBudget(value: string, spent: number) {
-  const budget = Math.round((Number.parseFloat(value) || 0) * 100) / 100;
-  const now = new Date();
-  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const left = Math.max(1, dim - now.getDate() + 1);
-  return { budget, left, perDay: Math.max(0, Math.floor((budget - spent) / left)) };
+function hasSignedInBefore(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_BEFORE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** What the typed income makes: the rest of the month, and a day's share of it (less the demo taps). */
+function dailyFromIncome(value: string, spent: number) {
+  const income = Math.round((Number.parseFloat(value) || 0) * 100) / 100;
+  const s = startShare({ income, rules: [], now: new Date() });
+  const left = Math.max(1, s.daysLeft);
+  return { income, budget: s.budget, left, perDay: Math.max(0, Math.floor((s.budget - spent) / left)) };
 }
 
 function monthLabels() {
   const now = new Date();
   return {
     long: now.toLocaleString("en", { month: "long" }).toUpperCase(),
+    name: now.toLocaleString("en", { month: "long" }),
     short: now.toLocaleString("en", { month: "short" }).toUpperCase(),
     year: now.getFullYear(),
     dim: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(),
@@ -645,7 +693,7 @@ function AmountFieldLite({
         inputMode="decimal"
         value={value}
         autoFocus
-        aria-label="Monthly budget"
+        aria-label={FIRST_QUESTION.aria}
         placeholder={placeholder}
         onChange={(e) => onChange(typedAmount(e.target.value, 8))}
         onKeyDown={(e) => {

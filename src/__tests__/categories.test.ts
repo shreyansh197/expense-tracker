@@ -3,7 +3,11 @@ import {
   DEFAULT_CATEGORIES_META,
   DEFAULT_CATEGORIES,
   getAllCategories,
+  categoryLabel,
+  fallbackCategory,
+  MAX_CATEGORY_NAME,
 } from "../lib/categories";
+import { wishCategory } from "../lib/wishlist";
 import type { CategoryMeta } from "../types";
 
 // =========== DEFAULT_CATEGORIES_META ===========
@@ -132,5 +136,48 @@ describe("getAllCategories", () => {
     const result = getAllCategories(customs);
     const customPart = result.slice(DEFAULT_CATEGORIES_META.length);
     expect(customPart.map((c) => c.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+// =========== categoryLabel / fallbackCategory ===========
+
+describe("categoryLabel", () => {
+  const pets: CategoryMeta = { id: "pets-1", label: "Pets", color: "#111111", bgColor: "#11111120", icon: "Tag" };
+  test("a custom label wins", () => expect(categoryLabel("pets-1", [pets])).toBe("Pets"));
+  test("a built-in is named even when hidden", () => expect(categoryLabel("sip-nps")).toBe("SIP & NPS"));
+  test("an unknown id falls back to the id", () => expect(categoryLabel("gone-9")).toBe("gone-9"));
+});
+
+describe("fallbackCategory", () => {
+  test("Miscellaneous when visible", () => expect(fallbackCategory(["groceries", "miscellaneous"])).toBe("miscellaneous"));
+  test("else the first visible", () => expect(fallbackCategory(["groceries", "transport"])).toBe("groceries"));
+  test("nothing visible: Miscellaneous", () => expect(fallbackCategory([])).toBe("miscellaneous"));
+  test("name limit is 32", () => expect(MAX_CATEGORY_NAME).toBe(32));
+});
+
+describe("wishCategory with Shopping hidden", () => {
+  test("keeps shopping when visible, else the first visible", () => {
+    const item = { id: "w", name: "x", price: 1 } as never;
+    expect(wishCategory(item, ["shopping", "groceries"])).toBe("shopping");
+    expect(wishCategory(item, ["groceries", "transport"])).toBe("groceries");
+  });
+});
+
+describe("newCustomCategory and CATEGORY_SUGGESTIONS", () => {
+  const { newCustomCategory, CATEGORY_SUGGESTIONS } = jest.requireActual("../lib/categories") as typeof import("../lib/categories");
+  test("suggestions", () => {
+    expect([...CATEGORY_SUGGESTIONS]).toEqual(["Food", "Travel", "Bills", "Shopping", "Health", "Fun"]);
+  });
+  test("id shape, distinct swatches, never a built-in id", () => {
+    const made: CategoryMeta[] = [];
+    for (const n of CATEGORY_SUGGESTIONS) made.push(newCustomCategory(n, made));
+    for (const c of made) {
+      expect(c.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]{4}$/);
+      expect(DEFAULT_CATEGORIES).not.toContain(c.id);
+      expect(c.icon).toBe("Tag");
+      expect(c.bgColor).toBe(`${c.color}20`);
+    }
+    expect(new Set(made.map((c) => c.color)).size).toBe(made.length);
+    expect(newCustomCategory("Shopping", [], () => 0.123456).id).not.toBe("shopping");
   });
 });

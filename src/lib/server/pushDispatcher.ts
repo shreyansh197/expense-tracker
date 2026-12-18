@@ -37,6 +37,12 @@ export const PUSH_JITTER_RATIO = 0.2;
 /** Max deliveries processed per dispatch tick — bounds a single cron run. */
 export const PUSH_DISPATCH_LIMIT = 500;
 
+/** Max deliveries one workspace may take in a single tick, so one tenant cannot starve the rest. */
+export const PUSH_PER_WORKSPACE_LIMIT = 50;
+
+/** Deliveries sent in parallel within a tick. */
+export const PUSH_SEND_CONCURRENCY = 10;
+
 /**
  * Apply symmetric ±`PUSH_JITTER_RATIO` jitter to a base delay.
  * Result is clamped to `[baseMs * (1 - ratio), baseMs * (1 + ratio)]` and never
@@ -194,6 +200,8 @@ export async function dispatchDueDeliveries(
     now?: Date;
     rng?: () => number;
     limit?: number;
+    perWorkspaceLimit?: number;
+    concurrency?: number;
   } = {},
 ): Promise<DispatchResult> {
   const db = options.db ?? (prisma as unknown as PushDispatcherDb);
@@ -201,22 +209,36 @@ export async function dispatchDueDeliveries(
   const now = options.now ?? new Date();
   const rng = options.rng ?? Math.random;
   const limit = options.limit ?? PUSH_DISPATCH_LIMIT;
+  const perWorkspaceLimit = options.perWorkspaceLimit ?? PUSH_PER_WORKSPACE_LIMIT;
+  const concurrency = Math.max(1, options.concurrency ?? PUSH_SEND_CONCURRENCY);
 
-  const due = await db.pushDelivery.findMany({
+  const candidates = await db.pushDelivery.findMany({
     where: { status: { in: ["pending", "failed"] }, scheduledFor: { lte: now } },
     orderBy: { scheduledFor: "asc" },
     take: limit,
   });
 
   const result: DispatchResult = { sent: 0, failed: 0, dead: 0 };
-  if (due.length === 0) return result;
+  if (candidates.length === 0) return result;
 
-  const subIds = [...new Set(due.map((d) => d.subscriptionId))];
+  const subIds = [...new Set(candidates.map((d) => d.subscriptionId))];
   const subs = await db.pushSubscription.findMany({ where: { id: { in: subIds } } });
   const subById = new Map(subs.map((s) => [s.id, s]));
+
+  // Fair share: at most `perWorkspaceLimit` deliveries per workspace this tick;
+  // the rest stay pending/failed and go out on a later tick.
+  const perWorkspace = new Map<string, number>();
+  const due = candidates.filter((d) => {
+    const wid = subById.get(d.subscriptionId)?.workspaceId;
+    if (!wid) return true; // orphaned rows are dead-lettered below
+    const n = perWorkspace.get(wid) ?? 0;
+    if (n >= perWorkspaceLimit) return false;
+    perWorkspace.set(wid, n + 1);
+    return true;
+  });
   const staleSubs = new Map<string, { sub: PushSubscriptionRow; reason: string }>();
 
-  for (const delivery of due) {
+  const processDelivery = async (delivery: PushDeliveryRow): Promise<void> => {
     const sub = subById.get(delivery.subscriptionId);
     if (!sub) {
       await db.pushDelivery.update({
@@ -224,7 +246,7 @@ export async function dispatchDueDeliveries(
         data: { status: "dead", attempts: delivery.attempts + 1, lastError: "subscription_removed" },
       });
       result.dead++;
-      continue;
+      return;
     }
 
     // Subscriptions stored before the endpoint allow-list existed (or inserted
@@ -236,7 +258,7 @@ export async function dispatchDueDeliveries(
         data: { status: "dead", attempts: delivery.attempts + 1, lastError: "endpoint_not_allowed" },
       });
       result.dead++;
-      continue;
+      return;
     }
 
     const attempts = delivery.attempts + 1;
@@ -257,7 +279,7 @@ export async function dispatchDueDeliveries(
           data: { status: "dead", attempts, lastError: `stale:${code}` },
         });
         result.dead++;
-        continue;
+        return;
       }
 
       const backoff = nextBackoffMs(attempts, rng);
@@ -280,7 +302,17 @@ export async function dispatchDueDeliveries(
         result.failed++;
       }
     }
-  }
+  };
+
+  // Bounded-concurrency pool: a slow push service cannot serialise the whole run.
+  let next = 0;
+  const workers = Array.from({ length: Math.min(concurrency, due.length) }, async () => {
+    while (next < due.length) {
+      const delivery = due[next++];
+      await processDelivery(delivery);
+    }
+  });
+  await Promise.all(workers);
 
   for (const { sub, reason } of staleSubs.values()) {
     await pruneStaleSubscription(sub, reason, db);

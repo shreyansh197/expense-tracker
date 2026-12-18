@@ -89,6 +89,36 @@ export async function POST(req: NextRequest) {
     housekeeping.sessionRotations = "failed";
   }
 
+  // Rows that hold personal or financial detail and are of no use once old:
+  // ended sign-in sessions, used or expired one-time tokens, and sent
+  // notification texts (which can include amounts). The privacy page states
+  // these periods. Best-effort, like the purges above.
+  const purge = async (name: string, run: () => Promise<number>) => {
+    try {
+      housekeeping[name] = await run();
+    } catch (err) {
+      console.error(`[admin/maintenance] ${name} purge failed:`, err);
+      housekeeping[name] = "failed";
+    }
+  };
+  await purge("endedSessions", () => prisma.$executeRaw`
+    DELETE FROM sessions WHERE ctid IN (
+      SELECT ctid FROM sessions
+      WHERE (revoked_at IS NOT NULL AND revoked_at < now() - interval '30 days')
+         OR expires_at < now() - interval '30 days'
+      LIMIT 50000
+    )`);
+  await purge("oneTimeTokens", () => prisma.$executeRaw`
+    DELETE FROM verification_tokens WHERE ctid IN (
+      SELECT ctid FROM verification_tokens
+      WHERE used_at < now() - interval '1 day' OR expires_at < now() - interval '1 day'
+      LIMIT 50000
+    )`);
+  await purge("pushMessages", () => prisma.$executeRaw`
+    DELETE FROM push_deliveries WHERE ctid IN (
+      SELECT ctid FROM push_deliveries WHERE created_at < now() - interval '45 days' LIMIT 50000
+    )`);
+
   return NextResponse.json({
     housekeeping,
     idempotencyKeys: {

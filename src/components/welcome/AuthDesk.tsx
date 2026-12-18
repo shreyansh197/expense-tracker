@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
 
 /**
@@ -17,9 +18,9 @@ import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
 export type AuthStage = "budget" | "number" | "safe";
 
 const STAGES: { id: AuthStage; label: string; sub: string }[] = [
-  { id: "budget", label: "Your month", sub: "What you can spend" },
+  { id: "budget", label: "Your month", sub: "What comes in" },
   { id: "number", label: "Your number", sub: "What that makes today" },
-  { id: "safe", label: "Keep it safe", sub: "Back up and sync — optional" },
+  { id: "safe", label: "Keep it safe", sub: "An account keeps it" },
 ];
 
 export function AuthBrand({ stage }: { stage: AuthStage | null }) {
@@ -63,16 +64,43 @@ export function AuthBrand({ stage }: { stage: AuthStage | null }) {
 }
 
 type ArtProps =
-  | { kind: "budget"; month: string; days: string; perDay: string }
+  | { kind: "budget"; month: string; rest: string; restLabel: string; days: string; perDay: string; example?: boolean }
   | { kind: "email" }
   | { kind: "totp" }
   | { kind: "forgot" };
 
 const INK = { fill: "none", stroke: "var(--ink)", strokeWidth: 2.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
+/** The receipt's height as drawn, before any scaling. */
+const RECEIPT_H = 184;
+
+/**
+ * On a phone the drawing takes only the room that is left under the card, so
+ * the buttons stay on screen: how much room there is decides its scale, and
+ * under a sliver it is not drawn at all. paper.css reads --es-art-k on phones
+ * only; the iPad layouts do not use it.
+ */
+function useFit(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    const measure = () => setK(el.clientHeight < 72 ? 0 : Math.min(0.9, el.clientHeight / RECEIPT_H));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [on]);
+  return { ref, k };
+}
+
 export function AuthArt(props: ArtProps) {
+  const { ref, k } = useFit(props.kind === "budget");
+  const fit = k === null ? undefined : ({ "--es-art-k": String(k) } as CSSProperties);
   return (
-    <div className="es-auth-art" aria-hidden="true">
+    <div ref={ref} className="es-auth-art" aria-hidden="true" data-kind={props.kind} data-fit={k === 0 ? "none" : undefined} style={fit}>
       {props.kind === "budget" && (
         // A receipt feeding out of a printer: the month, the days left, and
         // what that makes a day. The text sits on the paper the whole time —
@@ -81,10 +109,17 @@ export function AuthArt(props: ArtProps) {
           <div style={{ width: 230, height: 16, borderRadius: 8, background: "var(--ink)", position: "relative", zIndex: 1 }} />
           <div style={{ width: 190, height: 168, overflow: "hidden", marginTop: -4, filter: "drop-shadow(0 3px 6px rgba(22,21,15,.14))" }}>
             <div className="es-auth-print">
-              <div className="es-mono" style={{ background: "var(--paper)", padding: "18px 18px 14px", display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, letterSpacing: "0.05em", color: "var(--ink)" }}>
+              <div className="es-mono" style={{ position: "relative", background: "var(--paper)", padding: "18px 18px 14px", display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, letterSpacing: "0.05em", color: props.example ? "var(--ink-3)" : "var(--ink)" }}>
+                {props.example && (
+                  <span style={{ position: "absolute", top: 4, right: 12, fontSize: 11, letterSpacing: "0.14em", color: "var(--ink-3)" }}>EXAMPLE</span>
+                )}
                 <span style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span>MONTH</span>
+                  <span>A MONTH</span>
                   <span>{props.month}</span>
+                </span>
+                <span style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>{props.restLabel}</span>
+                  <span>{props.rest}</span>
                 </span>
                 <span style={{ display: "flex", justifyContent: "space-between", color: "var(--ink-3)" }}>
                   <span>DAYS LEFT</span>

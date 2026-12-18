@@ -3,6 +3,7 @@
 import { Component, type ReactNode } from "react";
 import { Mishap, mishapButton } from "@/components/paper/Mishap";
 import * as Sentry from "@sentry/nextjs";
+import { isLeavingForGood } from "@/lib/localWipe";
 
 interface Props {
   children: ReactNode;
@@ -25,6 +26,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
+    // Deleting the account pulls the database from under the screens: not a bug.
+    if (isLeavingForGood()) return;
     console.error("ErrorBoundary caught:", error, info.componentStack);
     Sentry.captureException(error, {
       extra: { componentStack: info.componentStack },
@@ -37,6 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      if (isLeavingForGood()) return null;
       if (this.props.fallback) return this.props.fallback;
       return (
         <Mishap

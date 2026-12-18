@@ -3,14 +3,20 @@
 import { useCallback, useMemo } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { makeWish } from "@/lib/wishlist";
-import { activeWishes, boughtWishes, cleanWish, savedOf, type YM } from "@/lib/wishSavings";
+import { _getSnapshot } from "./settingsStore";
+import { activeWishes, applyBought, boughtWishes, cleanWish, type YM } from "@/lib/wishSavings";
 import { addMoney, fromMinor, toMinor } from "@/lib/money";
-import { monthKeyOf } from "@/lib/notificationDigest";
 import { MAX_WISHLIST } from "@/lib/validators";
 import type { WishItem } from "@/types";
 
 /** Bought things kept as history; older ones drop off so the list stays small. */
 const KEEP_BOUGHT = 24;
+
+/**
+ * Writes read the store's latest snapshot, not a render's `all`: two taps in
+ * one frame (Remove then Undo, a double buy) must see each other.
+ */
+const latest = (): WishItem[] => _getSnapshot().wishlist ?? [];
 
 /**
  * The wishlist, kept in the workspace settings so every phone sees the same
@@ -26,39 +32,42 @@ export function useWishlist() {
   // Every write goes through cleanWish, so fields older builds left behind never reach the server.
   const write = useCallback((next: WishItem[]) => void updateSettings({ wishlist: next.map(cleanWish) }), [updateSettings]);
   const change = useCallback(
-    (id: string, f: (i: WishItem) => WishItem) => write(all.map((i) => (i.id === id ? f(i) : i))),
-    [all, write],
+    (id: string, f: (i: WishItem) => WishItem) => write(latest().map((i) => (i.id === id ? f(i) : i))),
+    [write],
   );
 
   const add = useCallback(
     (name: string, amount: number, category?: string, by?: YM): WishItem | string => {
-      if (all.length >= MAX_WISHLIST) return `The list holds ${MAX_WISHLIST} things. Remove one first.`;
+      const cur = latest();
+      if (cur.length >= MAX_WISHLIST) return `The list holds ${MAX_WISHLIST} things. Remove one first.`;
       const made = makeWish(name, amount, crypto.randomUUID(), Date.now(), category);
       if (!made) return "Give it a name and an amount.";
       const item = by ? { ...made, by } : made;
-      write([...all, item]);
+      write([...cur, item]);
       return item;
     },
-    [all, write],
+    [write],
   );
 
-  const remove = useCallback((id: string) => write(all.filter((i) => i.id !== id)), [all, write]);
+  const remove = useCallback((id: string) => write(latest().filter((i) => i.id !== id)), [write]);
 
   const restore = useCallback(
     (item: WishItem) => {
-      if (all.some((i) => i.id === item.id)) return;
-      write([...all, item]);
+      const cur = latest();
+      if (cur.some((i) => i.id === item.id)) return;
+      write([...cur, item]);
     },
-    [all, write],
+    [write],
   );
 
   const moveToTop = useCallback(
     (id: string) => {
-      const it = all.find((i) => i.id === id);
+      const cur = latest();
+      const it = cur.find((i) => i.id === id);
       if (!it) return;
-      write([it, ...all.filter((i) => i.id !== id)]);
+      write([it, ...cur.filter((i) => i.id !== id)]);
     },
-    [all, write],
+    [write],
   );
 
   /** Put `amount` toward it (negative takes some back). Never below zero. */
@@ -87,25 +96,14 @@ export function useWishlist() {
    */
   const markBought = useCallback(
     (id: string, when: YM, paid?: number): number => {
-      const it = all.find((i) => i.id === id);
-      if (!it) return 0;
-      const fromSavings = Math.min(savedOf(it), paid ?? it.amount);
-      const next = all.map((i) => (i.id === id ? { ...i, boughtAt: Date.now(), ...(fromSavings > 0 ? { fromSavings } : {}) } : i));
-      const old = boughtWishes(next).slice(KEEP_BOUGHT).map((i) => i.id);
-      const trimmed = next.filter((i) => !old.includes(i.id)).map(cleanWish);
-      if (fromSavings > 0) {
-        const key = monthKeyOf(when.month, when.year);
-        const base = settings.monthlyBudgets?.[key] ?? settings.salary ?? 0;
-        void updateSettings({
-          wishlist: trimmed,
-          monthlyBudgets: { ...(settings.monthlyBudgets ?? {}), [key]: addMoney(Number(base) || 0, fromSavings) },
-        });
-      } else {
-        write(trimmed);
-      }
-      return fromSavings;
+      const snap = _getSnapshot();
+      const done = applyBought(snap.wishlist ?? [], snap.monthlyBudgets, snap.salary ?? 0, id, when, paid, Date.now(), KEEP_BOUGHT);
+      if (!done) return 0;
+      if (done.monthlyBudgets) void updateSettings({ wishlist: done.wishlist, monthlyBudgets: done.monthlyBudgets });
+      else write(done.wishlist);
+      return done.fromSavings;
     },
-    [all, settings.monthlyBudgets, settings.salary, updateSettings, write],
+    [updateSettings, write],
   );
 
   return { items, bought, add, remove, restore, moveToTop, putToward, setBy, markBought };

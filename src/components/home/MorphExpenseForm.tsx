@@ -5,9 +5,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AffordSheet, type AskDraft } from "@/components/afford/AffordSheet";
 import { SPEND_EVENT, type SpendLogged } from "@/components/wishlist/WishBoughtPrompt";
 import { getAllowanceAfter } from "@/lib/dayLedger";
-import { getDaysInMonth } from "@/lib/utils";
+import { addMoney } from "@/lib/money";
+import { getDaysInMonth, SUPPORTED_CURRENCIES } from "@/lib/utils";
+import { useCurrency } from "@/hooks/useCurrency";
 import type { CategoryId, CategoryMeta } from "@/types";
-import { useLayoutTier } from "@/hooks/useLayoutTier";
+import { useLayoutTier, useShortLandscape } from "@/hooks/useLayoutTier";
+import { MAX_ENTRY_AMOUNT, MAX_REMARK_LENGTH } from "@/lib/entryLimits";
+import { useAddCategory } from "@/hooks/useAddCategory";
+import { MAX_CATEGORY_NAME, fallbackCategory } from "@/lib/categories";
 
 /**
  * Only the parts of a screen's ledger this form actually reads. Home and
@@ -21,6 +26,7 @@ export interface FormLedger {
    *  when over. What "then ₹X a day" is worked out from. */
   free: number;
   daysRemaining: number;
+  daysCounted: number;
   categories: CategoryMeta[];
   colors: Record<string, string>;
   categoryName: (id: CategoryId) => string;
@@ -180,8 +186,14 @@ export function MorphExpenseForm({
   /** An iPad (700pt and wider): one wide card, the keypad beside the
    *  amount instead of under it. */
   const wide = useLayoutTier() !== "phone";
+  /** A phone held sideways: wide enough for the two-up card, far too short for its full height. */
+  const short = useShortLandscape();
 
-  const [category, setCategory] = useState<CategoryId>(seed?.category ?? "");
+  const [picked, setCategory] = useState<CategoryId>(seed?.category ?? "");
+  // No categories yet (a new account): the chips give way to "Other", chosen,
+  // and "+ New category". A spend is saved to Other and can be moved later.
+  const noCategories = ledger.categories.length === 0 && !seed?.editId;
+  const category = picked || (noCategories ? fallbackCategory([]) : "");
   const [amount, setAmount] = useState(seed?.amount ?? "0");
   const [remark, setRemark] = useState(seed?.remark ?? "");
   const [day, setDay] = useState(seed?.day ?? 1);
@@ -290,6 +302,7 @@ export function MorphExpenseForm({
       if (a === "0") return k;
       const [, dec] = a.split(".");
       if (a.replace(".", "").length >= 9) return a;
+      if (Number.parseFloat(a + k) > MAX_ENTRY_AMOUNT) return a;
       if (dec !== undefined && dec.length >= 2) return a;
       return a + k;
     });
@@ -365,27 +378,31 @@ export function MorphExpenseForm({
   const color = ledger.colors[category] ?? "var(--ink-3)";
   const label = ledger.categoryName(category);
 
+  const { currency: currencyCode } = useCurrency();
+  const locale = SUPPORTED_CURRENCIES.find((c) => c.code === currencyCode)?.locale ?? "en-IN";
   const amountText = useMemo(() => {
     const [int, dec] = amount.split(".");
-    const grouped = Number(int || 0).toLocaleString("en-IN");
+    const grouped = Number(int || 0).toLocaleString(locale);
     return dec !== undefined ? `${grouped}.${dec}` : grouped;
-  }, [amount]);
+  }, [amount, locale]);
 
   // What a day looks like after this is logged — shown live as you type, so
   // the cost of the spend is visible before you commit to it.
-  const after = getAllowanceAfter(ledger.free, ledger.daysRemaining, value);
+  // An edit already counts in `free`: put the old amount back before taking the new one.
+  const wasHere = seed?.editId && seed.month === ledger.month && seed.year === ledger.year ? Number.parseFloat(seed.amount) || 0 : 0;
+  const after = getAllowanceAfter(addMoney(ledger.free, wasHere), ledger.daysCounted, value);
   const afterLine =
-    ledger.daysRemaining <= 0
+    ledger.daysCounted <= 1
       ? "LAST DAY OF THE MONTH"
       : after >= 0
-        ? `THEN ${formatCurrency(Math.floor(after))} A DAY FOR ${ledger.daysRemaining} DAYS`
+        ? `THEN ${formatCurrency(Math.floor(after))} A DAY FOR ${ledger.daysCounted} DAYS`
         : "THIS TAKES YOU PAST YOUR MONTH";
 
   // The iPad card says it as a before-and-after: "Leaves ₹896 a day, down
   // ₹16 from ₹912", with a ring for how much of the day's figure is left.
-  const before = getAllowanceAfter(ledger.free, ledger.daysRemaining, 0);
+  const before = getAllowanceAfter(ledger.free, ledger.daysCounted, 0);
   const impact =
-    ledger.daysRemaining <= 0
+    ledger.daysCounted <= 1
       ? { head: "Last day of the month", sub: "Nothing left to share out", share: 0 }
       : after < 0
         ? {
@@ -395,20 +412,26 @@ export function MorphExpenseForm({
           }
         : {
             head: `Leaves ${formatCurrency(Math.floor(after))} a day`,
-            sub: value > 0 ? `down ${formatCurrency(Math.max(0, Math.floor(before) - Math.floor(after)))} from ${formatCurrency(Math.floor(before))}` : `for the ${ledger.daysRemaining} days left`,
+            sub:
+              value <= 0
+                ? `for the ${ledger.daysCounted} days left`
+                : Math.floor(after) > Math.floor(before)
+                  ? `up ${formatCurrency(Math.floor(after) - Math.floor(before))} from ${formatCurrency(Math.floor(before))}`
+                  : `down ${formatCurrency(Math.max(0, Math.floor(before) - Math.floor(after)))} from ${formatCurrency(Math.floor(before))}`,
             share: before > 0 ? Math.max(0, Math.min(1, after / before)) : 0,
           };
 
+  const canSave = value > 0 && !!category;
   const save = () => {
-    if (value <= 0) return;
-    onSave({ category, amount: value, remark: remark.trim(), day, month, year }, seed?.editId);
+    if (value <= 0 || !category) return;
+    onSave({ category, amount: value, remark: remark.trim().slice(0, MAX_REMARK_LENGTH), day, month, year }, seed?.editId);
     // A new spend folds back into the dock's plus, which then shows
     // a tick for a moment. Edits fold back into their row instead.
     if (!seed?.editId && seed?.origin === "ADD") window.dispatchEvent(new Event(LOGGED_EVENT));
     // Any new spend, from any screen: the wishlist listens, to ask whether
     // this was something on it (WishBoughtPrompt).
     if (!seed?.editId) {
-      window.dispatchEvent(new CustomEvent<SpendLogged>(SPEND_EVENT, { detail: { amount: value, remark: remark.trim(), category, month, year } }));
+      window.dispatchEvent(new CustomEvent<SpendLogged>(SPEND_EVENT, { detail: { amount: value, remark: remark.trim().slice(0, MAX_REMARK_LENGTH), category, month, year } }));
     }
   };
   useEffect(() => {
@@ -422,7 +445,7 @@ export function MorphExpenseForm({
   const canAsk = canAskMonth && !seed?.editId && value > 0 && thisMonth;
   const ask = () => {
     if (!canAsk) return;
-    const draft: FormDraft = { category, amount: value, remark: remark.trim(), day, month, year };
+    const draft: FormDraft = { category, amount: value, remark: remark.trim().slice(0, MAX_REMARK_LENGTH), day, month, year };
     setAskMounted(true);
     setAskDraft({ amount: value, category, remark: draft.remark, label, draft });
     // Straight out, without the "discard this note?" question: the note
@@ -492,6 +515,8 @@ export function MorphExpenseForm({
                 top: "50%",
                 width: "min(100% - 48px, 780px)",
                 height: "min(100dvh - 48px, 646px)",
+                // Short window (a phone held sideways): the card is the screen.
+                ...(short ? { top: 8, transform: "translateX(-50%)", height: "calc(100dvh - 16px)", width: "min(100% - 16px, 780px)" } : {}),
               }
             : {
                 transform: "translateX(-50%)",
@@ -580,13 +605,15 @@ export function MorphExpenseForm({
 
         {wide ? (
         <div
+          className={short ? "es-form-wide" : undefined}
           style={{
             height: "100%",
             boxSizing: "border-box",
-            padding: "24px 28px 22px",
+            padding: short ? "14px 20px 14px" : "24px 28px 22px",
             display: "flex",
             flexDirection: "column",
-            gap: 16,
+            gap: short ? 10 : 16,
+            overflowY: short ? "auto" : undefined,
             position: "relative",
             opacity: shown ? 1 : 0,
             transform: shown ? "none" : "scale(.96)",
@@ -626,6 +653,9 @@ export function MorphExpenseForm({
             </button>
           </div>
 
+          {noCategories ? (
+            <FirstCategory onAdded={setCategory} category={category} />
+          ) : (
           <div role="radiogroup" aria-label="Category" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {ledger.categories.map((c) => {
               const on = c.id === category;
@@ -658,8 +688,9 @@ export function MorphExpenseForm({
               );
             })}
           </div>
+          )}
 
-          <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 26 }}>
+          <div style={{ flex: 1, minHeight: short ? 232 : 0, display: "flex", gap: 26 }}>
             <div className="es-log-left" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
@@ -730,6 +761,7 @@ export function MorphExpenseForm({
                 </span>
                 <input
                   value={remark}
+                  maxLength={MAX_REMARK_LENGTH}
                   enterKeyHint="done"
                   className="es-on-cat"
                   onChange={(e) => setRemark(e.target.value)}
@@ -799,11 +831,11 @@ export function MorphExpenseForm({
             <button
               type="button"
               className="es-btn es-press"
-              disabled={value <= 0}
+              disabled={!canSave}
               onClick={save}
-              style={{ flex: 1, minWidth: 0, height: 58, padding: "0 16px", borderRadius: 18, background: "var(--on-cat)", color, fontSize: 17, fontWeight: 700, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: value > 0 ? 1 : 0.6, transition: "opacity .2s" }}
+              style={{ flex: 1, minWidth: 0, height: 58, padding: "0 16px", borderRadius: 18, background: "var(--on-cat)", color, fontSize: 17, fontWeight: 700, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: canSave ? 1 : 0.6, transition: "opacity .2s" }}
             >
-              {value <= 0 ? "Enter an amount" : seed?.editId ? "Save changes" : `Log ${symbol}${amountText} to ${label}`}
+              {!category ? "Add a category first" : value <= 0 ? "Enter an amount" : seed?.editId ? "Save changes" : `Log ${symbol}${amountText} to ${label}`}
             </button>
             <span className="es-log-keys" style={{ fontSize: 12, lineHeight: 1.5, opacity: 0.92 }}>
               Return logs it · Esc closes
@@ -883,6 +915,9 @@ export function MorphExpenseForm({
             </button>
           </div>
 
+          {noCategories ? (
+            <FirstCategory onAdded={setCategory} category={category} />
+          ) : (
           <div
             ref={chipRowRef}
             className="es-scroll"
@@ -917,6 +952,7 @@ export function MorphExpenseForm({
               );
             })}
           </div>
+          )}
 
           <div
             style={{
@@ -964,6 +1000,7 @@ export function MorphExpenseForm({
           <input
             enterKeyHint="done"
             value={remark}
+            maxLength={MAX_REMARK_LENGTH}
             className="es-on-cat"
             onChange={(e) => setRemark(e.target.value)}
             placeholder="What was it? (optional)"
@@ -1068,7 +1105,7 @@ export function MorphExpenseForm({
           <button
             type="button"
             className="es-btn es-press"
-            disabled={value <= 0}
+            disabled={!canSave}
             onClick={save}
             style={{
               height: 56,
@@ -1078,11 +1115,13 @@ export function MorphExpenseForm({
               fontSize: 16,
               fontWeight: 700,
               textAlign: "center",
-              opacity: value > 0 ? 1 : 0.55,
+              opacity: canSave ? 1 : 0.55,
               transition: "opacity .2s",
             }}
           >
-            {value <= 0
+            {!category
+              ? "Add a category first"
+              : value <= 0
               ? "Enter an amount"
               : seed?.editId
                 ? "Save changes"
@@ -1104,5 +1143,84 @@ export function MorphExpenseForm({
         />
       )}
     </>
+  );
+}
+
+/**
+ * What the category chips become when there are none: "Other", chosen (a
+ * spend with nowhere to go is saved there and can be moved later), and a
+ * "+ New category" that opens a name field instead.
+ */
+function FirstCategory({ onAdded, category }: { onAdded: (id: string) => void; category: CategoryId }) {
+  const add = useAddCategory();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const submit = () => {
+    const r = add(name);
+    if ("error" in r) {
+      setError(r.error);
+      return;
+    }
+    setError(null);
+    setName("");
+    onAdded(r.id);
+  };
+  return (
+    <div className="es-first-cat" role="group" aria-label="Category">
+      <p style={{ margin: "0 0 8px", fontSize: 14, lineHeight: 1.4 }}>No categories yet, so this saves to Other. You can move it later.</p>
+      <div role="radiogroup" aria-label="Category" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!!category}
+          className="es-btn"
+          style={{ minHeight: 44, padding: "0 16px", borderRadius: 14, background: "var(--on-cat)", color: "var(--ink)", fontSize: 15, fontWeight: 700 }}
+        >
+          Other
+        </button>
+        <button
+          type="button"
+          className="es-btn es-press"
+          aria-expanded={asking}
+          onClick={() => setAsking((v) => !v)}
+          style={{ minHeight: 44, padding: "0 16px", borderRadius: 14, border: "1.5px dashed var(--on-cat-edge)", color: "var(--on-cat)", fontSize: 15, fontWeight: 650 }}
+        >
+          + New category
+        </button>
+      </div>
+      {asking && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10 }}>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.stopPropagation();
+                submit();
+              }
+            }}
+            aria-label="Category name"
+            placeholder="Food, Rent, Pets…"
+            maxLength={MAX_CATEGORY_NAME}
+            style={{ flex: 1, minWidth: 0, height: 44, padding: "0 12px", borderRadius: 12, border: "1.5px solid var(--on-cat-edge)", background: "var(--on-cat-soft)", color: "var(--on-cat)", fontSize: 16, fontFamily: "inherit" }}
+          />
+          <button
+            type="button"
+            className="es-btn es-press"
+            onClick={submit}
+            style={{ height: 44, padding: "0 16px", borderRadius: 12, background: "var(--on-cat)", color: "var(--ink)", fontSize: 14, fontWeight: 700 }}
+          >
+            Add
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" style={{ margin: "6px 0 0", fontSize: 13 }}>
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

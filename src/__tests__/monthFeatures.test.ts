@@ -205,6 +205,11 @@ describe("verdict words", () => {
     expect(w.sentence).toBe("It would put the month ₹4,000 over.");
     expect(w.rows[1][1]).toMatch(/^not yet/);
   });
+  it("in a first month the pace row says it is today's number", () => {
+    const w = verdictWords("go", { ...base, usualPerDay: 1900, paceIsNumber: true }, money, 20);
+    expect(w.rows[1]).toEqual(["Your number today", "₹1,900 a day"]);
+    expect(verdictWords("go", base, money, 20).rows[1][0]).toBe("Your usual pace");
+  });
   it("on the last day it speaks in money, not per day", () => {
     expect(verdictWords("go", base, money, 0).rows[0]).toEqual(["You would have left", "₹3,100"]);
   });

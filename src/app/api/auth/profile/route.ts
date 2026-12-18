@@ -24,17 +24,9 @@ export async function PATCH(req: NextRequest) {
   if (avatarUrl !== undefined) {
     if (avatarUrl === null) {
       data.avatarUrl = null;
-    } else if (typeof avatarUrl === "string") {
-      if (avatarUrl.startsWith("data:image/")) {
-        data.avatarUrl = avatarUrl;
-      } else if (avatarUrl.length < 2048) {
-        try {
-          new URL(avatarUrl);
-          data.avatarUrl = avatarUrl;
-        } catch {
-          return jsonError("Invalid avatar URL", 400);
-        }
-      }
+    } else {
+      // Already checked by the schema: a small embedded photo or an https address.
+      data.avatarUrl = avatarUrl;
     }
   }
 

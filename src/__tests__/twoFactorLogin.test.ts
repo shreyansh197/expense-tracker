@@ -30,7 +30,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockPrisma.user.findUnique.mockResolvedValue({
     id: "user-1", totpEnabledAt: new Date(), totpSecret: "secret",
-    deletedAt: null, recoveryCodes: ["hash-abcdefgh", "hash-ijklmnop"],
+    deletedAt: null, recoveryCodes: ["hash-A1B2C3D4E5", "hash-ijklmnop"],
   });
   mockPrisma.membership.findFirst.mockResolvedValue({ workspaceId: "workspace-1" });
   mockPrisma.membership.findMany.mockResolvedValue([]);
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 const request = () => new NextRequest("http://localhost/api/auth/login/verify-2fa", {
   method: "POST",
-  body: JSON.stringify({ challengeToken: "challenge-token", code: "abcdefgh" }),
+  body: JSON.stringify({ challengeToken: "challenge-token", code: "a1b2c-3d4e5" }),
 });
 
 test("a recovery code cannot authenticate after its atomic removal fails", async () => {

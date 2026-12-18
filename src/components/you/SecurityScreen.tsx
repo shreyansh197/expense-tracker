@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { authFetch } from "@/lib/authClient";
 import { SubScreen } from "./SubScreen";
-import { ActionRow, Btn, Field, Group, Note, Pill, Said, Sheet, SheetActions } from "./parts";
+import { ActionRow, Btn, Field, Group, Note, Pill, Said, Sheet, SheetActions, Stat } from "./parts";
 
 const PENDING_CODES = "expenstream-recovery-codes-pending";
 
@@ -56,6 +56,7 @@ export function SecurityScreen() {
 
   return (
     <SubScreen title="Sign in & security">
+      <Stat label="Two-step sign-in" value={two === null ? "…" : two ? "On" : "Off"} caption={two ? "A code is asked for at sign-in" : "Only your password is asked for"} />
       <Group label="Signing in">
         <ActionRow label="Password" sub="Change it, or set one if you use Google" onClick={() => setSheet("password")} />
         <ActionRow

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { useDayRollover } from "@/hooks/useDayRollover";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { SyncDeadLetterBanner } from "@/components/sync/SyncDeadLetterBanner";
 import { CalculationsProvider } from "@/contexts/CalculationsContext";
@@ -9,18 +10,23 @@ import { onWorkspaceAccessDenied } from "@/lib/syncEngine";
 import { usePinLock } from "@/hooks/usePinLock";
 import { useSettings } from "@/hooks/useSettings";
 import { SignInScreen, PENDING_BUDGET_KEY } from "@/components/welcome/SignInScreen";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { FirstRun, FIRST_RUN_EVENT, TOUR_EVENT } from "@/components/welcome/FirstRun";
 import { PinUnlock } from "@/components/welcome/PinUnlock";
 import { WishBoughtPrompt } from "@/components/wishlist/WishBoughtPrompt";
 import { waitForFirstPull } from "@/lib/syncEngine";
-import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
+import { _getSnapshot as getSettingsSnapshot, isSeeded, waitForSeeded } from "@/hooks/settingsStore";
+import { isLeavingForGood, subscribeLeaving } from "@/lib/localWipe";
 import { readStorySeen, subscribeStorySeen, markStorySeen } from "@/lib/features";
 import { db } from "@/lib/db";
+import { getActiveWorkspaceId } from "@/lib/authClient";
+import { SIGNED_IN_BEFORE_KEY, clearPendingBudget, isReturningAccount, readPendingBudget, setupFromSignIn, stashPendingBudget } from "@/lib/onboarding";
 import "@/components/paper/paper.css";
 
-/** Set once the first-run budget question has been answered or skipped.
- *  The old tutorial's key, so nobody who saw that is asked again. */
+/** Base of the key set once a person has answered or skipped first run. It is
+ *  kept per user ("-<id>"), so a second account on the same device is asked too. */
 const SETUP_KEY = "expenstream-tutorial-seen";
+const setupKey = (uid: string) => `${SETUP_KEY}-${uid}`;
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -42,14 +48,16 @@ function useHydrated(): boolean {
 /**
  * Whether this device has been through first run, as a tiny store: writing
  * it re-renders the shell without the shell keeping its own copy in state.
- * A budget waiting from the sign-in screen counts as answered — the effect
- * below applies it, and the question must not flash up meanwhile.
+ * Kept per user. A new account that answered on the sign-in screen is set up
+ * from that answer (see the classification below) and marked seen, so it is
+ * never asked a second time.
  */
 const SETUP_EVENT = "es:setup-seen";
 
-function readSetupSeen(): boolean {
+function readSetupSeen(uid: string | null | undefined): boolean {
+  if (!uid) return true; // nobody signed in: nothing to ask
   try {
-    return localStorage.getItem(SETUP_KEY) !== null || localStorage.getItem(PENDING_BUDGET_KEY) !== null;
+    return localStorage.getItem(setupKey(uid)) !== null;
   } catch {
     return true; // no storage: don't ask
   }
@@ -64,9 +72,9 @@ function subscribeSetupSeen(onChange: () => void) {
   };
 }
 
-function markSetupSeen() {
+function markSetupSeen(uid: string | null | undefined) {
   try {
-    localStorage.setItem(SETUP_KEY, "1");
+    if (uid) localStorage.setItem(setupKey(uid), "1");
   } catch {
     /* ignore */
   }
@@ -83,14 +91,18 @@ function markSetupSeen() {
  * on the desk.
  */
 export function AppShell({ children }: AppShellProps) {
-  const { isAuthenticated, logout } = useAuth();
-  const { settings, updateSettings } = useSettings();
+  const { isAuthenticated, logout, user } = useAuth();
+  const uid = user?.id ?? null;
+  const { updateSettings } = useSettings();
   const pinLock = usePinLock();
+  // "Today" and the month follow the clock while the app stays open.
+  useDayRollover();
   // Once the app has started in this tab, a change of page is a client
   // render and must not blank to paper first — that flash read as every
   // screen "loading". Only the very first, server-rendered paint waits.
   const hydrated = useHydrated();
-  const setupSeen = useSyncExternalStore(subscribeSetupSeen, readSetupSeen, () => true);
+  const leaving = useSyncExternalStore(subscribeLeaving, isLeavingForGood, () => false);
+  const setupSeen = useSyncExternalStore(subscribeSetupSeen, () => readSetupSeen(uid), () => true);
   /** Opened again from Today's "no budget yet" panel. */
   const [setupAsked, setSetupAsked] = useState(false);
   /** Set once the first run has saved its answers: from then on only the
@@ -101,56 +113,118 @@ export function AppShell({ children }: AppShellProps) {
   const [touring, setTouring] = useState(false);
   /** Whether this device has shown the story yet. */
   const storySeen = useSyncExternalStore(subscribeStorySeen, readStorySeen, () => true);
-  /** A brand-new account that skipped the questions (its budget came from
-   *  the sign-in screen) still gets the story once. */
+  /** A brand-new account that answered on the sign-in screen (it is already
+   *  set up) gets the story once, with nothing asked. */
   const [storyDue, setStoryDue] = useState(false);
+  /** First run just finished in this session: Today is up, so the Add to Home Screen sheet may show. */
+  const [installReady, setInstallReady] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
 
-  // First run: asked once per device, and never of someone who already has
-  // a budget (a returning user on a new device). Worked out, not stored.
+  /** Whether this account has anything of its own yet. Decided once per
+   *  signed-in user, after the account's first pull, so a returning user on a
+   *  new device is never asked (and never has their lists overwritten). */
+  const [accountState, setAccountState] = useState<{ uid: string | null; kind: "new" | "returning" }>({ uid: null, kind: "new" });
+  const account: "unknown" | "new" | "returning" = accountState.uid && accountState.uid === uid ? accountState.kind : "unknown";
+  const checkedFor = useRef<string | null>(null);
+  // Bumped when the account's own settings had not arrived in time, so the check runs again.
+  const [checkTick, setCheckTick] = useState(0);
+
+  // First run's question: asked once per user, only of a brand-new account
+  // that never answered on the sign-in screen. Worked out, not stored.
   const needsSetup =
-    hydrated && isAuthenticated && (setupAsked || setupPinned || (!setupSeen && !(settings.salary > 0)));
+    hydrated && isAuthenticated && (setupAsked || setupPinned || (!setupSeen && account === "new"));
 
   useEffect(() => {
     migrateOldKeys();
   }, []);
 
-  // A budget entered on the sign-in screen, before the account existed, is
-  // applied here, so the first run isn't asked for it again.
+  // This device has had an account: the sign-in screen opens on "Welcome back".
   useEffect(() => {
-    if (!hydrated || !isAuthenticated) return;
-
-    let pending: string | null = null;
+    if (!isAuthenticated) return;
     try {
-      pending = localStorage.getItem(PENDING_BUDGET_KEY);
+      localStorage.setItem(SIGNED_IN_BEFORE_KEY, "1");
     } catch {
-      /* no storage */
+      /* no storage: the sign-in screen asks as for a new device */
     }
-    if (pending) {
-      try {
+  }, [isAuthenticated]);
+
+  // Decide whether this is a new or a returning account, once the account's
+  // settings have had their chance to arrive. What comes in each month,
+  // entered on the sign-in screen, is applied after that check (so it cannot
+  // make a new account look returning): a new account is set up from it, once,
+  // and is not asked again; a returning one only gets it if it has no budget.
+  useEffect(() => {
+    if (!uid) {
+      checkedFor.current = null;
+      return;
+    }
+    if (!hydrated || !isAuthenticated || checkedFor.current === uid) return;
+    checkedFor.current = uid;
+
+    let updates: { salary?: number; currency?: string } = {};
+    try {
+      const pending = localStorage.getItem(PENDING_BUDGET_KEY);
+      if (pending) {
         const p = JSON.parse(pending) as { salary?: number; currency?: string };
-        const updates: { salary?: number; currency?: string } = {};
         if (typeof p.salary === "number" && p.salary > 0) updates.salary = p.salary;
         if (p.currency) updates.currency = p.currency;
-        // The sign-in screen asks everyone on a fresh install — including
-        // someone reinstalling, whose account already has a budget. So wait
-        // for the account's settings, and only fill in a budget it lacks.
-        if (Object.keys(updates).length) {
-          void Promise.race([waitForFirstPull(), new Promise((r) => setTimeout(r, 10_000))]).then(() => {
-            if (!(getSettingsSnapshot().salary > 0)) void updateSettings(updates);
-          });
-        }
-      } catch {
-        /* malformed: nothing to apply */
       }
-      try {
-        localStorage.removeItem(PENDING_BUDGET_KEY);
-      } catch {
-        /* ignore */
-      }
-      markSetupSeen();
+    } catch {
+      /* no storage, or malformed: nothing to apply */
     }
-  }, [hydrated, isAuthenticated, updateSettings]);
+    try {
+      localStorage.removeItem(PENDING_BUDGET_KEY);
+    } catch {
+      /* ignore */
+    }
+    // Held per account from here on, so a retry (or a reload before the
+    // first question is answered) still finds it.
+    if (Object.keys(updates).length) stashPendingBudget(uid, updates);
+    else {
+      const held = readPendingBudget(uid);
+      if (held) updates = { ...(held.salary ? { salary: held.salary } : {}), ...(held.currency ? { currency: held.currency } : {}) };
+    }
+
+    void Promise.race([waitForFirstPull(), new Promise((r) => setTimeout(r, 10_000))])
+      .then(async () => {
+        const wid = getActiveWorkspaceId();
+        return wid ? db.expenses.where("workspaceId").equals(wid).count() : 0;
+      })
+      .catch(() => 0)
+      .then(async (count) => {
+        if (checkedFor.current !== uid) return;
+        // Until this account's own settings are here, "empty" proves nothing:
+        // a returning user on a slow pull would be taken for a new one.
+        if (!isSeeded() && !(await waitForSeeded(20_000))) {
+          if (checkedFor.current === uid) {
+            checkedFor.current = null;
+            setCheckTick((n) => n + 1);
+          }
+          return;
+        }
+        if (checkedFor.current !== uid) return;
+        const returning = isReturningAccount(getSettingsSnapshot(), count);
+        // The sign-in screen asks everyone on a fresh install — including
+        // someone reinstalling, whose account already has a budget. So only
+        // fill in a budget the account lacks.
+        if (returning && Object.keys(updates).length) {
+          if (!(getSettingsSnapshot().salary > 0)) void updateSettings(updates);
+        }
+        // A new account that answered on the sign-in screen is set up from
+        // that answer, in one write, now that its own settings are here.
+        const fromSignIn = returning ? null : setupFromSignIn(getSettingsSnapshot(), updates, new Date());
+        if (fromSignIn) {
+          void updateSettings(fromSignIn);
+          clearPendingBudget(uid);
+          markSetupSeen(uid);
+        }
+        if (returning) {
+          clearPendingBudget(uid);
+          markSetupSeen(uid);
+        }
+        setAccountState({ uid, kind: returning ? "returning" : "new" });
+      });
+  }, [hydrated, isAuthenticated, uid, updateSettings, checkTick]);
 
   // The story is for someone new, on their first sign-in. Someone who
   // needs the questions gets it as the questions' first page. Otherwise,
@@ -198,6 +272,16 @@ export function AppShell({ children }: AppShellProps) {
     );
   }
 
+  // The account is gone and the device is being cleared: nothing may read the
+  // database as it goes, so every screen unmounts first.
+  if (leaving) {
+    return (
+      <div className="es-home" role="status" style={{ minHeight: "100dvh", display: "grid", placeItems: "center", fontSize: 15, color: "var(--ink-3)" }}>
+        Deleting your account…
+      </div>
+    );
+  }
+
   if (!isAuthenticated) return <SignInScreen />;
 
   return (
@@ -238,19 +322,22 @@ export function AppShell({ children }: AppShellProps) {
       {needsSetup && (
         <FirstRun
           start={setupAsked || storySeen ? "setup" : "intro"}
+          fresh={account === "new"}
           onCommit={() => setSetupPinned(true)}
           onDone={() => {
             setSetupPinned(false);
             setSetupAsked(false);
-            markSetupSeen();
+            markSetupSeen(uid);
+            setInstallReady(true);
           }}
         />
       )}
 
-      {storyDue && !storySeen && !needsSetup && <FirstRun start="story" onDone={() => setStoryDue(false)} />}
+      {storyDue && !storySeen && !needsSetup && <FirstRun start="story" onDone={() => { setStoryDue(false); setInstallReady(true); }} />}
       {touring && !needsSetup && <FirstRun start="tour" onDone={() => setTouring(false)} />}
 
       <WishBoughtPrompt />
+      <InstallPrompt ready={installReady && !needsSetup && !pinLock.isLocked} />
 
       {pinLock.isLocked && (
         <PinUnlock

@@ -74,7 +74,7 @@ export function AffordSheet({
       {draft && verdict && ctx && (
         <>
           <p className="es-mono" style={{ margin: "2px 0 12px", fontSize: 11, color: "var(--ink-3)" }}>
-            {new Date().toLocaleString("en", { month: "long" }).toUpperCase()} · {money(Math.max(0, Math.floor(ctx.spine.freePerDay)))} A DAY NOW
+            {new Date().toLocaleString("en", { month: "long" }).toUpperCase()} · {ctx.today ? `${money(Math.max(0, ctx.today.left))} LEFT TODAY` : `${money(Math.max(0, Math.floor(ctx.spine.freePerDay)))} A DAY NOW`}
           </p>
           <VerdictTicket
             title={`${name} · ${money(draft.amount)}`}

@@ -10,6 +10,8 @@ interface QuickLogRowProps {
   morphingOrigin: string | null;
   onPick: (category: CategoryId, el: HTMLElement) => void;
   onRepeat: (expense: Expense) => void;
+  /** With no categories yet, the one chip offered: opens the Add form, which asks for the first. */
+  onEmpty?: (el: HTMLElement) => void;
   formatCurrency: (n: number) => string;
 }
 
@@ -28,6 +30,7 @@ export function QuickLogRow({
   morphingOrigin,
   onPick,
   onRepeat,
+  onEmpty,
   formatCurrency,
 }: QuickLogRowProps) {
   const { ranked, colors, repeat, categoryName } = ledger;
@@ -98,6 +101,17 @@ export function QuickLogRow({
             {(repeat.remark || categoryName(repeat.category))} again · {formatCurrency(repeat.amount)}
           </button>
           </span>
+        )}
+
+        {ranked.length === 0 && !repeat && onEmpty && (
+          <button
+            type="button"
+            className="es-btn es-press"
+            onClick={(e) => onEmpty(e.currentTarget)}
+            style={{ flex: "none", height: 46, padding: "0 18px", borderRadius: 12, background: "var(--card)", color: "var(--ink)", fontSize: 15, fontWeight: 650, whiteSpace: "nowrap", ...ticketStub(5.5) }}
+          >
+            + Add your first category
+          </button>
         )}
 
         {ranked.map((c, i) => {

@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { readSource, stripComments, expectBaselineContract, expectNoHardcodedHex } from "./helpers/contractAssertions";
+import { readSource } from "./helpers/contractAssertions";
 
 describe("screen headers", () => {
 

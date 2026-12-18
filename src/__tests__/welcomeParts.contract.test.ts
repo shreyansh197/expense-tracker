@@ -58,15 +58,18 @@ describe("welcome — sign-in screen, legible in light and dark", () => {
     expect(rings).toContain('<span className="es-sr-only">, </span>');
   });
 
-  test("an empty budget shows the example worked through, never ₹0 a day", () => {
-    expect(src).toContain("(budget ? daily.perDay : exampleDaily.perDay)");
-    expect(src).toContain("placeholder={String(example)}");
-    expect(demo).toMatch(/INR: \[25000, 40000, 60000\]/);
+  test("an empty field shows the example, marked E.G., never ₹0 a day", () => {
+    expect(src).toContain("daily.income > 0 ? { rest: daily.budget, perDay: daily.perDay } : null");
+    expect(src).toContain("example={exampleDaily.perDay}");
+    expect(src).toContain("placeholder={INCOME_EXAMPLE[cc] ?? INCOME_EXAMPLE.INR}");
+    expect(readSource("components/welcome/IncomeWorking.tsx")).toContain("E.G. {symbol}");
   });
 
-  test("quick-pick budgets are real toggles", () => {
-    expect(src).toContain('aria-label="Suggested monthly budgets"');
-    expect(src).toContain("aria-pressed={on}");
+  test("no suggested amounts: nothing the person did not set is offered as an anchor", () => {
+    expect(src).not.toContain("BUDGET_PRESETS");
+    expect(src).not.toContain("Suggested monthly budgets");
+    expect(src).not.toContain("OR START FROM");
+    expect(demo).not.toContain("BUDGET_PRESETS");
   });
 
   test("the postmark can't run under the headline at any width", () => {

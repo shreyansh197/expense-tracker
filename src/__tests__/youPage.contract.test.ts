@@ -21,9 +21,13 @@ describe("the You page", () => {
   test("money is first and the account is last", () => {
     // The top of a long scroll is the hardest place to reach on a phone,
     // and the account block is the least-changed thing on the page.
-    const order = ["Money", "Work", "The app", "Your data", "Account"].map((g) =>
+    // Account is written once (const account) and placed per layout: on a
+    // phone, where `{tier === "phone" && account}` sits, last before Sign out.
+    const order = ["Money", "Work", "The app", "Your data"].map((g) =>
       you.indexOf(`label="${g}"`) >= 0 ? you.indexOf(`label="${g}"`) : you.indexOf(`>${g}<`),
     );
+    order.push(you.indexOf('es-you-acct-end'));
+    expect(you.indexOf('es-you-acct-end')).toBeLessThan(you.indexOf('"Sign out"'));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });

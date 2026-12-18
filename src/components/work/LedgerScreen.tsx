@@ -194,7 +194,7 @@ export function LedgerScreen({ id, onClose, startPay = false }: { id: string; on
           </span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <span className="es-display" style={{ fontSize: 48, lineHeight: 1 }}>
+          <span className="es-display" style={{ fontSize: 54, lineHeight: 1, letterSpacing: "-1.4px" }}>
             {formatCurrency(totalReceived)}
           </span>
           <div role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Received so far" style={{ flex: 1, height: 4, background: "var(--rule-2)" }}>
@@ -315,7 +315,7 @@ export function LedgerScreen({ id, onClose, startPay = false }: { id: string; on
           <p className="es-grp" style={{ margin: 0, color: late ? "var(--over)" : undefined }}>
             {status}
           </p>
-          <p className="es-display" style={{ fontSize: 40, lineHeight: 1.05, margin: "6px 0 0" }}>
+          <p className="es-display" style={{ fontSize: 54, lineHeight: 1.02, letterSpacing: "-1.4px", margin: "6px 0 0" }}>
             {paidUp ? formatCurrency(totalReceived) : formatCurrency(left)}
           </p>
           <p style={{ fontSize: 12.5, color: "var(--ink-3)", margin: "4px 0 0" }}>
@@ -374,16 +374,6 @@ export function LedgerScreen({ id, onClose, startPay = false }: { id: string; on
             </span>
           </button>
         ))}
-        {!active || paidUp ? null : (
-          <button type="button" className="es-srow" onClick={() => setOpen({ kind: "pay" })} style={{ gap: 11 }}>
-            <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 7, border: "1.5px dashed var(--ink-4)", display: "grid", placeItems: "center", flex: "none" }}>
-              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 1.5v9M1.5 6h9" />
-              </svg>
-            </span>
-            <span style={{ flex: 1, fontSize: 14.5, fontWeight: 600 }}>Log a payment</span>
-          </button>
-        )}
       </Group>
 
       {(ledger.tags.length > 0 || ledger.notes) && (

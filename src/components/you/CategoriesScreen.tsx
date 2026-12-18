@@ -9,19 +9,19 @@ import { useExpenses } from "@/hooks/useExpenses";
 import { useUIStore } from "@/stores/uiStore";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
-import { getAllCategories, DEFAULT_CATEGORIES_META } from "@/lib/categories";
+import { getAllCategories, DEFAULT_CATEGORIES_META, MAX_CATEGORY_NAME } from "@/lib/categories";
 import { CATEGORY_SWATCHES, categoryId, nextSwatch } from "@/lib/categorySwatches";
 import { homeColor } from "@/components/home/palette";
 import { addMoney } from "@/lib/money";
 import type { CategoryMeta } from "@/types";
 import { SubScreen } from "./SubScreen";
 import { withTombstone } from "@/lib/settingsRepair";
-import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Sheet, SheetActions } from "./parts";
+import { ActionRow, AmountField, Btn, Field, Group, Note, Said, Sheet, SheetActions, Stat } from "./parts";
 
 /** Where the cap's tick sits on the track, so going over has somewhere to go. */
 const TICK = 70;
 const LOOKBACK = 6;
-const MAX_NAME = 32;
+const MAX_NAME = MAX_CATEGORY_NAME;
 
 type Editing = { kind: "new" } | { kind: "edit"; meta: CategoryMeta; custom: boolean };
 
@@ -74,13 +74,16 @@ export function CategoriesScreen() {
     {} as Record<string, number>,
   );
 
+  const deletedWithEntries = hiddenMeta.filter((c) => (counts[c.id] ?? 0) > 0);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const capped = shown.filter((c) => (caps[c.id] ?? 0) > 0).length;
 
   return (
     <SubScreen title="Categories">
-      <Group label="In the form" aside={`${shown.length} · ${capped} capped`}>
+      <Stat label="In use" value={shown.length} caption={capped > 0 ? `${capped} with a monthly cap` : "No caps set yet"} />
+      <Group label="In use" aside={`${shown.length} · ${capped} capped`}>
+        {shown.length === 0 && <Note>No categories yet. Add your own.</Note>}
         {shown.map((c) => {
           const cap = caps[c.id] ?? 0;
           const avg = average[c.id] ?? 0;
@@ -142,13 +145,23 @@ export function CategoriesScreen() {
 
       {said && <Said tone="ok">{said}</Said>}
 
-      {hiddenMeta.length > 0 && (
-        <Group label="Deleted built-ins" aside={`${hiddenMeta.length}`}>
-          {hiddenMeta.map((c) => (
+      {/* Only built-ins the person used and then deleted: their past entries
+          still carry them, so they can come back. A new account starts with
+          none of the built-ins, and never-used ones are not listed (they
+          read as old categories that could not be removed); the setup form
+          and New category offer them as ideas instead. */}
+      {deletedWithEntries.length > 0 && (
+        <Group label="Deleted, still on past entries" aside={`${deletedWithEntries.length}`}>
+          {deletedWithEntries.map((c) => (
             <div key={c.id} className="es-srow">
               <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flex: "none", boxShadow: "inset 0 0 0 1.5px var(--ink-4)" }} />
-              <span style={{ flex: 1, fontSize: 14.5, color: "var(--ink-3)" }}>{c.label}</span>
-              <Btn small label={`Restore ${c.label}`} onClick={() => void updateSettings({ hiddenDefaults: hidden.filter((h) => h !== c.id) })}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 14.5, color: "var(--ink-3)" }}>{c.label}</span>
+                {shown.some((v) => v.label.toLowerCase() === c.label.toLowerCase()) && (
+                  <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-4)" }}>You have your own</span>
+                )}
+              </span>
+              <Btn small disabled={shown.some((v) => v.label.toLowerCase() === c.label.toLowerCase())} label={`Restore ${c.label}`} onClick={() => void updateSettings({ hiddenDefaults: hidden.filter((h) => h !== c.id) })}>
                 Restore
               </Btn>
             </div>
@@ -298,7 +311,10 @@ function CategoryForm({
         needsHome && targetLabel ? `Deleted ${meta.label}. Its entries are in ${targetLabel} now.` : `Deleted ${meta.label}.`,
       );
     } else {
-      onDone({ hiddenDefaults: [...hidden, meta.id], categoryBudgets: nextCaps }, `Deleted ${meta.label}. Restore it any time below.`);
+      onDone(
+        { hiddenDefaults: [...hidden, meta.id], categoryBudgets: nextCaps },
+        entries > 0 ? `Deleted ${meta.label}. Restore it any time below.` : `Deleted ${meta.label}.`,
+      );
     }
   };
 
@@ -420,7 +436,9 @@ function CategoryForm({
                         ? `Its entries move to ${targetLabel}, then it is gone.`
                         : "Pick a category above for its entries."
                       : "Nothing is filed here, so nothing else changes."
-                    : "Built in, so past entries keep it. Restore it any time."
+                    : entries > 0
+                      ? "Built in, so past entries keep it. Restore it any time."
+                      : "Nothing is filed here, so nothing else changes."
                 }
                 onClick={() => void remove()}
               />

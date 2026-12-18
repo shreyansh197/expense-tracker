@@ -58,7 +58,7 @@ describe("iPad layout", () => {
   });
 
   test("the dock stands at the left edge from 1000 up, and stops tucking", () => {
-    const desk = css.slice(css.indexOf("@media (min-width: 1000px) and (orientation: landscape)"));
+    const desk = css.slice(css.indexOf("@media ((min-width: 1000px) and (orientation: landscape))"));
     expect(desk).toContain("flex-direction: column;");
     expect(desk).toContain("--p: 0 !important;");
     expect(readSource("components/home/HomeDock.tsx")).toContain('className="es-dock-ring"');

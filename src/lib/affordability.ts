@@ -11,6 +11,7 @@
  * costing them anything.
  */
 
+import { todayFigures } from "./todayNumber";
 import { roundCurrency } from "./calculations";
 import { addMoney, subMoney } from "./money";
 import { getMonthSpine, type MonthForecast, type MonthSpine } from "./monthModel";
@@ -33,6 +34,15 @@ export interface AffordInput {
    * and the current month's expected surplus stands in for it.
    */
   typicalMonthlySurplus?: number;
+  /** No earlier month has anything logged: the pace is not known yet. */
+  firstMonth?: boolean;
+  /**
+   * Today as Today shows it (lib/todayNumber): what is left today, what is
+   * free, and the days left with today in. Given, "go ahead" means the
+   * purchase fits in what is left today — the number on Today — and the
+   * answer says what Today would show after it.
+   */
+  today?: { left: number; free: number; daysCounted: number };
 }
 
 export interface AffordAnswer {
@@ -46,6 +56,8 @@ export interface AffordAnswer {
   freePerDayAfter: number;
   /** The pace the month is actually running at. */
   usualPerDay: number;
+  /** True when `usualPerDay` is today's number, because the pace is not known yet (a first month). */
+  paceIsNumber?: boolean;
   /** The largest purchase today that still leaves the usual pace intact. */
   comfortableToday: number;
   /** How far past the budget the purchase puts the month. 0 when it fits. */
@@ -58,6 +70,10 @@ export interface AffordAnswer {
   waitMonths: number;
   /** Months to wait, when waiting is what the numbers support. */
   affordableFrom: { month: number; year: number } | null;
+  /** With `today` given: left today now and after this, and tomorrow's number after this (Today's own figures). */
+  leftToday?: number;
+  leftTodayAfter?: number;
+  tomorrowAfter?: number;
 }
 
 /** A purchase this small is noise; don't make a person think about it. */
@@ -72,17 +88,34 @@ export function canAfford(input: AffordInput): AffordAnswer {
     spine.budget,
     addMoney(spine.spent, amount),
     spine.committedToCome,
-    remainingDays,
+    forecast.spendDays,
   );
 
   // The pace the month is running at. `dailyRate` is the blended
   // discretionary rate the forecast already projects the rest of the month
   // with, so it is the person's own normal, not an average of strangers.
-  const usualPerDay = forecast.dailyRate;
-  const needed = roundCurrency(usualPerDay * remainingDays);
+  //
+  // In a first month the habit is not known yet (and the days before the
+  // start look like zero spending), so the pace the rest of the month needs
+  // is at least today's number: "comfortable" then means it fits in today.
+  const number = Math.max(0, Math.floor(spine.freePerDay));
+  const paceIsNumber = !!input.firstMonth && number > forecast.dailyRate;
+  const usualPerDay = paceIsNumber ? number : forecast.dailyRate;
+  // What the rest of the month is held back for: the usual pace, but never
+  // more than the month can actually hold a day. Someone already spending
+  // past their number would otherwise be told a ₹300 coffee must wait a
+  // month — the pace is the problem there, not the coffee. Capped, a
+  // purchase that fits in today's number is "go ahead".
+  const reservePerDay = paceIsNumber ? number : Math.min(usualPerDay, Math.max(0, spine.freePerDay));
+  const needed = roundCurrency(reservePerDay * remainingDays);
 
   // Spend this much today and the remaining days still hold the usual pace.
-  const comfortableToday = Math.max(0, subMoney(spine.headroom, needed));
+  // With Today's own figures, it is simply what is left today: "go ahead"
+  // never says yes to something Today would then show as over.
+  const today = input.today;
+  const comfortableToday = today
+    ? Math.max(0, Math.min(today.left, spine.headroom))
+    : Math.max(0, subMoney(spine.headroom, needed));
   const expectedSurplus = subMoney(spine.budget, forecast.projected);
 
   const verdict: AffordVerdict =
@@ -91,7 +124,10 @@ export function canAfford(input: AffordInput): AffordAnswer {
   // Waiting only helps when ordinary months leave something over: a month
   // has a fixed budget, so moving a purchase from the 11th to the 20th
   // frees nothing. What frees it is the next month's room.
-  const perMonth = input.typicalMonthlySurplus ?? expectedSurplus;
+  // In a first month with no past month to go by, the projection has no
+  // pace in it (nothing logged yet looks like spending nothing), so its
+  // "surplus" is the whole month's room: no date is promised from that.
+  const perMonth = input.typicalMonthlySurplus ?? (paceIsNumber ? 0 : expectedSurplus);
   const short = subMoney(amount, comfortableToday);
   let waitMonths = 0;
   if (short > TRIVIAL && perMonth > TRIVIAL) {
@@ -106,12 +142,20 @@ export function canAfford(input: AffordInput): AffordAnswer {
     freePerDay: spine.freePerDay,
     freePerDayAfter: after.freePerDay,
     usualPerDay,
+    paceIsNumber,
     comfortableToday,
     overBy: after.overBy,
     daysOfSpending: usualPerDay > 0 ? Math.round((amount / usualPerDay) * 10) / 10 : 0,
     expectedSurplus,
     waitMonths,
     affordableFrom: waitMonths > 0 ? addMonths(input.month, input.year, waitMonths) : null,
+    ...(today
+      ? {
+          leftToday: today.left,
+          leftTodayAfter: subMoney(today.left, amount),
+          tomorrowAfter: todayFigures(subMoney(today.free, amount), 0, today.daysCounted).tomorrow,
+        }
+      : {}),
   };
 }
 

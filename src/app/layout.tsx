@@ -6,6 +6,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import launchImages from "../../public/splash/launch.json";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
+import { LANDING_SURFACE, SURFACE_HEADER } from "@/lib/landing";
 
 /* The Home screen's three faces. Archivo carries the big numbers, Geist the
    interface, Geist Mono the small ledger labels. They are loaded here so the
@@ -13,20 +14,20 @@ import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistr
    writes first run's headings — not preloaded, so it is only fetched by the
    one screen that uses it. */
 const archivo = Archivo({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--font-archivo",
   axes: ["wdth"],
 });
 
 const geist = Geist({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--font-geist",
 });
 
 const geistMono = Geist_Mono({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--font-geist-mono",
 });
@@ -39,8 +40,17 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
+  // Absolute base for the share-card image and canonical links.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: "ExpenStream",
   description: "Spend by the day.",
+  openGraph: {
+    title: "ExpenStream",
+    description: "Spend by the day.",
+    siteName: "ExpenStream",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title: "ExpenStream", description: "Spend by the day." },
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -94,17 +104,23 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
+  // The public landing page (src/app/site, see src/lib/landing.ts): the proxy
+  // marks its requests, and it gets the fonts and the theme but none of the
+  // app — no auth, sync, service worker, splash or install prompt.
+  const landing = requestHeaders.get(SURFACE_HEADER) === LANDING_SURFACE;
   return (
     <html
       lang="en"
       suppressHydrationWarning
+      data-surface={landing ? LANDING_SURFACE : undefined}
       className={`${archivo.variable} ${geist.variable} ${geistMono.variable} ${caveat.variable}`}
     >
       <head>
         {/* Fonts are served from this site by next/font, so there is no
             font host to warm up; Supabase is, for the live sync channel. */}
-        {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+        {!landing && process.env.NEXT_PUBLIC_SUPABASE_URL && (
           <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} />
         )}
         {/* The theme before the first paint: without this a phone in dark
@@ -118,18 +134,26 @@ export default async function RootLayout({
             __html: `try{var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}`,
           }}
         />
-        <Script
-          id="pwa-install-listener"
-          nonce={nonce}
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `window.__pwaInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__pwaInstallPrompt=e;});`,
-          }}
-        />
+        {!landing && (
+          <Script
+            id="pwa-install-listener"
+            nonce={nonce}
+            strategy="beforeInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `window.__pwaInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__pwaInstallPrompt=e;});`,
+            }}
+          />
+        )}
       </head>
       <body>
-        <Providers>{children}</Providers>
-        <ServiceWorkerRegistration />
+        {landing ? (
+          children
+        ) : (
+          <>
+            <Providers>{children}</Providers>
+            <ServiceWorkerRegistration />
+          </>
+        )}
       </body>
     </html>
   );

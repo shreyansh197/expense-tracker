@@ -1,4 +1,6 @@
-import type { RecurringExpense, RecurringFrequency } from "@/types";
+import type { CategoryMeta, RecurringExpense, RecurringFrequency } from "@/types";
+import { MAX_ENTRY_AMOUNT } from "@/lib/entryLimits";
+import { categoryLabel } from "@/lib/categories";
 import { mulMoney, sumMoney } from "@/lib/money";
 import { getRecurringOccurrenceDays } from "@/lib/dayLedger";
 
@@ -84,4 +86,73 @@ export function schedule(
   // Noon, so no timezone or DST shift can move the anchor onto another day.
   const anchor = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
   return { day: anchor.getDate(), createdAt: anchor.getTime() };
+}
+
+export const FREQUENCIES: RecurringFrequency[] = ["monthly", "weekly", "bi-weekly", "quarterly", "annual"];
+export const FREQUENCY_SHORT: Record<RecurringFrequency, string> = { monthly: "MONTH", weekly: "WEEK", "bi-weekly": "2 WK", quarterly: "3 MO", annual: "YEAR" };
+const MAX_REMARK = 255;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Today", "Tomorrow", "In 3 days", or "12 Mar". */
+export function shortDate(d: Date, now = new Date()): string {
+  const days = Math.round(
+    (new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000,
+  );
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days < 7) return `In ${days} days`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
+}
+
+export function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export interface RuleInput {
+  remark: string;
+  amount: string;
+  category: string;
+  frequency: RecurringFrequency;
+  day: string;
+  date: string;
+  active: boolean;
+}
+
+/**
+ * The one place a repeating payment is validated and built: the You screen
+ * and the Finish setting up card both use it. The category must be one the
+ * person has, except that an existing rule may keep a hidden one.
+ */
+export function buildRecurringRule(
+  input: RuleInput,
+  ctx: { rule: RecurringExpense | null; categories: readonly CategoryMeta[]; uuid?: () => string },
+): { rule: RecurringExpense } | { error: string } {
+  const value = Number(input.amount);
+  if (!Number.isFinite(value) || value <= 0) return { error: "Enter how much it is." };
+  if (value > MAX_ENTRY_AMOUNT) return { error: "That is more than one entry can hold." };
+  const known = ctx.categories.some((c) => c.id === input.category) || (!!ctx.rule && ctx.rule.category === input.category);
+  if (!known) return { error: ctx.categories.length === 0 ? "Add a category first." : "Pick a category." };
+  let when: { day: number } | { date: Date };
+  if (input.frequency === "monthly") {
+    const d = Number(input.day);
+    if (!Number.isInteger(d) || d < 1 || d > 31) return { error: "Pick a day between 1 and 31." };
+    when = { day: d };
+  } else {
+    const [y, m, dd] = input.date.split("-").map(Number);
+    const picked = new Date(y, (m ?? 1) - 1, dd ?? 1);
+    if (!y || Number.isNaN(picked.getTime())) return { error: "Pick the date of the next one." };
+    when = { date: picked };
+  }
+  const label = ctx.categories.find((c) => c.id === input.category)?.label ?? categoryLabel(input.category);
+  return {
+    rule: {
+      id: ctx.rule?.id ?? (ctx.uuid ?? (() => crypto.randomUUID()))(),
+      category: input.category,
+      amount: value,
+      remark: input.remark.trim().slice(0, MAX_REMARK) || label,
+      frequency: input.frequency,
+      active: input.active,
+      ...schedule(input.frequency, when, ctx.rule?.frequency === "monthly" ? ctx.rule.createdAt : undefined),
+    },
+  };
 }

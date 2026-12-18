@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
+import { splashHasLanded } from "@/components/app/LaunchSplash";
 
 export function ServiceWorkerRegistration() {
   const promptUpdate = useCallback(() => {
@@ -50,6 +51,13 @@ export function ServiceWorkerRegistration() {
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (refreshing) return;
       refreshing = true;
+      // If the launch splash has already played, the reload after it stays
+      // quiet; if this reload cut it short, the next load plays it whole.
+      try {
+        if (splashHasLanded()) window.sessionStorage.setItem("es:quiet-reload", "1");
+      } catch {
+        /* ignore */
+      }
       window.location.reload();
     });
   }, [promptUpdate]);

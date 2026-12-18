@@ -114,7 +114,7 @@ export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth, onCard 
               <span className="es-grp">Where it went · tap a strip</span>
               <span className="es-grp">{formatCurrency(forecast.spent)}</span>
             </div>
-            <div role="radiogroup" aria-label="Categories" style={{ display: "flex", gap: 4, height: 64 }}>
+            <div role="radiogroup" aria-label="Categories" style={{ display: "flex", gap: 4, height: 64, overflowX: "auto" }}>
               {categories.map((c, i) => {
                 const on = c === sel;
                 return (
@@ -128,7 +128,7 @@ export function MonthDesk({ ledger, formatCurrency, onPick, onPickMonth, onCard 
                     onClick={() => setPick(i)}
                     style={{
                       flex: `${Math.max(c.share, 0.025)} 1 0`,
-                      minWidth: 10,
+                      minWidth: 28,
                       borderRadius: 10,
                       background: colors[c.category] ?? "var(--ink-4)",
                       opacity: on ? 1 : 0.5,
