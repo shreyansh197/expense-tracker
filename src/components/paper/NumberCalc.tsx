@@ -11,6 +11,7 @@ export function NumberCalc({
   firstLabel,
   left,
   before,
+  beforeLabel = "Used before today, about",
   spent,
   out,
   daysLeft,
@@ -23,6 +24,8 @@ export function NumberCalc({
   left: string;
   /** Used before today, about: the even-share guess in the start month; left out when absent. */
   before?: string;
+  /** The before row's label; in the start month with days logged, it names the part not logged. */
+  beforeLabel?: string;
   /** Already spent this month; the row is left out when absent. */
   spent?: string;
   out: string;
@@ -42,7 +45,7 @@ export function NumberCalc({
         </div>
         {before && (
           <div>
-            <dt>Used before today, about</dt>
+            <dt>{beforeLabel}</dt>
             <dd>{before}</dd>
           </div>
         )}

@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useUIStore } from "@/stores/uiStore";
 import { useHistoricalData } from "@/hooks/useHistoricalData";
-import { buildMonthPicture, resolveMonthBudget, type MonthPicture } from "@/lib/notificationDigest";
+import { buildMonthPicture, type MonthPicture } from "@/lib/notificationDigest";
+import { resolveMonthBudgetFor } from "@/lib/onboarding";
 import { typicalMonthlySurplus, type MonthContext } from "@/lib/wishlist";
 import { spentTodayByHand, todayFigures } from "@/lib/todayNumber";
 
@@ -25,9 +26,9 @@ export function useMonthContext(): { ctx: MonthContext | null; picture: MonthPic
   const dayKey = useUIStore((s) => s.dayKey);
 
   return useMemo(() => {
-    const budget = resolveMonthBudget(settings, month, year);
-    if (!(budget > 0)) return { ctx: null, picture: null, loading: false };
     const expenses = hist.months.flatMap((m) => m.expenses);
+    const budget = resolveMonthBudgetFor(settings, month, year, expenses);
+    if (!(budget > 0)) return { ctx: null, picture: null, loading: false };
     const picture = buildMonthPicture({
       expenses,
       recurring: settings.recurringExpenses ?? [],
@@ -38,7 +39,7 @@ export function useMonthContext(): { ctx: MonthContext | null; picture: MonthPic
     });
     const past = hist.months
       .filter((m) => !(m.month === month && m.year === year))
-      .map((m) => ({ budget: resolveMonthBudget(settings, m.month, m.year), total: m.total, count: m.count }));
+      .map((m) => ({ budget: resolveMonthBudgetFor(settings, m.month, m.year, m.expenses), total: m.total, count: m.count }));
     // Today as the Today screen works it out, so "Should I?" shows the same number.
     const day = new Date().getDate();
     const daysCounted = new Date(year, month, 0).getDate() - day + 1;

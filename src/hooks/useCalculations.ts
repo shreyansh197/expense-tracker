@@ -24,7 +24,7 @@ import { fetchRates, convert, getFallbackRates } from "@/lib/exchangeRates";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
-import { resolveMonthBudget } from "@/lib/notificationDigest";
+import { resolveMonthBudgetFor, startMonthCredit } from "@/lib/onboarding";
 import { useUIStore } from "@/stores/uiStore";
 
 export function useCalculations(
@@ -38,6 +38,7 @@ export function useCalculations(
   baseCurrency?: string,
   multiCurrencyEnabled?: boolean,
   monthlyBudgets?: Record<string, number>,
+  dismissedRecurringSuggestions?: string[],
 ) {
   // A new day is a new answer: elapsed/remaining days read the clock, so they
   // must be recomputed when the day rolls over (see useDayRollover).
@@ -83,11 +84,24 @@ export function useCalculations(
     });
   }, [expenses, multiCurrencyEnabled, rates, baseCurrency]);
 
-  // Calculate effective budget with per-month override and rollover.
-  // Same resolution the push cron uses, so alerts and screen agree.
+  // Calculate effective budget with per-month override, rollover and the
+  // start month's credit. Same resolution the push cron uses, so alerts and
+  // screen agree.
   const effectiveBudget = useMemo(
-    () => resolveMonthBudget({ salary, monthlyBudgets, rolloverEnabled, rolloverHistory }, month, year),
-    [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets],
+    () =>
+      resolveMonthBudgetFor(
+        { salary, monthlyBudgets, rolloverEnabled, rolloverHistory, dismissedRecurringSuggestions },
+        month,
+        year,
+        normalizedExpenses,
+      ),
+    [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets, dismissedRecurringSuggestions, normalizedExpenses],
+  );
+
+  // The same credit, itemised for "How this number is worked out".
+  const startCredit = useMemo(
+    () => startMonthCredit(dismissedRecurringSuggestions, salary, normalizedExpenses, month, year),
+    [dismissedRecurringSuggestions, salary, normalizedExpenses, month, year],
   );
 
   const monthlyTotal = useMemo(
@@ -234,6 +248,7 @@ export function useCalculations(
       forecast,
       anomalies,
       effectiveBudget,
+      startCredit,
     }),
     [
       monthlyTotal,
@@ -251,6 +266,7 @@ export function useCalculations(
       forecast,
       anomalies,
       effectiveBudget,
+      startCredit,
     ],
   );
 }

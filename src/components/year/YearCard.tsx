@@ -7,7 +7,7 @@ import { useAllExpenses } from "@/hooks/useAllExpenses";
 import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
-import { resolveMonthBudget } from "@/lib/notificationDigest";
+import { resolveMonthBudgetFor } from "@/lib/onboarding";
 import { reviewYear, type YearMonth } from "@/lib/yearReview";
 import { shareCard } from "@/lib/shareCard";
 import "@/components/paper/paper.css";
@@ -37,7 +37,7 @@ export function YearCard({ year }: { year: number }) {
   const roomy = useLayoutTier() !== "phone";
 
   const review = useMemo(
-    () => (all ? reviewYear(all, year, (m) => resolveMonthBudget(settings, m, year)) : null),
+    () => (all ? reviewYear(all, year, (m) => resolveMonthBudgetFor(settings, m, year, all)) : null),
     [all, year, settings],
   );
 

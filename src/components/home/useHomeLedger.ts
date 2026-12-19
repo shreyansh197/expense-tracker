@@ -40,6 +40,8 @@ export interface HomeLedger {
   daysCounted: number;
 
   budget: number;
+  /** The start month's days before sign-up, as the budget counts them; all zero in other months. */
+  startCredit: { usedBefore: number; logged: number; credit: number; unlogged: number };
   spent: number;
   remaining: number;
   /** Recurring payments still due this month (today's included until they
@@ -169,6 +171,7 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
       daysRemaining,
       daysCounted,
       budget,
+      startCredit: calcs.startCredit,
       spent,
       remaining,
       committedToCome,
@@ -213,6 +216,7 @@ export function useHomeLedger(): HomeLedger & HomeWriters {
     settings.dismissedRecurringSuggestions,
     settings.salary,
     calcs.effectiveBudget,
+    calcs.startCredit,
     calcs.monthlyTotal,
     calcs.remaining,
     calcs.daysRemaining,

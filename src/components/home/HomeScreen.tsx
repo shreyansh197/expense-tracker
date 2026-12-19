@@ -531,11 +531,17 @@ export function HomeScreen() {
     if (el) handleAdd(el);
   };
   const handSet = Number(setupSettings.monthlyBudgets?.[monthKeyOf(currentMonth, currentYear)] ?? 0) > 0;
+  // The start month's days before sign-up, as the headline counts them
+  // (lib/onboarding startMonthCredit, worked out once in useCalculations):
+  // only the part of the estimate that nothing logged stands in for is a row
+  // of its own; logged spends are in "Already spent".
+  const startCredit = startCalc ? ledger.startCredit : null;
   const calc = (
     <NumberCalc
       firstLabel={startCalc ? "Comes in each month" : handSet ? `Set for ${monthLong}` : "Comes in each month"}
       left={spaced(startCalc ? setupSettings.salary : ledger.budget)}
-      before={startCalc && startCalc.usedBefore > 0 ? spaced(startCalc.usedBefore) : undefined}
+      before={startCredit && startCredit.unlogged > 0 ? spaced(startCredit.unlogged) : undefined}
+      beforeLabel={startCredit && startCredit.credit > 0 ? "Not logged before today, about" : undefined}
       spent={ledger.spent > 0 ? spaced(ledger.spent) : undefined}
       out={spaced(ledger.committedToCome)}
       daysLeft={ledger.daysCounted}
@@ -543,9 +549,13 @@ export function HomeScreen() {
       editHref="/settings/budget"
       note={
         startCalc
-          ? rulesNow.length === 0
-            ? "Before today is a guess: an even share of your month. Adding EMI, SIP and rent makes it closer."
-            : "Before today is a guess: an even share of your month."
+          ? startCredit && startCredit.credit > 0
+            ? startCredit.unlogged > 0
+              ? "Before today is a guess for the days you haven't logged. What you logged counts instead."
+              : "What you logged before today counts in full; nothing is guessed."
+            : rulesNow.length === 0
+              ? "Before today is a guess: an even share of your month. Adding EMI, SIP and rent makes it closer."
+              : "Before today is a guess: an even share of your month."
           : "Add EMI, SIP and rent still due and this drops to what is really yours."
       }
     />

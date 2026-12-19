@@ -15,11 +15,11 @@ import {
   monthKeyOf,
   pickBudgetAlert,
   pickWishAlert,
-  resolveMonthBudget,
   withoutAmounts,
   type BudgetAlertId,
   type ComposedPush,
 } from "@/lib/notificationDigest";
+import { resolveMonthBudgetFor } from "@/lib/onboarding";
 import type { Expense, RecurringExpense, WishItem } from "@/types";
 
 /**
@@ -139,13 +139,14 @@ export async function POST(req: NextRequest) {
     multi_currency_enabled: boolean;
     recurring_expenses: RecurringExpense[] | null;
     wishlist: WishItem[] | null;
+    dismissed_recurring_suggestions: string[] | null;
   }>;
 
   try {
     workspaceRows = await prisma.$queryRawUnsafe<typeof workspaceRows>(
       `SELECT workspace_id, currency, salary::float8 AS salary, notification_prefs,
               monthly_budgets, rollover_enabled, rollover_history, multi_currency_enabled,
-              recurring_expenses, wishlist
+              recurring_expenses, wishlist, dismissed_recurring_suggestions
        FROM workspace_settings
        WHERE notification_prefs IS NOT NULL
          AND (notification_prefs->>'enabled')::boolean = true`,
@@ -309,8 +310,9 @@ export async function POST(req: NextRequest) {
           monthlyBudgets: row.monthly_budgets,
           rolloverEnabled: row.rollover_enabled,
           rolloverHistory: row.rollover_history,
+          dismissedRecurringSuggestions: row.dismissed_recurring_suggestions,
         };
-        const budget = resolveMonthBudget(budgetSettings, month, year);
+        const budget = resolveMonthBudgetFor(budgetSettings, month, year, expenses);
         const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });
         const wishes = row.wishlist ?? [];
 

@@ -9,7 +9,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { getAllCategories } from "@/lib/categories";
 import { subMoney, sumMoney, typedAmount } from "@/lib/money";
-import { monthKeyOf, resolveMonthBudget } from "@/lib/notificationDigest";
+import { monthKeyOf } from "@/lib/notificationDigest";
+import { resolveMonthBudgetFor } from "@/lib/onboarding";
 import { wishCategory, wishMonthKey } from "@/lib/wishlist";
 import { askChips, monthBefore, monthlyAsk, restOf, wishState } from "@/lib/wishSavings";
 
@@ -93,7 +94,7 @@ function WishSlipFor({ formatCurrency }: { formatCurrency: (n: number) => string
   // With roll-over on, last month's leftover is already in this month's budget: not offered twice.
   const leftover =
     !settings.rolloverEnabled && !loading && lastRows.length > 0
-      ? Math.max(0, subMoney(resolveMonthBudget(settings, last.month, last.year), sumMoney(lastRows.map((e) => e.amount))))
+      ? Math.max(0, subMoney(resolveMonthBudgetFor(settings, last.month, last.year, lastRows), sumMoney(lastRows.map((e) => e.amount))))
       : 0;
   const ask = raw !== "ssr" && !shown.has(askKey) ? monthlyAsk(items, leftover) : null;
   const ready = !ask && raw !== "ssr" ? items.find((i) => wishState(i).kind === "ready" && !shown.has(wishMonthKey(i.id, month, year))) : undefined;

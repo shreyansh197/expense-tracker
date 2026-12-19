@@ -6,11 +6,11 @@
  * the account's settings (never render-time state), and so it can be tested.
  */
 
-import type { RecurringExpense, UserSettings } from "@/types";
+import type { Expense, RecurringExpense, UserSettings } from "@/types";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import { getRecurringOccurrenceDays } from "@/lib/dayLedger";
 import { addMoney, fromMinor, mulMoney, subMoney, sumMoney, toMinor, type Money } from "@/lib/money";
-import { monthKeyOf } from "@/lib/notificationDigest";
+import { monthKeyOf, resolveMonthBudget, type BudgetSettings } from "@/lib/notificationDigest";
 
 /**
  * The one question, in one place: the sign-in screen, first run (only when it
@@ -241,6 +241,88 @@ export function readStartMarker(list: readonly string[] | undefined): { date: Da
     return { date: new Date(y, mo - 1, d), key: `${hit[1]}-${hit[2]}`, budget: fromMinor(Number(hit[4]) as Money) };
   }
   return null;
+}
+
+/**
+ * The start month counts the days before sign-up once. Its own figure is
+ * income less an estimate for those days (`usedBefore`); anything logged for
+ * them (back-dated or imported) is part of that estimate, not on top of it.
+ * So the logged amount is credited back, up to the estimate:
+ *
+ *   credit   = min(usedBefore, logged before the start day)
+ *   unlogged = usedBefore − credit      (what the estimate still stands in for)
+ *
+ * Bills the app logs itself (isRecurring / recurringId) are fixed costs, never
+ * part of the estimate, so they are not counted. No marker for this month (a
+ * figure set by hand removes it), or no income: no credit.
+ */
+/** The fields of an entry the start-month credit reads (stored rows have them too). */
+type CreditRow = Pick<Expense, "amount" | "day" | "month" | "year" | "deletedAt" | "isRecurring" | "recurringId">;
+
+export function startMonthCredit(
+  markers: readonly string[] | undefined,
+  salary: number,
+  expenses: readonly CreditRow[],
+  month: number,
+  year: number,
+): { usedBefore: number; logged: number; credit: number; unlogged: number } {
+  const none = { usedBefore: 0, logged: 0, credit: 0, unlogged: 0 };
+  const marker = readStartMarker(markers);
+  const income = Number(salary) || 0;
+  if (!marker || marker.key !== monthKeyOf(month, year) || !(income > 0)) return none;
+  const usedBefore = Math.max(0, subMoney(income, marker.budget));
+  const startDay = marker.date.getDate();
+  const logged = sumMoney(
+    expenses
+      .filter((e) => !e.deletedAt && e.month === month && e.year === year && e.day < startDay && !e.isRecurring && !e.recurringId)
+      .map((e) => e.amount),
+  );
+  const credit = Math.min(usedBefore, logged);
+  return { usedBefore, logged, credit, unlogged: subMoney(usedBefore, credit) };
+}
+
+/**
+ * The month's budget for any screen that takes that month's spending off it:
+ * resolveMonthBudget (own figure, or income, plus roll-over) and the start
+ * month's credit. One sum, so Today, Month, "Should I?", the month card, the
+ * year and the push digest agree.
+ */
+export function resolveMonthBudgetFor(
+  s: BudgetSettings & { dismissedRecurringSuggestions?: readonly string[] | null },
+  month: number,
+  year: number,
+  expenses: readonly CreditRow[],
+): number {
+  const credit = startMonthCredit(s.dismissedRecurringSuggestions ?? undefined, s.salary, expenses, month, year).credit;
+  return addMoney(resolveMonthBudget(s, month, year), credit);
+}
+
+/**
+ * Roll-over leftovers for months not worked out yet: the month's own figure
+ * (or income) plus the start-month credit, less what the month spent. A month
+ * already in the history is never recomputed (it has been synced), a month
+ * with no budget or no live entries is skipped.
+ */
+export function nextRolloverHistory(
+  history: Readonly<Record<string, number>>,
+  months: ReadonlyArray<{ key: string; month: number; year: number; rows: readonly CreditRow[] }>,
+  s: Pick<BudgetSettings, "salary" | "monthlyBudgets"> & { dismissedRecurringSuggestions?: readonly string[] | null },
+): { history: Record<string, number>; changed: boolean } {
+  const next = { ...history };
+  let changed = false;
+  for (const { key, month, year, rows } of months) {
+    if (next[key] !== undefined) continue;
+    const override = s.monthlyBudgets?.[key];
+    const budget = override !== undefined && override !== null && override > 0 ? override : s.salary;
+    if (!budget) continue;
+    const active = rows.filter((r) => !r.deletedAt);
+    if (active.length === 0) continue;
+    const total = active.reduce((sum, r) => addMoney(sum, r.amount), 0);
+    const credit = startMonthCredit(s.dismissedRecurringSuggestions ?? undefined, s.salary, active, month, year).credit;
+    next[key] = subMoney(addMoney(budget, credit), total);
+    changed = true;
+  }
+  return { history: next, changed };
 }
 
 export function withoutStartMarker(list: readonly string[] | undefined): string[] {

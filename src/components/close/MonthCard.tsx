@@ -8,7 +8,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useDialog } from "@/hooks/useDialog";
 import { useLayoutTier } from "@/hooks/useLayoutTier";
-import { resolveMonthBudget } from "@/lib/notificationDigest";
+import { resolveMonthBudgetFor } from "@/lib/onboarding";
 import { closeLine, monthCardData, ordinal } from "@/lib/monthClose";
 import { shareCard } from "@/lib/shareCard";
 import "@/components/paper/paper.css";
@@ -44,7 +44,7 @@ export function MonthCard({
   const roomy = useLayoutTier() !== "phone";
 
   const data = useMemo(
-    () => (all ? monthCardData(all, month, year, (m, y) => resolveMonthBudget(settings, m, y)) : null),
+    () => (all ? monthCardData(all, month, year, (m, y) => resolveMonthBudgetFor(settings, m, y, all)) : null),
     [all, month, year, settings],
   );
 

@@ -6,7 +6,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useUIStore } from "@/stores/uiStore";
 import { useCalculations } from "@/hooks/useCalculations";
 import type { CategoryTotal, DailyTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
-import { addMoney, subMoney } from "@/lib/money";
+import { nextRolloverHistory } from "@/lib/onboarding";
 import { getSyncCounters, onSyncCountersChange, waitForFirstPull } from "@/lib/syncEngine";
 import { rolloverMonthsToCompute } from "@/lib/rolloverMonths";
 
@@ -26,6 +26,8 @@ interface CalculationsContextValue {
   forecast: Forecast;
   anomalies: AnomalyResult[];
   effectiveBudget: number;
+  /** The start month's days before sign-up, as the budget counts them (lib/onboarding startMonthCredit). */
+  startCredit: { usedBefore: number; logged: number; credit: number; unlogged: number };
 }
 
 const DEFAULTS: CalculationsContextValue = {
@@ -44,6 +46,7 @@ const DEFAULTS: CalculationsContextValue = {
   forecast: { projectedTotal: 0, projectedRemaining: 0, confidence: "low", method: "linear", historicalMonths: 0 },
   anomalies: [],
   effectiveBudget: 0,
+  startCredit: { usedBefore: 0, logged: 0, credit: 0, unlogged: 0 },
 };
 
 const CalculationsContext = createContext<CalculationsContextValue>(DEFAULTS);
@@ -65,6 +68,7 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
     settings.currency,
     settings.multiCurrencyEnabled,
     settings.monthlyBudgets,
+    settings.dismissedRecurringSuggestions,
   );
 
   // True once a pull has succeeded. A boolean, so polls cost no re-render.
@@ -88,41 +92,33 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
         await waitForFirstPull();
         if (getSyncCounters().lastPullAt === 0) return;
 
-        const history = { ...(settings.rolloverHistory ?? {}) };
-        let changed = false;
+        const history = settings.rolloverHistory ?? {};
 
-        // Compute for the last 6 months (if not already stored)
+        // Compute for the last 6 months (if not already stored). The sum is
+        // nextRolloverHistory's: the month's figure plus the start-month
+        // credit, less what it spent; months already stored, months with no
+        // budget and months with no entries (can't tell "no tracking" from
+        // "spent nothing") are left alone.
+        const months = [];
         for (const { key, month: pm, year: py } of rolloverMonthsToCompute(new Date())) {
           if (history[key] !== undefined) continue; // Already computed
-
-          // Get budget for that month
-          const override = settings.monthlyBudgets?.[key];
-          const budget = (override !== undefined && override > 0) ? override : settings.salary;
-          if (!budget) continue;
-
-          // Fetch expenses for that month
           const { db } = await import("@/lib/db");
           const rows = await db.expenses
             .where("[workspaceId+month+year]")
             .equals([wid, pm, py])
             .toArray();
-          const activeRows = rows.filter((r) => !r.deletedAt);
-          // Skip months with zero expenses — can't distinguish "no tracking" from "spent nothing"
-          // Adding full budget as rollover for untracked months inflates future budgets incorrectly
-          if (activeRows.length === 0) continue;
-          const total = activeRows.reduce((sum, r) => addMoney(sum, r.amount), 0);
-          history[key] = subMoney(budget, total);
-          changed = true;
+          months.push({ key, month: pm, year: py, rows });
         }
 
-        if (changed) {
-          updateSettings({ rolloverHistory: history });
+        const next = nextRolloverHistory(history, months, settings);
+        if (next.changed) {
+          updateSettings({ rolloverHistory: next.history });
         }
       } finally {
         computingRef.current = false;
       }
     })();
-  }, [settings.rolloverEnabled, settings.salary, settings.rolloverHistory, settings.monthlyBudgets, updateSettings, dayKey, pulled]);
+  }, [settings.rolloverEnabled, settings.salary, settings.rolloverHistory, settings.monthlyBudgets, settings.dismissedRecurringSuggestions, updateSettings, dayKey, pulled]);
 
   return (
     <CalculationsContext.Provider value={calcs}>
