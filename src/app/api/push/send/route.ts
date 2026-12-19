@@ -311,6 +311,7 @@ export async function POST(req: NextRequest) {
           rolloverEnabled: row.rollover_enabled,
           rolloverHistory: row.rollover_history,
           dismissedRecurringSuggestions: row.dismissed_recurring_suggestions,
+          recurringExpenses: recurring,
         };
         const budget = resolveMonthBudgetFor(budgetSettings, month, year, expenses);
         const picture = buildMonthPicture({ expenses, recurring, budget, month, year, now: local });

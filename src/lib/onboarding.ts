@@ -272,19 +272,69 @@ export function readStartMarker(list: readonly string[] | undefined): { date: Da
 /** The fields of an entry the start-month credit reads (stored rows have them too). */
 type CreditRow = Pick<Expense, "amount" | "day" | "month" | "year" | "deletedAt" | "isRecurring" | "recurringId">;
 
+/**
+ * The start month's figure, resolved the one way every screen uses it.
+ *
+ * With an answer to "since the 1st" kept for the month (`spent:` marker), the
+ * figure is worked from that answer, today's income and today's fixed costs
+ * (startShare), whatever figure the start marker holds: an app version from
+ * before the answer existed may have rewritten the marker (and the month's
+ * stored figure) from the even-share guess. Without an answer it is the
+ * start marker's figure, exactly as before.
+ *
+ * `stored` is the marker's figure; `budget − stored` is how far a stale write
+ * is off, and is added to the month's stored figure (so anything else on it,
+ * such as a wish bought from savings, is kept). Pure: it never writes.
+ * `rules` left out counts as no fixed costs.
+ */
+export function startMonthFigure(
+  markers: readonly string[] | null | undefined,
+  salary: number,
+  month: number,
+  year: number,
+  rules?: readonly RecurringExpense[] | null,
+): { key: string; startDay: number; stored: number; budget: number; usedBefore: number; answered: boolean } | null {
+  const marker = readStartMarker(markers ?? undefined);
+  const income = Number(salary) || 0;
+  if (!marker || marker.key !== monthKeyOf(month, year) || !(income > 0)) return null;
+  const answer = readSpentAnswer(markers ?? undefined, marker.key);
+  const budget =
+    answer === undefined ? marker.budget : startShare({ income, rules: rules ?? [], now: marker.date, spentSoFar: answer }).budget;
+  return {
+    key: marker.key,
+    startDay: marker.date.getDate(),
+    stored: marker.budget,
+    budget,
+    usedBefore: Math.max(0, subMoney(income, budget)),
+    answered: answer !== undefined,
+  };
+}
+
+/** How far the stored start figure is from the resolved one (0 unless an older version wrote over an answer). */
+function startMonthCorrection(
+  s: { salary: number; monthlyBudgets?: Readonly<Record<string, number>> | null; dismissedRecurringSuggestions?: readonly string[] | null; recurringExpenses?: readonly RecurringExpense[] | null },
+  month: number,
+  year: number,
+): number {
+  const fig = startMonthFigure(s.dismissedRecurringSuggestions, s.salary, month, year, s.recurringExpenses);
+  if (!fig || !(Number(s.monthlyBudgets?.[fig.key] ?? 0) > 0)) return 0;
+  return subMoney(fig.budget, fig.stored);
+}
+
 export function startMonthCredit(
   markers: readonly string[] | undefined,
   salary: number,
   expenses: readonly CreditRow[],
   month: number,
   year: number,
+  /** The account's fixed costs: the answer's figure takes the bills due before the start day off it. */
+  rules?: readonly RecurringExpense[] | null,
 ): { usedBefore: number; logged: number; credit: number; unlogged: number } {
   const none = { usedBefore: 0, logged: 0, credit: 0, unlogged: 0 };
-  const marker = readStartMarker(markers);
-  const income = Number(salary) || 0;
-  if (!marker || marker.key !== monthKeyOf(month, year) || !(income > 0)) return none;
-  const usedBefore = Math.max(0, subMoney(income, marker.budget));
-  const startDay = marker.date.getDate();
+  const fig = startMonthFigure(markers, salary, month, year, rules);
+  if (!fig) return none;
+  const usedBefore = fig.usedBefore;
+  const startDay = fig.startDay;
   const logged = sumMoney(
     expenses
       .filter((e) => !e.deletedAt && e.month === month && e.year === year && e.day < startDay && !e.isRecurring && !e.recurringId)
@@ -301,13 +351,13 @@ export function startMonthCredit(
  * year and the push digest agree.
  */
 export function resolveMonthBudgetFor(
-  s: BudgetSettings & { dismissedRecurringSuggestions?: readonly string[] | null },
+  s: BudgetSettings & { dismissedRecurringSuggestions?: readonly string[] | null; recurringExpenses?: readonly RecurringExpense[] | null },
   month: number,
   year: number,
   expenses: readonly CreditRow[],
 ): number {
-  const credit = startMonthCredit(s.dismissedRecurringSuggestions ?? undefined, s.salary, expenses, month, year).credit;
-  return addMoney(resolveMonthBudget(s, month, year), credit);
+  const credit = startMonthCredit(s.dismissedRecurringSuggestions ?? undefined, s.salary, expenses, month, year, s.recurringExpenses).credit;
+  return addMoney(addMoney(resolveMonthBudget(s, month, year), startMonthCorrection(s, month, year)), credit);
 }
 
 /**
@@ -319,19 +369,23 @@ export function resolveMonthBudgetFor(
 export function nextRolloverHistory(
   history: Readonly<Record<string, number>>,
   months: ReadonlyArray<{ key: string; month: number; year: number; rows: readonly CreditRow[] }>,
-  s: Pick<BudgetSettings, "salary" | "monthlyBudgets"> & { dismissedRecurringSuggestions?: readonly string[] | null },
+  s: Pick<BudgetSettings, "salary" | "monthlyBudgets"> & {
+    dismissedRecurringSuggestions?: readonly string[] | null;
+    recurringExpenses?: readonly RecurringExpense[] | null;
+  },
 ): { history: Record<string, number>; changed: boolean } {
   const next = { ...history };
   let changed = false;
   for (const { key, month, year, rows } of months) {
     if (next[key] !== undefined) continue;
     const override = s.monthlyBudgets?.[key];
-    const budget = override !== undefined && override !== null && override > 0 ? override : s.salary;
+    const own = override !== undefined && override !== null && override > 0 ? override : 0;
+    const budget = own > 0 ? addMoney(own, startMonthCorrection(s, month, year)) : s.salary;
     if (!budget) continue;
     const active = rows.filter((r) => !r.deletedAt);
     if (active.length === 0) continue;
     const total = active.reduce((sum, r) => addMoney(sum, r.amount), 0);
-    const credit = startMonthCredit(s.dismissedRecurringSuggestions ?? undefined, s.salary, active, month, year).credit;
+    const credit = startMonthCredit(s.dismissedRecurringSuggestions ?? undefined, s.salary, active, month, year, s.recurringExpenses).credit;
     next[key] = subMoney(addMoney(budget, credit), total);
     changed = true;
   }

@@ -23,7 +23,7 @@ import { addMoney } from "@/lib/money";
 import { fetchRates, convert, getFallbackRates } from "@/lib/exchangeRates";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
-import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult } from "@/types";
+import type { Expense, CategoryId, DailyTotal, CategoryTotal, StackedDailyTotal, Forecast, AnomalyResult, RecurringExpense } from "@/types";
 import { resolveMonthBudgetFor, startMonthCredit } from "@/lib/onboarding";
 import { useUIStore } from "@/stores/uiStore";
 
@@ -39,6 +39,7 @@ export function useCalculations(
   multiCurrencyEnabled?: boolean,
   monthlyBudgets?: Record<string, number>,
   dismissedRecurringSuggestions?: string[],
+  recurringExpenses?: RecurringExpense[],
 ) {
   // A new day is a new answer: elapsed/remaining days read the clock, so they
   // must be recomputed when the day rolls over (see useDayRollover).
@@ -90,18 +91,18 @@ export function useCalculations(
   const effectiveBudget = useMemo(
     () =>
       resolveMonthBudgetFor(
-        { salary, monthlyBudgets, rolloverEnabled, rolloverHistory, dismissedRecurringSuggestions },
+        { salary, monthlyBudgets, rolloverEnabled, rolloverHistory, dismissedRecurringSuggestions, recurringExpenses },
         month,
         year,
         normalizedExpenses,
       ),
-    [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets, dismissedRecurringSuggestions, normalizedExpenses],
+    [salary, rolloverEnabled, rolloverHistory, month, year, monthlyBudgets, dismissedRecurringSuggestions, recurringExpenses, normalizedExpenses],
   );
 
   // The same credit, itemised for "How this number is worked out".
   const startCredit = useMemo(
-    () => startMonthCredit(dismissedRecurringSuggestions, salary, normalizedExpenses, month, year),
-    [dismissedRecurringSuggestions, salary, normalizedExpenses, month, year],
+    () => startMonthCredit(dismissedRecurringSuggestions, salary, normalizedExpenses, month, year, recurringExpenses),
+    [dismissedRecurringSuggestions, salary, normalizedExpenses, month, year, recurringExpenses],
   );
 
   const monthlyTotal = useMemo(

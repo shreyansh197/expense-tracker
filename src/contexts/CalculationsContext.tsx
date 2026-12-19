@@ -69,6 +69,7 @@ export function CalculationsProvider({ children }: { children: React.ReactNode }
     settings.multiCurrencyEnabled,
     settings.monthlyBudgets,
     settings.dismissedRecurringSuggestions,
+    settings.recurringExpenses,
   );
 
   // True once a pull has succeeded. A boolean, so polls cost no re-render.
