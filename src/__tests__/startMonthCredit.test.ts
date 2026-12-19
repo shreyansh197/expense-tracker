@@ -1,7 +1,9 @@
 import { nextRolloverHistory, resolveMonthBudgetFor, startMonthCredit, startShare } from "@/lib/onboarding";
 import { getMonthlyTotal } from "@/lib/calculations";
 import { getPlannedByDay, getPlannedTotal } from "@/lib/dayLedger";
-import { resolveMonthBudget } from "@/lib/notificationDigest";
+import { buildMonthPicture, composeMorning, resolveMonthBudget } from "@/lib/notificationDigest";
+import { monthCardData } from "@/lib/monthClose";
+import { reviewYear } from "@/lib/yearReview";
 import { sumMoney, subMoney } from "@/lib/money";
 import type { Expense, RecurringExpense } from "@/types";
 
@@ -174,5 +176,45 @@ describe("6. the receipt adds up to the headline", () => {
       expect(r.free).toBe(h.free);
       expect(r.perDay).toBe(h.perDay);
     }
+  });
+});
+
+describe("every screen that judges the start month uses the same budget", () => {
+  // 1–17 Dec logged (₹20,418), the EMI logged on the 20th, ₹5,000 more by the 31st.
+  const all = [
+    spend(2, 5125), spend(5, 2512), spend(9, 12781),
+    spend(20, 12000, { isRecurring: true, recurringId: "emi" }),
+    spend(24, 5000),
+  ];
+  const s = settings();
+  const budgetFor = (m: number, y: number) => resolveMonthBudgetFor(s, m, y, all);
+
+  test("Month close card (MonthCard → monthCardData): December held, ₹16,677.42 spare", () => {
+    const card = monthCardData(all, 12, 2026, budgetFor);
+    expect(card.close.budget).toBe(54095.42);
+    expect(card.close.spent).toBe(37418);
+    expect(card.close.held).toBe(true);
+  });
+
+  test("Year (YearCard → reviewYear): December is under, not over", () => {
+    const year = reviewYear(all, 2026, (m) => resolveMonthBudgetFor(s, m, 2026, all), new Date(2027, 0, 2));
+    const dec = year.months.find((m) => m.month === 12)!;
+    expect(dec.budget).toBe(54095.42);
+    expect(dec.diff).toBe(16677.42);
+  });
+
+  test("Wishlist slip (WishSlip): last month's leftover to offer", () => {
+    // WishSlip: max(0, budget − what the month spent), rollover off.
+    const leftover = Math.max(0, subMoney(resolveMonthBudgetFor(s, 12, 2026, all), sumMoney(all.map((e) => e.amount))));
+    expect(leftover).toBe(16677.42);
+  });
+
+  test("Morning push (push/send → buildMonthPicture → composeMorning) says ₹1,667 on 19 December", () => {
+    const ex = [spend(2, 5125), spend(5, 2512), spend(9, 12781)];
+    const now = new Date(2026, 11, 19, 8, 0);
+    const picture = buildMonthPicture({ expenses: ex, recurring: [emi], budget: resolveMonthBudgetFor(s, 12, 2026, ex), month: 12, year: 2026, now });
+    expect(Math.floor(picture.spine.freePerDay)).toBe(headline(ex, s, 19).perDay);
+    const push = composeMorning(picture, now, "INR");
+    expect(push?.title).toContain("1,667");
   });
 });
