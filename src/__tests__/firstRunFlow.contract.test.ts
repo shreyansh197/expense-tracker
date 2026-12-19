@@ -96,7 +96,7 @@ describe("a new account: email and Google both leave the same answer, and it is 
     expect(google.indexOf("stashBudget()")).toBeLessThan(google.indexOf('window.location.href = "/api/auth/google"'));
     const email = signIn.slice(signIn.indexOf("const submit = async"), signIn.indexOf("const verify = async"));
     expect(email.indexOf("stashBudget()")).toBeLessThan(email.indexOf("await register("));
-    expect(signIn).toContain("localStorage.setItem(PENDING_BUDGET_KEY, JSON.stringify({ salary: daily.income, currency: cc }))");
+    expect(signIn).toContain("localStorage.setItem(PENDING_BUDGET_KEY, JSON.stringify({ salary: daily.income, currency: cc, ...(spentSoFar !== undefined ? { spentSoFar } : {}) }))");
   });
   test("what the shell reads back is what the sign-in screen wrote, and a new account is set up from it in one write", () => {
     store.set(PENDING_BUDGET_KEY, JSON.stringify({ salary: 55000, currency: "INR" }));
@@ -148,7 +148,7 @@ describe("offline or slow first run", () => {
   test("the shell waits for the account's own settings and tries again; the answer is kept per account meanwhile", () => {
     expect(shell).toContain("waitForSeeded(20_000)");
     expect(shell).toContain("setCheckTick((n) => n + 1)");
-    expect(shell).toContain("stashPendingBudget(uid, updates)");
+    expect(shell).toContain("stashPendingBudget(uid, { ...updates, ...(spentSoFar !== undefined ? { spentSoFar } : {}) })");
     stashPendingBudget("u1", { salary: 55000, currency: "INR" });
     expect(readPendingBudget("u1")).toEqual({ salary: 55000, currency: "INR" });
     expect(readPendingBudget("u2")).toBeNull();

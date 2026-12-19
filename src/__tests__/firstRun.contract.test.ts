@@ -37,7 +37,7 @@ describe("app shell", () => {
     expect(read).not.toContain("PENDING_BUDGET_KEY");
     // the account is classified first, then (and only for a new account) set up from the answer, and marked seen
     const classify = shell.indexOf("isReturningAccount(getSettingsSnapshot()");
-    const setup = shell.indexOf("setupFromSignIn(getSettingsSnapshot(), updates, new Date())");
+    const setup = shell.indexOf("setupFromSignIn(getSettingsSnapshot(), { ...updates, spentSoFar }, new Date())");
     expect(classify).toBeGreaterThan(-1);
     expect(setup).toBeGreaterThan(classify);
     const branch = shell.slice(setup, shell.indexOf("if (returning) {", setup));
@@ -228,7 +228,7 @@ describe("amount grouping follows the currency", () => {
   });
   test("the sign-in daily number is the even share of the rest of the month over the days after today, like Today", () => {
     const src = readSource("components/welcome/SignInScreen.tsx");
-    expect(src).toContain("startShare({ income, rules: [], now: new Date() })");
+    expect(src).toContain("startShare({ income, rules: [], now: new Date(), spentSoFar })");
     expect(src).toContain("Math.max(1, s.daysLeft)");
     expect(src).not.toContain("now.getDate() + 1");
     expect(src).not.toContain("Math.max(1, dim - now.getDate())");

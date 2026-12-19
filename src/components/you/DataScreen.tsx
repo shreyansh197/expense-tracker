@@ -11,6 +11,9 @@ import { categoryLabel, fallbackCategory, getAllCategories } from "@/lib/categor
 import { autoMapHeaders, convertRow, parseCSV } from "@/lib/csvImport";
 import { looksLikeCopy, spanLabel, splitDuplicates, toCopyCSV, withDateColumn } from "@/lib/dataCopy";
 import { wipeLocalWorkspace } from "@/lib/localWipe";
+import { loggedSinceFirst, planStartMonth, readSpentAnswer, readStartMarker } from "@/lib/onboarding";
+import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
+import { useCurrency } from "@/hooks/useCurrency";
 import type { ExpenseInput } from "@/types";
 import { SubScreen } from "./SubScreen";
 import { StatementImport, type StatementReader } from "./StatementImport";
@@ -33,7 +36,8 @@ type Import =
   | { step: "idle" }
   | { step: "read"; file: string; fresh: Ready[]; already: number; bad: { line: number; why: string }[]; unmatched: number }
   | { step: "adding"; done: number; total: number }
-  | { step: "done"; added: number; already: number; failed: number };
+  /** `sinceFirst`: the start month's days before sign-up were imported and are still a guess: their logged total, to offer as the answer. */
+  | { step: "done"; added: number; already: number; failed: number; sinceFirst?: number };
 
 async function liveRows(wid: string | null): Promise<IDBExpense[]> {
   if (!wid) return [];
@@ -50,7 +54,8 @@ async function liveRows(wid: string | null): Promise<IDBExpense[]> {
  * Its delete emptied the server and left every entry on the phone.
  */
 export function DataScreen() {
-  const { settings } = useSettings();
+  const { settings, updateSettings } = useSettings();
+  const { formatCurrency } = useCurrency();
   const { workspaces, activeWorkspaceId } = useAuth();
   const now = new Date();
   const { addExpense } = useExpenses(now.getMonth() + 1, now.getFullYear());
@@ -123,6 +128,8 @@ export function DataScreen() {
     else statementRef.current?.read(file);
   };
   const [imp, setImp] = useState<Import>({ step: "idle" });
+  /** The one "since the 1st" question after an import: unanswered, or Yes / No. */
+  const [sinceAnswer, setSinceAnswer] = useState<"yes" | "no" | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
 
   const readFile = (file: File) => {
@@ -176,9 +183,27 @@ export function DataScreen() {
     reader.readAsText(file);
   };
 
+  /**
+   * After an import that reached the start month's days before sign-up, while
+   * those days are still a guess (no answer kept): the logged total for them,
+   * to ask "Is this everything you spent since the 1st?" once.
+   */
+  const askSinceFirst = async (coveredBefore: boolean): Promise<number | undefined> => {
+    if (!coveredBefore) return undefined;
+    const snap = getSettingsSnapshot();
+    const marker = readStartMarker(snap.dismissedRecurringSuggestions);
+    if (!marker || readSpentAnswer(snap.dismissedRecurringSuggestions, marker.key) !== undefined) return undefined;
+    const total = loggedSinceFirst(snap.dismissedRecurringSuggestions, await liveRows(wid), base);
+    if (total === null) return undefined;
+    // Only when a Yes would change something (this month, its own figure still the estimate's).
+    return Object.keys(planStartMonth(snap, { spentSoFar: total }, new Date())).length ? total : undefined;
+  };
+
   const commit = async (rows: Ready[], already: number) => {
     let added = 0;
     let failed = 0;
+    const marker = readStartMarker(settings.dismissedRecurringSuggestions);
+    let coveredBefore = false;
     setImp({ step: "adding", done: 0, total: rows.length });
     for (const r of rows) {
       const input: ExpenseInput = {
@@ -194,12 +219,23 @@ export function DataScreen() {
       try {
         await addExpense(input);
         added++;
+        if (marker && r.year === marker.date.getFullYear() && r.month === marker.date.getMonth() + 1 && r.day < marker.date.getDate()) {
+          coveredBefore = true;
+        }
       } catch {
         failed++;
       }
       if ((added + failed) % 25 === 0) setImp({ step: "adding", done: added + failed, total: rows.length });
     }
-    setImp({ step: "done", added, already, failed });
+    const sinceFirst = await askSinceFirst(coveredBefore).catch(() => undefined);
+    setSinceAnswer(null);
+    setImp({ step: "done", added, already, failed, sinceFirst });
+  };
+
+  /** Yes: the logged total is the answer to "since the 1st". */
+  const keepSinceFirst = (total: number) => {
+    const patch = planStartMonth(getSettingsSnapshot(), { spentSoFar: total }, new Date());
+    if (Object.keys(patch).length) void updateSettings(patch);
   };
 
   // ── delete everything ──
@@ -328,6 +364,28 @@ export function DataScreen() {
               Added {imp.added.toLocaleString()}.{imp.already ? ` Skipped ${imp.already.toLocaleString()} already here.` : ""}
               {imp.failed ? ` ${imp.failed.toLocaleString()} could not be saved — bring the file in again to retry them.` : ""}
             </Said>
+            {imp.sinceFirst !== undefined && sinceAnswer === null && (
+              <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px dashed var(--rule)" }}>
+                <p style={{ fontSize: 14.5, lineHeight: 1.45, margin: 0 }}>
+                  Is this everything you spent since the 1st? <b>{formatCurrency(imp.sinceFirst)}</b> before you started.
+                </p>
+                <Note>Yes, and Today counts it instead of the guess for those days.</Note>
+                <SheetActions>
+                  <Btn
+                    kind="ink"
+                    onClick={() => {
+                      keepSinceFirst(imp.sinceFirst!);
+                      setSinceAnswer("yes");
+                    }}
+                    style={{ flex: 1 }}
+                  >
+                    Yes, that&apos;s everything
+                  </Btn>
+                  <Btn onClick={() => setSinceAnswer("no")}>Not everything</Btn>
+                </SheetActions>
+              </div>
+            )}
+            {sinceAnswer === "yes" && <Said tone="ok">Kept. Today counts it for the days before you started.</Said>}
             <SheetActions>
               <Btn kind="ink" onClick={() => setImp({ step: "idle" })} style={{ flex: 1 }}>
                 Done

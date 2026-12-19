@@ -127,11 +127,18 @@ export function planFirstRun(
   // over the month, so today starts from the rest of it. Stored as this
   // month's own figure, so every screen and the push digest agree.
   if (a.now && updates.salary !== undefined && updates.salary > 0) {
-    const s = startShare({ income: updates.salary, rules: current.recurringExpenses ?? [], now: a.now, spentSoFar: a.spentSoFar });
+    const spentSoFar = spentAnswer(a.spentSoFar);
+    const s = startShare({ income: updates.salary, rules: current.recurringExpenses ?? [], now: a.now, spentSoFar });
     const handSet = Number(current.monthlyBudgets?.[s.key] ?? 0) > 0;
     if (s.startDay > 1 && !handSet) {
       updates.monthlyBudgets = { ...(current.monthlyBudgets ?? {}), [s.key]: s.budget };
-      updates.dismissedRecurringSuggestions = withMarker(withoutStartMarker(markers), startMarker(a.now, s.budget));
+      // The answer (or "not sure") is kept beside the start marker, so later
+      // changes to income or fixed costs work from it, not from the guess.
+      updates.dismissedRecurringSuggestions = withSpentAnswer(
+        withMarker(withoutStartMarker(markers), startMarker(a.now, s.budget)),
+        s.key,
+        spentSoFar,
+      );
     }
   }
   return updates;
@@ -151,11 +158,17 @@ export function exampleIncome(code: string): { text: string; value: number } {
  */
 export function setupFromSignIn(
   current: Parameters<typeof planFirstRun>[0],
-  waiting: { salary?: number; currency?: string },
+  waiting: PendingBudget,
   now: Date,
 ): Partial<UserSettings> | null {
   if (!(typeof waiting.salary === "number" && waiting.salary > 0)) return null;
-  return planFirstRun(current, { income: waiting.salary, currency: waiting.currency ?? current.currency, fresh: true, now });
+  return planFirstRun(current, {
+    income: waiting.salary,
+    currency: waiting.currency ?? current.currency,
+    fresh: true,
+    now,
+    spentSoFar: waiting.spentSoFar,
+  });
 }
 
 /**
@@ -329,6 +342,74 @@ export function withoutStartMarker(list: readonly string[] | undefined): string[
   return (list ?? []).filter((x) => !x.startsWith(START_PREFIX));
 }
 
+// The answer to "Since the 1st, about how much has gone out?", kept as its own
+// marker next to the start marker: `spent:YYYY-MM:<minor units>`. The start
+// marker's format is unchanged, so an older app version on another device
+// still reads it; such a version ignores this one.
+const SPENT_PREFIX = "spent:";
+
+/** A usable answer, or undefined for blank / "not sure" / nonsense. */
+export function spentAnswer(v: number | null | undefined): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? fromMinor(toMinor(v)) : undefined;
+}
+
+export function spentMarker(key: string, amount: number): string {
+  return `${SPENT_PREFIX}${key}:${toMinor(amount)}`;
+}
+
+/** The answer kept for a month (key "YYYY-MM"), or undefined when none was given. */
+export function readSpentAnswer(list: readonly string[] | undefined, key: string): number | undefined {
+  for (const m of list ?? []) {
+    const hit = /^spent:(\d{4}-\d{2}):(\d+)$/.exec(m);
+    if (hit && hit[1] === key) return fromMinor(Number(hit[2]) as Money);
+  }
+  return undefined;
+}
+
+/** The list with this month's answer replaced (or removed, when there is none). Other months' are kept. */
+export function withSpentAnswer(list: readonly string[] | undefined, key: string, amount: number | undefined): string[] {
+  const head = `${SPENT_PREFIX}${key}:`;
+  const out = (list ?? []).filter((x) => !x.startsWith(head));
+  return amount === undefined ? out : [...out, spentMarker(key, amount)];
+}
+
+/**
+ * The start month's estimate as every screen works it: the start marker's
+ * day, and the answer kept for that month when there is one. Null outside a
+ * start month with income.
+ */
+export function startShareNow(
+  s: Pick<UserSettings, "salary" | "dismissedRecurringSuggestions">,
+  rules: readonly RecurringExpense[],
+): (ReturnType<typeof startShare> & { answered: boolean }) | null {
+  const marker = readStartMarker(s.dismissedRecurringSuggestions);
+  if (!marker || !(s.salary > 0)) return null;
+  const spentSoFar = readSpentAnswer(s.dismissedRecurringSuggestions, marker.key);
+  return { ...startShare({ income: s.salary, rules, now: marker.date, spentSoFar }), answered: spentSoFar !== undefined };
+}
+
+/**
+ * "Is this everything you spent since the 1st?" after an import: the answer a
+ * Yes keeps. It is everything logged in the start month before the start day,
+ * bills included (the same meaning as the typed answer: startShare takes the
+ * bills due before that day back off it). Null when it cannot be totalled in
+ * one currency, or nothing is logged for those days.
+ */
+export function loggedSinceFirst(
+  markers: readonly string[] | undefined,
+  rows: readonly (CreditRow & { currency?: string | null })[],
+  baseCurrency: string,
+): number | null {
+  const marker = readStartMarker(markers);
+  if (!marker) return null;
+  const month = marker.date.getMonth() + 1;
+  const year = marker.date.getFullYear();
+  const before = rows.filter((e) => !e.deletedAt && e.month === month && e.year === year && e.day < marker.date.getDate());
+  if (before.length === 0) return null;
+  if (before.some((e) => e.currency && e.currency !== baseCurrency)) return null;
+  return sumMoney(before.map((e) => e.amount));
+}
+
 /**
  * When what comes in, or the fixed costs, change during the start month, the
  * estimate moves with them. Applied as a difference to this month's figure,
@@ -338,7 +419,8 @@ export function withoutStartMarker(list: readonly string[] | undefined): string[
  */
 export function planStartMonth(
   current: Pick<UserSettings, "salary" | "recurringExpenses" | "monthlyBudgets" | "dismissedRecurringSuggestions">,
-  patch: Partial<Pick<UserSettings, "salary" | "recurringExpenses">>,
+  /** `spentSoFar`: a new answer to "since the 1st" (Today's sheet, or Yes after an import). */
+  patch: Partial<Pick<UserSettings, "salary" | "recurringExpenses">> & { spentSoFar?: number },
   now: Date,
 ): Partial<UserSettings> {
   const marker = readStartMarker(current.dismissedRecurringSuggestions);
@@ -349,11 +431,21 @@ export function planStartMonth(
   const salary = patch.salary ?? current.salary;
   if (!(salary > 0)) return {};
   const rules = patch.recurringExpenses ?? current.recurringExpenses ?? [];
-  const next = startShare({ income: salary, rules, now: marker.date }).budget;
-  if (next === marker.budget) return {};
+  // The answer kept for the start month stands until a new one is given.
+  const kept = readSpentAnswer(current.dismissedRecurringSuggestions, marker.key);
+  const given = spentAnswer(patch.spentSoFar);
+  const spentSoFar = given ?? kept;
+  const next = startShare({ income: salary, rules, now: marker.date, spentSoFar }).budget;
+  const newAnswer = given !== undefined && given !== kept;
+  if (next === marker.budget && !newAnswer) return {};
+  let markers = current.dismissedRecurringSuggestions ?? [];
+  if (next !== marker.budget) markers = withMarker(withoutStartMarker(markers), startMarker(marker.date, next));
+  if (newAnswer) markers = withSpentAnswer(markers, marker.key, given);
   return {
-    monthlyBudgets: { ...(current.monthlyBudgets ?? {}), [marker.key]: addMoney(Number(own), subMoney(next, marker.budget)) },
-    dismissedRecurringSuggestions: withMarker(withoutStartMarker(current.dismissedRecurringSuggestions), startMarker(marker.date, next)),
+    ...(next !== marker.budget
+      ? { monthlyBudgets: { ...(current.monthlyBudgets ?? {}), [marker.key]: addMoney(Number(own), subMoney(next, marker.budget)) } }
+      : {}),
+    dismissedRecurringSuggestions: markers,
   };
 }
 
@@ -364,16 +456,19 @@ export const SIGNED_IN_BEFORE_KEY = "expenstream-signed-in-before";
 export const PENDING_BUDGET_KEY = "expenstream-pending-budget";
 const pendingKey = (uid: string | null | undefined) => `${PENDING_BUDGET_KEY}-${uid ?? ""}`;
 
-export function readPendingBudget(uid: string | null | undefined): { salary?: number; currency?: string } | null {
+/** The sign-in answer waiting for the account: income, its currency, and (mid-month) what has gone out since the 1st. */
+export type PendingBudget = { salary?: number; currency?: string; spentSoFar?: number };
+
+export function readPendingBudget(uid: string | null | undefined): PendingBudget | null {
   try {
     const raw = localStorage.getItem(pendingKey(uid));
-    return raw ? (JSON.parse(raw) as { salary?: number; currency?: string }) : null;
+    return raw ? (JSON.parse(raw) as PendingBudget) : null;
   } catch {
     return null;
   }
 }
 
-export function stashPendingBudget(uid: string | null | undefined, p: { salary?: number; currency?: string }): void {
+export function stashPendingBudget(uid: string | null | undefined, p: PendingBudget): void {
   try {
     localStorage.setItem(pendingKey(uid), JSON.stringify(p));
   } catch {

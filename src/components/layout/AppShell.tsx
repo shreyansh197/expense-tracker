@@ -20,7 +20,16 @@ import { isLeavingForGood, subscribeLeaving } from "@/lib/localWipe";
 import { readStorySeen, subscribeStorySeen, markStorySeen } from "@/lib/features";
 import { db } from "@/lib/db";
 import { getActiveWorkspaceId } from "@/lib/authClient";
-import { SIGNED_IN_BEFORE_KEY, clearPendingBudget, isReturningAccount, readPendingBudget, setupFromSignIn, stashPendingBudget } from "@/lib/onboarding";
+import {
+  SIGNED_IN_BEFORE_KEY,
+  clearPendingBudget,
+  isReturningAccount,
+  readPendingBudget,
+  setupFromSignIn,
+  spentAnswer,
+  stashPendingBudget,
+  type PendingBudget,
+} from "@/lib/onboarding";
 import "@/components/paper/paper.css";
 
 /** Base of the key set once a person has answered or skipped first run. It is
@@ -162,12 +171,17 @@ export function AppShell({ children }: AppShellProps) {
     checkedFor.current = uid;
 
     let updates: { salary?: number; currency?: string } = {};
+    // "Since the 1st", answered with the income. Not a settings field, so it
+    // never goes into `updates` (written as-is for a returning account): it
+    // rides beside it to setupFromSignIn, which keeps it as a marker.
+    let spentSoFar: number | undefined;
     try {
       const pending = localStorage.getItem(PENDING_BUDGET_KEY);
       if (pending) {
-        const p = JSON.parse(pending) as { salary?: number; currency?: string };
+        const p = JSON.parse(pending) as PendingBudget;
         if (typeof p.salary === "number" && p.salary > 0) updates.salary = p.salary;
         if (p.currency) updates.currency = p.currency;
+        spentSoFar = spentAnswer(p.spentSoFar);
       }
     } catch {
       /* no storage, or malformed: nothing to apply */
@@ -179,10 +193,13 @@ export function AppShell({ children }: AppShellProps) {
     }
     // Held per account from here on, so a retry (or a reload before the
     // first question is answered) still finds it.
-    if (Object.keys(updates).length) stashPendingBudget(uid, updates);
+    if (Object.keys(updates).length) stashPendingBudget(uid, { ...updates, ...(spentSoFar !== undefined ? { spentSoFar } : {}) });
     else {
       const held = readPendingBudget(uid);
-      if (held) updates = { ...(held.salary ? { salary: held.salary } : {}), ...(held.currency ? { currency: held.currency } : {}) };
+      if (held) {
+        updates = { ...(held.salary ? { salary: held.salary } : {}), ...(held.currency ? { currency: held.currency } : {}) };
+        spentSoFar = spentAnswer(held.spentSoFar);
+      }
     }
 
     void Promise.race([waitForFirstPull(), new Promise((r) => setTimeout(r, 10_000))])
@@ -212,7 +229,7 @@ export function AppShell({ children }: AppShellProps) {
         }
         // A new account that answered on the sign-in screen is set up from
         // that answer, in one write, now that its own settings are here.
-        const fromSignIn = returning ? null : setupFromSignIn(getSettingsSnapshot(), updates, new Date());
+        const fromSignIn = returning ? null : setupFromSignIn(getSettingsSnapshot(), { ...updates, spentSoFar }, new Date());
         if (fromSignIn) {
           void updateSettings(fromSignIn);
           clearPendingBudget(uid);

@@ -16,6 +16,7 @@ import { useLayoutTier } from "@/hooks/useLayoutTier";
 import { DEMO } from "./demo";
 import { IncomeWorking } from "./IncomeWorking";
 import { addMoney, typedAmount } from "@/lib/money";
+import { MAX_ENTRY_AMOUNT } from "@/lib/entryLimits";
 import { MonthRing, monthProgress } from "@/components/paper/MonthRing";
 import { SPLASH_LANDED, splashHasLanded } from "@/components/app/LaunchSplash";
 import { FIRST_QUESTION, INCOME_EXAMPLE, PENDING_BUDGET_KEY, SIGNED_IN_BEFORE_KEY, exampleIncome, startShare } from "@/lib/onboarding";
@@ -89,6 +90,8 @@ export function SignInScreen() {
   /** "Answer this later": nothing typed is kept, and first run asks once after sign-in. */
   const [skipped, setSkipped] = useState(false);
   const [spent, setSpent] = useState(0);
+  /** Mid-month only, as first run asks it: what has gone out since the 1st. Blank is "not sure". */
+  const [sinceFirst, setSinceFirst] = useState("");
 
   const [tab, setTab] = useState<Tab>(signedInBefore ? "in" : "up");
   const [email, setEmail] = useState("");
@@ -117,7 +120,10 @@ export function SignInScreen() {
   const month = useMemo(() => monthLabels(), []);
   // The even share of the month from today, as Today works it (days left,
   // today counted), so the number shown here is the one the person lands on.
-  const daily = useMemo(() => dailyFromIncome(budget, spent), [budget, spent]);
+  const asksSpent = month.today > 2;
+  const sinceValue = Number.parseFloat(sinceFirst);
+  const spentSoFar = asksSpent && Number.isFinite(sinceValue) && sinceValue >= 0 && sinceValue <= MAX_ENTRY_AMOUNT ? sinceValue : undefined;
+  const daily = useMemo(() => dailyFromIncome(budget, spent, spentSoFar), [budget, spent, spentSoFar]);
   const example = exampleIncome(cc);
   const exampleDaily = useMemo(() => dailyFromIncome(String(example.value), 0), [example.value]);
 
@@ -152,7 +158,7 @@ export function SignInScreen() {
   const stashBudget = (stash = !skipped) => {
     try {
       if (stash && daily.income > 0) {
-        localStorage.setItem(PENDING_BUDGET_KEY, JSON.stringify({ salary: daily.income, currency: cc }));
+        localStorage.setItem(PENDING_BUDGET_KEY, JSON.stringify({ salary: daily.income, currency: cc, ...(spentSoFar !== undefined ? { spentSoFar } : {}) }));
       } else {
         localStorage.removeItem(PENDING_BUDGET_KEY);
       }
@@ -334,6 +340,9 @@ export function SignInScreen() {
                 typed={daily.income > 0 ? { rest: daily.budget, perDay: daily.perDay } : null}
                 example={exampleDaily.perDay}
               />
+              {asksSpent && daily.income > 0 && (
+                <SpentSinceFirst symbol={sym} monthName={month.name} label={meta.label} value={sinceFirst} onChange={setSinceFirst} onEnter={showNumber} />
+              )}
             </div>
             <p id="es-income-help" style={{ margin: "14px 0 0", fontSize: 14.5, lineHeight: 1.45, color: "var(--ink-3)" }}>
               {FIRST_QUESTION.body}
@@ -647,9 +656,9 @@ function hasSignedInBefore(): boolean {
 }
 
 /** What the typed income makes: the rest of the month, and a day's share of it (less the demo taps). */
-function dailyFromIncome(value: string, spent: number) {
+function dailyFromIncome(value: string, spent: number, spentSoFar?: number) {
   const income = Math.round((Number.parseFloat(value) || 0) * 100) / 100;
-  const s = startShare({ income, rules: [], now: new Date() });
+  const s = startShare({ income, rules: [], now: new Date(), spentSoFar });
   const left = Math.max(1, s.daysLeft);
   return { income, budget: s.budget, left, perDay: Math.max(0, Math.floor((s.budget - spent) / left)) };
 }
@@ -664,6 +673,52 @@ function monthLabels() {
     dim: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(),
     today: now.getDate(),
   };
+}
+
+/** First run's "since the 1st" question, on the receipt under the income: same
+ *  words, "Not sure" when blank. Optional; the answer replaces the even-share
+ *  guess for the days before today. */
+function SpentSinceFirst({
+  symbol,
+  monthName,
+  label,
+  value,
+  onChange,
+  onEnter,
+}: {
+  symbol: string;
+  monthName: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+}) {
+  return (
+    <label htmlFor="es-si-spent" style={{ display: "block", marginTop: 14 }}>
+      <span className="es-mono" style={{ display: "block", fontSize: 11, letterSpacing: "1.2px", lineHeight: 1.4, color: "var(--ink-3)" }}>
+        SINCE THE 1ST OF {monthName.toUpperCase()}, ABOUT HOW MUCH HAS GONE OUT?
+      </span>
+      <span className="es-field-line" style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+        <span aria-hidden="true" style={{ fontSize: 16, color: "var(--ink-3)" }}>
+          {symbol}
+        </span>
+        <input
+          id="es-si-spent"
+          inputMode="decimal"
+          enterKeyHint="done"
+          value={value}
+          placeholder="Not sure"
+          onChange={(e) => onChange(typedAmount(e.target.value, 8))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onEnter();
+          }}
+          aria-label={`Spent so far this month, in ${label}. Leave empty if you are not sure.`}
+          className="es-bare"
+          style={{ flex: 1, minWidth: 0, padding: "9px 0 8px", fontSize: 16 }}
+        />
+      </span>
+    </label>
+  );
 }
 
 /** The budget input, large on an ink rule — the figure is the point of the

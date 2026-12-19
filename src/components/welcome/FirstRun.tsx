@@ -102,7 +102,7 @@ export function FirstRun({
 
   const skip = () => {
     const snap = getSettingsSnapshot();
-    const patch = planFirstRun(snap, { currency: code, fresh: fresh && isSeeded(), pendingSalary: pending?.salary, now: new Date() });
+    const patch = planFirstRun(snap, { currency: code, fresh: fresh && isSeeded(), pendingSalary: pending?.salary, now: new Date(), spentSoFar: pending?.spentSoFar });
     if (Object.keys(patch).length) void updateSettings(patch);
     clearPendingBudget(user?.id);
     onDone();

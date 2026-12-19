@@ -12,12 +12,16 @@ import {
   markNumberDropped,
   numberDrop,
   ordinalDay,
+  planStartMonth,
   readNumberDropped,
   readPendingBudget,
+  readSpentAnswer,
   readStartMarker,
   setupCardState,
   showsFirstDays,
+  spentAnswer,
   startShare,
+  startShareNow,
 } from "@/lib/onboarding";
 import { monthKeyOf } from "@/lib/notificationDigest";
 import { getPlannedByDay, getRecurringOccurrenceDays } from "@/lib/dayLedger";
@@ -56,6 +60,7 @@ import { FinishSetupCard } from "./FinishSetupCard";
 import { AllSetNote, FirstDaysHero } from "./FirstDays";
 import { NumberDrops, type DropRow } from "./NumberDrops";
 import { NumberCalc } from "@/components/paper/NumberCalc";
+import { StartEstimate } from "./StartEstimate";
 import { takeLaunchHint } from "@/lib/launch";
 import "@/components/paper/paper.css";
 
@@ -448,12 +453,15 @@ export function HomeScreen() {
     const w = readPendingBudget(user?.id);
     if (!w || !(typeof w.salary === "number" && w.salary > 0)) return null;
     const m = SUPPORTED_CURRENCIES.find((c) => c.code === w.currency) ?? SUPPORTED_CURRENCIES[0];
-    return { symbol: m.symbol, perDay: startShare({ income: w.salary, rules: [], now: new Date() }).perDay.toLocaleString(m.locale) };
+    return {
+      symbol: m.symbol,
+      perDay: startShare({ income: w.salary, rules: [], now: new Date(), spentSoFar: spentAnswer(w.spentSoFar) }).perDay.toLocaleString(m.locale),
+    };
   }, [needsBudget, user?.id]);
   // First days: until the first spend is written down, Today is the ring with
   // the number in it, the quick log and "Finish setting up", not the calendar.
   // On an iPad that is two columns (and three in landscape, see paper.css).
-  const { settings: setupSettings } = useSettings();
+  const { settings: setupSettings, updateSettings: updateSetupSettings } = useSettings();
   const setupState = setupCardState(setupSettings);
   /** A cost was just saved in the card and "Done" is not tapped yet: the card is still open. */
   const [setupSession, setSetupSession] = useState(false);
@@ -477,7 +485,8 @@ export function HomeScreen() {
   // The month the app started from today: this month's own figure is an even-share estimate.
   const startMarkerNow = readStartMarker(setupSettings.dismissedRecurringSuggestions);
   const inStartMonth = ledger.isCurrentMonth && !!startMarkerNow && startMarkerNow.key === monthKeyOf(currentMonth, currentYear) && setupSettings.salary > 0;
-  const startCalc = inStartMonth && startMarkerNow ? startShare({ income: setupSettings.salary, rules: rulesNow, now: startMarkerNow.date }) : null;
+  // With the answer to "since the 1st" when one is kept, so the receipt matches the stored figure.
+  const startCalc = inStartMonth ? startShareNow(setupSettings, rulesNow) : null;
   const heroCaption =
     overBy > 0
       ? `${formatCurrency(overBy)} over · past ${new Date(currentYear, currentMonth - 1, 1).toLocaleString("en", { month: "long" })}'s ${formatCurrency(ledger.budget)}${ledger.daysCounted > 0 ? ` · ${ledger.daysCounted} day${ledger.daysCounted === 1 ? "" : "s"} to go` : ""}`
@@ -536,12 +545,33 @@ export function HomeScreen() {
   // only the part of the estimate that nothing logged stands in for is a row
   // of its own; logged spends are in "Already spent".
   const startCredit = startCalc ? ledger.startCredit : null;
+  // Still a guess for some of the days before the start, and no answer yet
+  // (asked from the 3rd, as first run does): say so under the number, and ask.
+  const estimate =
+    mounted && startCalc && !startCalc.answered && startCalc.startDay > 2 && startCredit && startCredit.unlogged > 0 ? (
+      <StartEstimate
+        monthName={monthLong}
+        currencyLabel={curMeta.label}
+        onAnswer={(spentSoFar) => {
+          const patch = planStartMonth(getSettingsSnapshot(), { spentSoFar }, new Date());
+          if (Object.keys(patch).length) void updateSetupSettings(patch);
+        }}
+      />
+    ) : null;
   const calc = (
     <NumberCalc
       firstLabel={startCalc ? "Comes in each month" : handSet ? `Set for ${monthLong}` : "Comes in each month"}
       left={spaced(startCalc ? setupSettings.salary : ledger.budget)}
       before={startCredit && startCredit.unlogged > 0 ? spaced(startCredit.unlogged) : undefined}
-      beforeLabel={startCredit && startCredit.credit > 0 ? "Not logged before today, about" : undefined}
+      beforeLabel={
+        startCredit && startCredit.credit > 0
+          ? startCalc?.answered
+            ? "Not logged before today"
+            : "Not logged before today, about"
+          : startCalc?.answered
+            ? "You said went out before today"
+            : undefined
+      }
       spent={ledger.spent > 0 ? spaced(ledger.spent) : undefined}
       out={spaced(ledger.committedToCome)}
       daysLeft={ledger.daysCounted}
@@ -549,7 +579,11 @@ export function HomeScreen() {
       editHref="/settings/budget"
       note={
         startCalc
-          ? startCredit && startCredit.credit > 0
+          ? startCalc.answered
+            ? startCredit && startCredit.credit > 0
+              ? "Before today is what you said went out since the 1st. What you logged counts towards it."
+              : "Before today is what you said went out since the 1st."
+            : startCredit && startCredit.credit > 0
             ? startCredit.unlogged > 0
               ? "Before today is a guess for the days you haven't logged. What you logged counts instead."
               : "What you logged before today counts in full; nothing is guessed."
@@ -579,8 +613,9 @@ export function HomeScreen() {
 
     if (startMonthNow && marker) {
       // The same sums as the first number, so the drop is exactly what Today then shows.
-      const share = startShare({ income: snap.salary, rules, now: marker.date });
-      const before = perDayBefore.current ?? startShare({ income: snap.salary, rules: [], now: marker.date }).perDay;
+      const spentSoFar = readSpentAnswer(snap.dismissedRecurringSuggestions, marker.key);
+      const share = startShare({ income: snap.salary, rules, now: marker.date, spentSoFar });
+      const before = perDayBefore.current ?? startShare({ income: snap.salary, rules: [], now: marker.date, spentSoFar }).perDay;
       const after = share.perDay;
       if (share.committed <= 0 || before <= after) return;
       markNumberDropped(user.id);
@@ -784,6 +819,7 @@ export function HomeScreen() {
               daysLeft={ledger.daysCounted}
               caption={firstCaption}
             />
+            {estimate}
             <details className="es-first-phone es-first-how">
               <summary>How this is worked out</summary>
               {calc}
@@ -804,6 +840,7 @@ export function HomeScreen() {
               onFlip={() => setMode((m) => (m === "day" ? "month" : "day"))}
               flipLabel={flipLabel}
             />
+            {estimate}
             {mounted && mode === "day" && ledger.isCurrentMonth && overBy === 0 && ledger.daysCounted > 1 && (
               <p className="es-mono" style={{ margin: "10px 0 0", fontSize: 12, color: "var(--ink-3)" }}>
                 Tomorrow, if you stop here: {formatCurrency(Math.max(0, Math.floor(ledger.free / (ledger.daysCounted - 1))))}
