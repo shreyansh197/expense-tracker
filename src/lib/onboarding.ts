@@ -361,6 +361,22 @@ export function resolveMonthBudgetFor(
 }
 
 /**
+ * "What comes in", month by month: the figure a month is judged against
+ * beside everything it spent. The same resolution as every other screen
+ * (the start month's credit and its answer included), but before carry-over,
+ * which that screen leaves out on purpose ("Each month starts at its own
+ * figure"; the switch below it adds last month's leftover on Home).
+ */
+export function resolveMonthGiven(
+  s: BudgetSettings & { dismissedRecurringSuggestions?: readonly string[] | null; recurringExpenses?: readonly RecurringExpense[] | null },
+  month: number,
+  year: number,
+  expenses: readonly CreditRow[],
+): number {
+  return resolveMonthBudgetFor({ ...s, rolloverEnabled: false }, month, year, expenses);
+}
+
+/**
  * Roll-over leftovers for months not worked out yet: the month's own figure
  * (or income) plus the start-month credit, less what the month spent. A month
  * already in the history is never recomputed (it has been synced), a month

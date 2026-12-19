@@ -7,7 +7,8 @@ import { useDexieQuery } from "@/hooks/useDexieQuery";
 import { getActiveWorkspaceId } from "@/lib/authClient";
 import { db } from "@/lib/db";
 import { addMoney, typedAmount } from "@/lib/money";
-import { FIRST_QUESTION, INCOME_EXAMPLE, ordinalDay, planStartMonth, readStartMarker, withoutStartMarker } from "@/lib/onboarding";
+import { FIRST_QUESTION, INCOME_EXAMPLE, ordinalDay, planStartMonth, readStartMarker, resolveMonthGiven, withoutStartMarker } from "@/lib/onboarding";
+import type { IDBExpense } from "@/lib/db";
 import { _getSnapshot as getSettingsSnapshot } from "@/hooks/settingsStore";
 import { SubScreen } from "./SubScreen";
 import { AmountField, Btn, ControlRow, Group, Note, Sheet, SheetActions, Slip, Switch } from "./parts";
@@ -42,20 +43,22 @@ export function BudgetScreen() {
   useEffect(() => setDraft(settings.salary > 0 ? String(settings.salary) : ""), [settings.salary]);
 
   const wid = getActiveWorkspaceId();
-  const totals = useDexieQuery(
+  const { totals, live } = useDexieQuery(
     async () => {
-      if (!wid) return {} as Record<string, number>;
+      if (!wid) return { totals: {} as Record<string, number>, live: [] as IDBExpense[] };
       const rows = await db.expenses.where("workspaceId").equals(wid).toArray();
       const by: Record<string, number> = {};
+      const live: IDBExpense[] = [];
       for (const r of rows) {
         if (r.deletedAt) continue;
+        live.push(r);
         const key = `${r.year}-${String(r.month).padStart(2, "0")}`;
         by[key] = addMoney(by[key] ?? 0, r.amount);
       }
-      return by;
+      return { totals: by, live };
     },
     [wid],
-    {} as Record<string, number>,
+    { totals: {} as Record<string, number>, live: [] as IDBExpense[] },
   );
 
   const budgets = settings.monthlyBudgets ?? {};
@@ -66,7 +69,10 @@ export function BudgetScreen() {
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const set = budgets[key];
     const spent = totals[key] ?? 0;
-    const against = set ?? settings.salary;
+    // What the month is judged against, as every other screen resolves it (the
+    // start month's days before sign-up counted once), before carry-over.
+    // `set` stays the figure saved for the month: the one the sheet edits.
+    const against = resolveMonthGiven(settings, d.getMonth() + 1, d.getFullYear(), live);
     return {
       key,
       label: MONTHS[d.getMonth()],
@@ -199,6 +205,12 @@ export function BudgetScreen() {
             {startMarkerNow && startMarkerNow.key === editingRow.key && (
               <Note>
                 {editingRow.full.split(" ")[0]} started on the {ordinalDay(startMarkerNow.date.getDate())} for you, so the days before are an even-share guess. Type what was really there to replace it.
+              </Note>
+            )}
+            {editingRow.set !== undefined && editingRow.against !== editingRow.set && (
+              <Note>
+                The figure saved for {editingRow.full.split(" ")[0]} is {formatCurrency(editingRow.set)}. Spending is judged against{" "}
+                {formatCurrency(editingRow.against)}: that figure, adjusted for the days before you started.
               </Note>
             )}
             <SheetActions>
